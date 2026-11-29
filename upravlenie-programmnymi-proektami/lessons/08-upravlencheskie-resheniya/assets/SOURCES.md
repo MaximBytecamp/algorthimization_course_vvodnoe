@@ -14,7 +14,7 @@
 
 ## Авторские иллюстрации ситуаций
 
-`dodo-rating.svg`, `vkusvill-promises.svg`, `vkusvill-promises-mobile.svg`, `ozon-logistics.svg`, `sber-team.svg`,
+`dodo-rating.svg`, `vkusvill-promises.svg`, `vkusvill-promises-mobile.svg`, `ozon-logistics.svg`, `sber-team.svg`, `sber-team-mobile.svg`,
 `yandex-authority.svg`, `samokat-network.svg`, `2gis-continuity.svg`,
 `avito-transfer.svg` и `yandex-stages.svg` — оригинальные векторные иллюстрации,
 созданные для лекции. Они показывают обобщённые ситуации управления, а не реальный
