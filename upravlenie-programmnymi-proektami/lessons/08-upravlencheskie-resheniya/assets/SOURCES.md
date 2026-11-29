@@ -15,8 +15,8 @@
 ## Авторские иллюстрации ситуаций
 
 `dodo-rating.svg`, `vkusvill-promises.svg`, `vkusvill-promises-mobile.svg`, `ozon-logistics.svg`, `sber-team.svg`, `sber-team-mobile.svg`,
-`yandex-authority.svg`, `samokat-network.svg`, `2gis-continuity.svg`,
-`avito-transfer.svg` и `yandex-stages.svg` — оригинальные векторные иллюстрации,
+`yandex-authority.svg`, `yandex-authority-mobile.svg`, `samokat-network.svg`, `2gis-continuity.svg`, `2gis-continuity-mobile.svg`,
+`avito-transfer.svg`, `avito-transfer-mobile.svg`, `yandex-stages.svg`, `telegram-revenue.svg` и `telegram-revenue-mobile.svg` — оригинальные векторные иллюстрации,
 созданные для лекции. Они показывают обобщённые ситуации управления, а не реальный
 интерфейс, фотографию объекта или фактические показатели компании. Числа и события
 проверяются по ссылкам в разделе «Источники, логотипы и границы выводов» лекции.
