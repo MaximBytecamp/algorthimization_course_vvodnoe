@@ -24,7 +24,8 @@ tags:
 - [[unit--project-management--05--05-crm-zapusk]]
 - [[unit--project-management--06--06-rabochee-prostranstvo]]
 - [[unit--project-management--07--07-avtomatizaciya-kontrol]]
-- [[unit--project-management--08--08-upravlencheskie-resheniya]]
+- [[unit--project-management--08--08-lab-marshrut-soglasovaniya]]
+- [[unit--project-management--09--08-upravlencheskie-resheniya]]
 
 ## Точки входа области
 
