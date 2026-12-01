@@ -25,7 +25,7 @@
   const fmt = () => FORMATS[(S && S.format) || 'section'];
   const STAGES = [
     ['retell', 'Условие'], ['clarify', 'Уточнения'], ['examples', 'Примеры'], ['idea', 'Перебор и идея'],
-    ['complexity', 'Сложность'], ['code', 'Код'], ['check', 'Проверка'],
+    ['approach', 'Выбор подхода'], ['complexity', 'Сложность'], ['code', 'Код'], ['check', 'Проверка'],
   ];
   // Что делать на каждом этапе: строка «Сейчас» под полосой этапов.
   const TODO = {
@@ -33,7 +33,8 @@
     clarify: 'Задайте в чате вопросы о том, чего нет в условии: границы, повторы, пустой вход, формат ответа.',
     examples: 'Впишите 3–5 входов со своими ответами в таблицу «Примеры», включая крайние случаи, и нажмите «Сверить».',
     idea: 'Опишите в чате перебор и его сложность, затем идею быстрого решения.',
-    complexity: 'Назовите в чате время и память быстрого решения — до кода.',
+    approach: 'Выберите структуру или паттерн в панели справа, объясните выбор и запишите время с дополнительной памятью.',
+    complexity: 'Объясните в чате, почему у выбранного подхода такая оценка времени и памяти.',
     code: 'Напишите функцию в редакторе и нажмите «Запустить тесты».',
     check: 'Пройдите код на первом примере в чате и ответьте на вопрос-продолжение интервьюера.',
     done: 'Задача закрыта. Нажмите «Закончить задачу» внизу справа.',
@@ -88,7 +89,7 @@
   const normName = name => name.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
   const variantOf = (name, attempt) => drawTicket('exam', seeded(`${normName(name)}|${(store.get(STORE_CODE) || '').trim()}|${attempt}`));
 
-  const newTask = key => ({ key, messages: [], stage: 'retell', clarified: [], hints: [], code: BY_KEY[key].signature, examples: [{ args: '', answer: '', verdict: '' }], tests: null, startedAt: null, finishedAt: null });
+  const newTask = key => ({ key, messages: [], stage: 'retell', clarified: [], hints: [], code: BY_KEY[key].signature, examples: [{ args: '', answer: '', verdict: '' }], choice: { approach: '', reason: '', time: '', memory: '' }, tests: null, startedAt: null, finishedAt: null });
   const task = () => S.tasks[S.idx];
   const save = () => store.set(STORE, S);
 
@@ -309,6 +310,12 @@ onmessage = async e => {
     $('#mk-facts').innerHTML = t.clarified.length ? t.clarified.map(f => `<li>${esc(f)}</li>`).join('') : '<li class="is-empty">Пока ничего. Факты появятся здесь, когда интервьюер ответит на ваши вопросы.</li>';
     $('#mk-hints').hidden = !t.hints.length;
     $('#mk-hints').textContent = t.hints.length ? `Подсказки: ${t.hints.map(h => 'ступень ' + h.level).join(', ')}` : '';
+    const choice = t.choice || (t.choice = { approach: '', reason: '', time: '', memory: '' });
+    $('#mk-approach').value = choice.approach;
+    $('#mk-reason').value = choice.reason;
+    $('#mk-time').value = choice.time;
+    $('#mk-memory').value = choice.memory;
+    $('#mk-choice-status').textContent = choice.approach && choice.time && choice.memory ? 'Выбор сохранён. Объясните его в чате.' : '';
     $('#mk-fn').textContent = p.fn;
     const ed = $('#mk-editor');
     if (document.activeElement !== ed) ed.value = t.code;
@@ -515,6 +522,13 @@ onmessage = async e => {
     if (act === 'ex-add') { if (task().examples.length < 12) task().examples.push({ args: '', answer: '', verdict: '' }); save(); renderExamples(); }
     if (act === 'ex-del') { task().examples.splice(Number(b.dataset.i), 1); if (!task().examples.length) task().examples.push({ args: '', answer: '', verdict: '' }); save(); renderExamples(); }
     if (act === 'ex-check') checkExamples();
+    if (act === 'approach') {
+      const choice = { approach: $('#mk-approach').value, reason: $('#mk-reason').value.trim(), time: $('#mk-time').value, memory: $('#mk-memory').value };
+      if (!choice.approach || !choice.reason || !choice.time || !choice.memory) { $('#mk-choice-status').textContent = 'Выберите подход, поясните его и заполните обе оценки.'; return; }
+      task().choice = choice;
+      reach('approach'); save(); renderRoom();
+      event(`[ВЫБОР] Подход: ${choice.approach}. Причина: ${choice.reason}. Время: ${choice.time}. Дополнительная память: ${choice.memory}.`);
+    }
     if (act === 'run') runTests();
     if (act === 'hint') askHint();
     if (act === 'next-stage' && !busy) {
