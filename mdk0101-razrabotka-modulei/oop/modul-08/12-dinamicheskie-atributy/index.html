@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F2F1E9"><title>8.12. Динамические атрибуты · ООП на Python</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="../../oop.css"><script defer src="../../book.js"></script></head>
+<body><div class="book"><div class="book__body"><div class="spine"><span>ООП на Python · Модуль 8</span></div><main class="leaf">
+<div class="running"><p class="eyebrow"><a href="../../index.html">Справочник по ООП на Python</a></p><p class="running__folio">Глава 8.12</p></div>
+<header class="chapter-head"><span class="chapter-num">8.12</span><h1>getattr, setattr, hasattr и delattr</h1><p class="lead">Обычно имя атрибута написано в коде: <code>reader.name</code>. Иногда имя приходит строкой из списка полей или формы. Python позволяет обратиться к атрибуту по этой строке.</p></header>
+<div class="language-switcher" aria-label="Язык примеров"><span class="language-switcher__label">Примеры:</span><button type="button" data-lang-choice="py" aria-pressed="true">Python</button><button type="button" data-lang-choice="go" aria-pressed="false">Go</button><button type="button" data-lang-choice="rust" aria-pressed="false">Rust</button></div>
+<dl class="passport"><div><dt>Перед началом</dt><dd>Атрибуты экземпляра и контейнеры</dd></div><div><dt>После главы</dt><dd>Получать, проверять, записывать и удалять атрибут по его имени.</dd></div><div><dt>Среда</dt><dd>Python 3.11 и новее · самостоятельные примеры</dd></div><div><dt>Основа</dt><dd>Модуль 8 исходного справочника · с. 574–575</dd></div></dl>
+<nav class="contents"><b>В этой главе</b><ol><li><a href="#s1">Получение по имени</a></li><li><a href="#s2">Проверка наличия</a></li><li><a href="#s3">Запись и удаление</a></li><li><a href="#s4">Граница динамического доступа</a></li><li><a href="#errors">Частые ошибки</a></li><li><a href="#cheat">Шпаргалка</a></li></ol></nav>
+<section class="part"><h2 id="s1"><span class="sec">§1</span>Получение по имени</h2><p>В карточке читателя подписаны поля «имя» и «номер билета». Сотрудник выбирает подпись, а программа получает соответствующее значение. <strong>Динамический доступ к атрибуту</strong> использует строку с именем поля вместо записи через точку.</p>
+<figure class="code" data-lang="py"><figcaption><span>main.py</span><span>getattr получает атрибут по строке</span></figcaption><pre><code class="language-python">class Reader:
+    def __init__(self, name, card):
+        self.name = name
+        self.card = card
+
+reader = Reader("Мира", "B-03")
+field = "card"
+print(getattr(reader, field))
+print(getattr(reader, "email", "нет данных"))</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03
+нет данных</pre></figure>
+<div data-lang="go"><aside class="note"><b>Граница Go</b><p>У Go нет встроенного аналога <code>getattr</code> для полей структуры по строке. Если набор полей выбирается во время работы программы, его обычно представляют картой.</p></aside><figure class="code"><figcaption><span>main.go</span><span>Карта для динамических полей</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+func main() {
+	reader := map[string]string{"name": "Мира", "card": "B-03"}
+	field := "card"
+	fmt.Println(reader[field])
+
+	email, exists := reader["email"]
+	if !exists {
+		email = "нет данных"
+	}
+	fmt.Println(email)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03
+нет данных</pre></figure></div>
+<div data-lang="rust"><aside class="note"><b>Граница Rust</b><p>Поля структуры Rust известны при компиляции; получить произвольное поле по строке нельзя. Для динамического набора используют <code>HashMap</code>.</p></aside><figure class="code"><figcaption><span>main.rs</span><span>HashMap для динамических полей</span></figcaption><pre><code class="language-rust">use std::collections::HashMap;
+
+fn main() {
+    let reader = HashMap::from([("name", "Мира"), ("card", "B-03")]);
+    let field = "card";
+    println!("{}", reader.get(field).unwrap());
+    println!("{}", reader.get("email").unwrap_or(&amp;"нет данных"));
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03
+нет данных</pre></figure></div>
+<p>Первый аргумент <code>getattr</code> — объект, второй — строка с именем. Третий аргумент необязателен: это значение по умолчанию, которое вернётся, если атрибут не найден. Без него отсутствие поля вызывает <code>AttributeError</code>.</p>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Получение атрибута по имени</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>field</b>"card"</div><span class="arrow">→</span><div class="node"><b>reader</b>name: Мира<br>card: B-03</div><span class="arrow">→</span><div class="node"><b>результат</b>B-03</div></div></div><p class="scheme__note">Строка в первой карточке задаёт имя поля. Стрелка ведёт к значению одноимённого атрибута объекта.</p></figure><p>Схема показывает, что строка не содержит значение сама по себе. Она служит ключом для поиска атрибута у конкретного объекта. Перед изменением поля иногда достаточно узнать, существует ли оно.</p></section>
+<section class="part"><h2 id="s2"><span class="sec">§2</span>Проверка наличия</h2><p>В бланке читателя может быть поле телефона, а может не быть. Функция <code>hasattr</code> проверяет наличие атрибута по имени и возвращает логическое значение.</p>
+<figure class="code" data-lang="py"><figcaption><span>main.py</span><span>hasattr проверяет поле</span></figcaption><pre><code class="language-python">class Reader:
+    def __init__(self, name):
+        self.name = name
+
+reader = Reader("Мира")
+print(hasattr(reader, "name"))
+print(hasattr(reader, "phone"))</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>True
+False</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Второй результат чтения карты</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+func main() {
+	reader := map[string]string{"name": "Мира"}
+	_, hasName := reader["name"]
+	_, hasPhone := reader["phone"]
+	fmt.Println(hasName)
+	fmt.Println(hasPhone)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>true
+false</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>contains_key у HashMap</span></figcaption><pre><code class="language-rust">use std::collections::HashMap;
+
+fn main() {
+    let reader = HashMap::from([("name", "Мира")]);
+    println!("{}", reader.contains_key("name"));
+    println!("{}", reader.contains_key("phone"));
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>true
+false</pre></figure></div>
+<p><code>hasattr(reader, "name")</code> возвращает <code>True</code>, потому что поле создано в <code>__init__</code>. Для <code>phone</code> ответ <code>False</code>. Проверка полезна для необязательного поля, но не заменяет ясную модель данных.</p>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Проверка существования атрибута</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>reader</b>name: Мира</div><span class="arrow">hasattr</span><div class="node"><b>"name"</b>True</div><div class="node"><b>"phone"</b>False</div></div></div><p class="scheme__note">Две последние карточки показывают результат проверки разных имён для одного объекта.</p></figure><p>Проверка сообщает только о наличии имени. Следующее действие меняет состояние объекта: создаёт новое поле или заменяет его значение.</p></section>
+<section class="part"><h2 id="s3"><span class="sec">§3</span>Запись и удаление</h2><p>Когда читатель сообщает телефон, сотрудник записывает значение в поле. <code>setattr</code> присваивает атрибуту значение по строке с именем. Если такого имени нет, у обычного экземпляра появляется новый атрибут. <code>delattr</code> удаляет найденный атрибут.</p>
+<figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Создание и удаление атрибута</span></figcaption><pre><code class="language-python">class Reader:
+    def __init__(self, name):
+        self.name = name
+
+reader = Reader("Мира")
+setattr(reader, "phone", "+7 900 000-00-00")
+print(reader.phone)
+delattr(reader, "phone")
+print(hasattr(reader, "phone"))</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>+7 900 000-00-00
+False</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Запись и удаление ключа карты</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+func main() {
+	reader := map[string]string{"name": "Мира"}
+	reader["phone"] = "+7 900 000-00-00"
+	fmt.Println(reader["phone"])
+	delete(reader, "phone")
+	_, exists := reader["phone"]
+	fmt.Println(exists)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>+7 900 000-00-00
+false</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>insert и remove у HashMap</span></figcaption><pre><code class="language-rust">use std::collections::HashMap;
+
+fn main() {
+    let mut reader = HashMap::from([("name", "Мира")]);
+    reader.insert("phone", "+7 900 000-00-00");
+    println!("{}", reader["phone"]);
+    reader.remove("phone");
+    println!("{}", reader.contains_key("phone"));
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>+7 900 000-00-00
+false</pre></figure></div>
+<p>В Python запись через <code>setattr</code> равна по смыслу записи <code>reader.phone = ...</code>, когда имя известно заранее. Динамический вариант нужен, когда имя выбирается во время работы. Go и Rust решают такую задачу картой, которая хранит пары ключ—значение.</p>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Изменение набора атрибутов</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>до</b>name: Мира</div><span class="arrow">setattr →</span><div class="node"><b>после записи</b>name: Мира<br>phone: +7…</div><span class="arrow">delattr →</span><div class="node"><b>после удаления</b>name: Мира</div></div></div><p class="scheme__note">Три карточки показывают состояние одного экземпляра до записи, после неё и после удаления поля.</p></figure><p>После <code>delattr</code> атрибут больше нельзя читать через точку. Если поля описывают постоянную модель читателя, создавайте их в <code>__init__</code>.</p></section>
+<section class="part"><h2 id="s4"><span class="sec">§4</span>Граница динамического доступа</h2><p>Строки с именами полей полезны для заранее разрешённого набора: например, для имени и номера билета. Имя из внешнего ввода нельзя без проверки применять к любому атрибуту объекта. В программе сначала выбирают допустимые поля, затем читают их.</p>
+<figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Разрешённые поля карточки</span></figcaption><pre><code class="language-python">class Reader:
+    def __init__(self, name, card):
+        self.name = name
+        self.card = card
+
+reader = Reader("Мира", "B-03")
+allowed = {"name", "card"}
+field = "card"
+
+if field in allowed:
+    print(getattr(reader, field))</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Проверка ключа перед чтением</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+func main() {
+	reader := map[string]string{"name": "Мира", "card": "B-03"}
+	allowed := map[string]bool{"name": true, "card": true}
+	field := "card"
+
+	if allowed[field] {
+		fmt.Println(reader[field])
+	}
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Набор разрешённых ключей</span></figcaption><pre><code class="language-rust">use std::collections::{HashMap, HashSet};
+
+fn main() {
+    let reader = HashMap::from([("name", "Мира"), ("card", "B-03")]);
+    let allowed = HashSet::from(["name", "card"]);
+    let field = "card";
+
+    if allowed.contains(field) {
+        println!("{}", reader[field]);
+    }
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-03</pre></figure></div>
+<p>Множество <code>allowed</code> хранит только имена полей карточки. Условие пропускает <code>card</code>, поэтому выводится номер билета. Такая проверка ограничивает динамический доступ частью модели, которую программа ожидает обработать.</p>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Проверка имени перед доступом</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>field</b>"card"</div><span class="arrow">→</span><div class="node"><b>allowed</b>{name, card}</div><span class="arrow">→</span><div class="node"><b>getattr</b>B-03</div></div></div><p class="scheme__note">Доступ выполняется только после проверки строки в наборе разрешённых имён.</p></figure><p>Динамические функции работают с атрибутами по имени. Следующая глава рассматривает финализатор <code>__del__</code> и границы его применения.</p></section>
+<section class="part"><h2 id="errors"><span class="sec">§5</span>Частые ошибки</h2><div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Почему неверно</th><th>Что сделать</th></tr></thead><tbody><tr><td>Вызывать <code>getattr</code> без значения по умолчанию для необязательного поля</td><td>Отсутствующее поле вызовет <code>AttributeError</code>.</td><td>Передать третий аргумент или проверить наличие.</td></tr><tr><td>Добавлять произвольные поля для постоянной модели</td><td>Состояние экземпляров становится разным без ясного правила.</td><td>Объявить постоянные поля в <code>__init__</code>.</td></tr><tr><td>Передавать внешнюю строку прямо в <code>getattr</code></td><td>Код открывает доступ к именам вне ожидаемой модели.</td><td>Проверить имя по набору разрешённых полей.</td></tr><tr><td>Считать карту Go или Rust полями структуры</td><td>Это отдельная структура данных с динамическими ключами.</td><td>Выбрать карту, когда набор ключей является динамическим.</td></tr></tbody></table></div></section>
+<section class="part"><h2 id="cheat"><span class="sec">§6</span>Шпаргалка и термины</h2><div class="table-wrap"><table><thead><tr><th>Функция</th><th>Результат</th><th>Пример</th></tr></thead><tbody><tr><td><code>getattr(obj, name, default)</code></td><td>Читает атрибут по имени.</td><td><code>getattr(reader, "card")</code></td></tr><tr><td><code>hasattr(obj, name)</code></td><td>Проверяет наличие атрибута.</td><td><code>hasattr(reader, "phone")</code></td></tr><tr><td><code>setattr(obj, name, value)</code></td><td>Записывает атрибут.</td><td><code>setattr(reader, "phone", number)</code></td></tr><tr><td><code>delattr(obj, name)</code></td><td>Удаляет атрибут.</td><td><code>delattr(reader, "phone")</code></td></tr></tbody></table></div><dl class="glossary"><dt>Динамический доступ</dt><dd>Обращение к атрибуту с именем, которое хранится в строке.</dd><dt>Значение по умолчанию</dt><dd>Результат, который возвращает <code>getattr</code>, если имя не найдено.</dd><dt>Разрешённое поле</dt><dd>Имя атрибута, которое программа допускает для конкретной операции.</dd></dl><p>Функции динамического доступа изменяют атрибуты объекта. Финализатор <code>__del__</code> связан с завершением жизни экземпляра и имеет другие правила.</p></section>
+<div class="pager"><a href="../11-konteynery/index.html">← 8.11. Контейнеры, коллекции и структуры данных</a><a href="../../index.html">Все модули</a><a href="../index.html">Модуль 8</a></div><div class="colophon"><span>ООП на Python · 8.12. Динамические атрибуты</span></div>
+</main></div></div></body></html>
