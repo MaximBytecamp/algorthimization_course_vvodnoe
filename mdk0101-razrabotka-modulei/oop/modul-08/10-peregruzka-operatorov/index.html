@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F2F1E9"><title>8.10. Перегрузка операторов · ООП на Python</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="../../oop.css"><script defer src="../../book.js"></script></head>
+<body><div class="book"><div class="book__body"><div class="spine"><span>ООП на Python · Модуль 8</span></div><main class="leaf">
+<div class="running"><p class="eyebrow"><a href="../../index.html">Справочник по ООП на Python</a></p><p class="running__folio">Глава 8.10</p></div>
+<header class="chapter-head"><span class="chapter-num">8.10</span><h1>Перегрузка операторов</h1><p class="lead">Оператор <code>+</code> складывает числа и соединяет строки. Пользовательский класс тоже может задать смысл этой записи, если операция отражает предметную модель.</p></header>
+<div class="language-switcher" aria-label="Язык примеров"><span class="language-switcher__label">Примеры:</span><button type="button" data-lang-choice="py" aria-pressed="true">Python</button><button type="button" data-lang-choice="go" aria-pressed="false">Go</button><button type="button" data-lang-choice="rust" aria-pressed="false">Rust</button></div>
+<dl class="passport"><div><dt>Перед началом</dt><dd>Магические методы и протоколы поведения</dd></div><div><dt>После главы</dt><dd>Задать осмысленную операцию <code>+</code> и сравнение для своего класса.</dd></div><div><dt>Среда</dt><dd>Python 3.11 и новее · самостоятельные примеры</dd></div><div><dt>Основа</dt><dd>Модуль 8 исходного справочника · с. 570</dd></div></dl>
+<nav class="contents"><b>В этой главе</b><ol><li><a href="#s1">Оператор как запись действия</a></li><li><a href="#s2">Сложение книг</a></li><li><a href="#s3">Несовместимый второй операнд</a></li><li><a href="#s4">Равенство и изменение</a></li><li><a href="#errors">Частые ошибки</a></li><li><a href="#cheat">Шпаргалка</a></li></ol></nav>
+<section class="part"><h2 id="s1"><span class="sec">§1</span>Оператор как запись действия</h2><p>В библиотеке две выдачи можно объединить в один отчёт. Запись <code>first + second</code> понятна, если результатом будет новый отчёт с книгами из обеих выдач. <strong>Перегрузка операторов</strong> задаёт поведение оператора для экземпляров класса.</p><p>В Python оператор <code>+</code> вызывает специальный метод <code>__add__</code>. Это не перегрузка методов: в одном классе нельзя определить две функции с одинаковым именем и разными параметрами. Позднее определение заменит раннее.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Оператор и специальный метод</span></figcaption><pre><code class="language-python">class Loan:
+    def __init__(self, title):
+        self.title = title
+
+    def __add__(self, other):
+        return f"{self.title} + {other.title}"
+
+first = Loan("Python")
+second = Loan("SQL")
+print(first + second)
+print(first.__add__(second))</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Python + SQL
+Python + SQL</pre></figure>
+<aside class="note" data-lang="go"><b>Граница Go</b><p>Go не разрешает перегружать операторы для пользовательских типов. Метод с понятным именем выражает ту же операцию явно.</p></aside><figure class="code" data-lang="go"><figcaption><span>main.go</span><span>Явный метод вместо оператора</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Loan struct {
+	Title string
+}
+
+func (loan Loan) Combine(other Loan) string {
+	return loan.Title + " + " + other.Title
+}
+
+func main() {
+	first := Loan{Title: "Python"}
+	second := Loan{Title: "SQL"}
+	fmt.Println(first.Combine(second))
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Python + SQL</pre></figure>
+<aside class="note" data-lang="rust"><b>Граница Rust</b><p>Rust связывает <code>+</code> с трейтом <code>std::ops::Add</code>. Реализация трейта задаёт допустимые типы и результат.</p></aside><figure class="code" data-lang="rust"><figcaption><span>main.rs</span><span>Трейт Add для операции +</span></figcaption><pre><code class="language-rust">use std::ops::Add;
+
+struct Loan {
+    title: String,
+}
+
+impl Add for Loan {
+    type Output = String;
+
+    fn add(self, other: Loan) -> String {
+        self.title + " + " + &amp;other.title
+    }
+}
+
+fn main() {
+    let first = Loan { title: "Python".into() };
+    let second = Loan { title: "SQL".into() };
+    println!("{}", first + second);
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Python + SQL</pre></figure>
+<p>Во всех трёх вариантах операция принимает две выдачи и возвращает текст. Python выбирает <code>__add__</code>, Go вызывает метод, Rust использует реализацию <code>Add</code>. Дальше сделаем результат отдельным объектом, чтобы над ним можно было продолжать работу.</p><figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Объединение двух отчётов</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>first</b>Python</div><span class="arrow">+</span><div class="node"><b>second</b>SQL</div><span class="arrow">→</span><div class="node"><b>результат</b>новое значение</div></div></div><p class="scheme__note">Стрелки показывают два операнда и отдельный результат. Исходные значения не обязаны изменяться.</p></figure></section>
+<section class="part"><h2 id="s2"><span class="sec">§2</span>Сложение создаёт новый отчёт</h2><p>Отчёт выдачи хранит список названий. При сложении двух отчётов сохраним оба исходных списка и создадим новый. Такой смысл похож на сложение строк: результат содержит данные обоих операндов.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Новый отчёт без изменения исходных</span></figcaption><pre><code class="language-python">class Report:
+    def __init__(self, books):
+        self.books = books
+
+    def __add__(self, other):
+        return Report(self.books + other.books)
+
+first = Report(["Python"])
+second = Report(["SQL"])
+combined = first + second
+print(combined.books)
+print(first.books)
+print(second.books)</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>['Python', 'SQL']
+['Python']
+['SQL']</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Новый отчёт методом Combine</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Report struct {
+	Books []string
+}
+
+func (report Report) Combine(other Report) Report {
+	books := append([]string{}, report.Books...)
+	books = append(books, other.Books...)
+	return Report{Books: books}
+}
+
+func main() {
+	first := Report{Books: []string{"Python"}}
+	second := Report{Books: []string{"SQL"}}
+	combined := first.Combine(second)
+	fmt.Println(combined.Books)
+	fmt.Println(first.Books)
+	fmt.Println(second.Books)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>[Python SQL]
+[Python]
+[SQL]</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Новый отчёт через Add</span></figcaption><pre><code class="language-rust">use std::ops::Add;
+
+struct Report {
+    books: Vec&lt;String&gt;,
+}
+
+impl Add for Report {
+    type Output = Report;
+
+    fn add(self, other: Report) -> Report {
+        Report { books: [self.books, other.books].concat() }
+    }
+}
+
+fn main() {
+    let first = Report { books: vec!["Python".into()] };
+    let second = Report { books: vec!["SQL".into()] };
+    let combined = first + second;
+    println!("{:?}", combined.books);
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>["Python", "SQL"]</pre></figure></div>
+<p>В Python выражение <code>self.books + other.books</code> уже создаёт новый список. Возвращаемый <code>Report</code> получает этот список. Сложение должно сохранять смысл: оно объединяет отчёты и возвращает отдельный результат.</p><figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Состояние отчётов до и после сложения</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>first</b>[Python]</div><span class="arrow">+</span><div class="node"><b>second</b>[SQL]</div><span class="arrow">→</span><div class="node"><b>combined</b>[Python, SQL]</div></div></div><p class="scheme__note">В первых двух карточках показаны исходные списки. Стрелка ведёт к отдельному списку результата.</p></figure><p>Схема сопоставляет названия книг с выводом программы. В первых двух карточках остаётся по одной книге. В третьей находятся обе, поэтому результат можно передавать следующей операции независимо от исходных отчётов.</p><details class="simple"><summary>По-простому: объединить два листа выдачи</summary><p>Два листа кладут рядом и составляют третий общий лист. Первые два остаются на месте.</p><div class="flow"><div class="node">первый лист</div><span class="arrow">+</span><div class="node">второй лист</div><span class="arrow">→</span><div class="node">общий лист</div></div><p><strong>Что есть что.</strong> лист — Report; объединение — оператор <code>+</code>; общий лист — новый объект.</p></details><p>Оператор применим не к любому второму значению. Следующий раздел показывает, как Python сообщает о неподходящем операнде.</p></section>
+<section class="part"><h2 id="s3"><span class="sec">§3</span>Несовместимый второй операнд</h2><p>Отчёт можно объединить с другим отчётом. Строка с названием книги — не отчёт. Метод не должен угадывать её смысл. Для неподдерживаемого типа <code>__add__</code> возвращает специальное значение <code>NotImplemented</code>.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Корректный отказ от неподходящего операнда</span></figcaption><pre><code class="language-python">class Report:
+    def __init__(self, books):
+        self.books = books
+
+    def __add__(self, other):
+        if not isinstance(other, Report):
+            return NotImplemented
+        return Report(self.books + other.books)
+
+report = Report(["Python"])
+try:
+    print(report + "SQL")
+except TypeError as error:
+    print(type(error).__name__)
+print(Report.__add__(report, "SQL") is NotImplemented)</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>TypeError
+True</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Статическая проверка типа параметра</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Report struct {
+	Books []string
+}
+
+func (report Report) Combine(other Report) Report {
+	return Report{Books: append(report.Books, other.Books...)}
+}
+
+func main() {
+	first := Report{Books: []string{"Python"}}
+	second := Report{Books: []string{"SQL"}}
+	fmt.Println(first.Combine(second).Books)
+	fmt.Println("Строку нельзя передать вместо Report")
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>[Python SQL]
+Строку нельзя передать вместо Report</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Трейт принимает только Report</span></figcaption><pre><code class="language-rust">use std::ops::Add;
+
+struct Report {
+    books: Vec&lt;String&gt;,
+}
+
+impl Add for Report {
+    type Output = Report;
+
+    fn add(self, other: Report) -> Report {
+        Report { books: [self.books, other.books].concat() }
+    }
+}
+
+fn main() {
+    let first = Report { books: vec!["Python".into()] };
+    let second = Report { books: vec!["SQL".into()] };
+    println!("{:?}", (first + second).books);
+    println!("Строка не реализует сложение с Report");
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>["Python", "SQL"]
+Строка не реализует сложение с Report</pre></figure></div>
+<p><code>NotImplemented</code> — не исключение <code>NotImplementedError</code>. Это результат, которым метод сообщает Python, что данная пара операндов им не обработана. Затем Python может попытаться вызвать отражённый метод второго операнда; если подходящего поведения нет, выражение <code>report + "SQL"</code> вызывает <code>TypeError</code>.</p><figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Обработка неподходящего операнда</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>Report + str</b>второй операнд — строка</div><span class="arrow">→</span><div class="node"><b>__add__</b>NotImplemented</div><span class="arrow">→</span><div class="node"><b>результат</b>TypeError</div></div></div><p class="scheme__note">Стрелки показывают путь одного выражения. Значение NotImplemented остаётся внутри механизма обработки операции.</p></figure><p>Вторая карточка не выводится пользователю как обычный результат. Она передаёт управление механизму оператора. Последняя карточка показывает исключение, которое получает вызывающий код, когда подходящая реализация не найдена.</p></section>
+<section class="part"><h2 id="s4"><span class="sec">§4</span>Равенство и изменение</h2><p>Равенство отвечает на другой вопрос: одинаково ли содержимое двух отчётов. Для него Python использует <code>__eq__</code>. Оператор <code>==</code> не проверяет, являются ли объекты одним экземпляром: для этого служит <code>is</code>.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Сравнение содержимого двух отчётов</span></figcaption><pre><code class="language-python">class Report:
+    def __init__(self, books):
+        self.books = books
+
+    def __eq__(self, other):
+        if not isinstance(other, Report):
+            return NotImplemented
+        return self.books == other.books
+
+first = Report(["Python"])
+second = Report(["Python"])
+print(first == second)
+print(first is second)</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>True
+False</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Явное сравнение срезов</span></figcaption><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"slices"
+)
+
+type Report struct {
+	Books []string
+}
+
+func (report Report) Equal(other Report) bool {
+	return slices.Equal(report.Books, other.Books)
+}
+
+func main() {
+	first := Report{Books: []string{"Python"}}
+	second := Report{Books: []string{"Python"}}
+	fmt.Println(first.Equal(second))
+	fmt.Println(&amp;first == &amp;second)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>true
+false</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>PartialEq для сравнения</span></figcaption><pre><code class="language-rust">#[derive(PartialEq)]
+struct Report {
+    books: Vec&lt;String&gt;,
+}
+
+fn main() {
+    let first = Report { books: vec!["Python".into()] };
+    let second = Report { books: vec!["Python".into()] };
+    println!("{}", first == second);
+    println!("{}", std::ptr::eq(&amp;first, &amp;second));
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>true
+false</pre></figure></div>
+<p>В Python <code>__eq__</code> возвращает логическое значение. В Go метод <code>Equal</code> записан явно. Rust выводит реализацию <code>PartialEq</code> для полей структуры.</p><figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Сравнение содержимого отчётов</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>first</b>[Python]</div><span class="arrow">==</span><div class="node"><b>second</b>[Python]</div><span class="arrow">→</span><div class="node"><b>результат</b>True</div></div></div><p class="scheme__note">Оператор сравнивает содержимое двух разных объектов. Результат True не означает, что это один экземпляр.</p></figure><p>Стрелка ведёт от двух списков с одинаковым содержимым к значению <code>True</code>. Отдельная проверка <code>is</code> в выводе остаётся <code>False</code>, потому что в программе созданы разные экземпляры.</p><p>Прежде чем добавлять оператор, нужно назвать его смысл и проверить результат на обычных и граничных данных.</p></section>
+<section class="part"><h2 id="errors"><span class="sec">§5</span>Частые ошибки</h2><div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Почему неверно</th><th>Что сделать</th></tr></thead><tbody><tr><td>Возвращать <code>self</code> из <code>__add__</code></td><td>Сложение незаметно меняет исходный отчёт.</td><td>Создать и вернуть новый объект, если именно таков смысл операции.</td></tr><tr><td>Возвращать <code>NotImplementedError</code></td><td>Это класс исключения, а не сигнал диспетчеризации операции.</td><td>Вернуть значение <code>NotImplemented</code>.</td></tr><tr><td>Определить <code>__eq__</code> без сравнения данных</td><td>Равенство перестаёт отражать модель.</td><td>Сравнить те поля, которые определяют равенство отчётов.</td></tr><tr><td>Добавлять оператор ради короткой записи</td><td>Читатель не понимает смысл <code>+</code>.</td><td>Оставить обычный метод с именем действия.</td></tr></tbody></table></div></section>
+<section class="part"><h2 id="cheat"><span class="sec">§6</span>Шпаргалка и термины</h2><div class="table-wrap"><table><thead><tr><th>Запись</th><th>Python</th><th>Назначение</th></tr></thead><tbody><tr><td><code>a + b</code></td><td><code>a.__add__(b)</code></td><td>Операция сложения</td></tr><tr><td><code>a == b</code></td><td><code>a.__eq__(b)</code></td><td>Сравнение по содержимому</td></tr><tr><td>неподходящий тип</td><td><code>return NotImplemented</code></td><td>Дать Python продолжить поиск обработки</td></tr></tbody></table></div><dl class="glossary"><dt>Перегрузка операторов</dt><dd>Определение смысла стандартного оператора для экземпляров класса.</dd><dt>Операнд</dt><dd>Значение, к которому применяется оператор: <code>first</code> и <code>second</code> в <code>first + second</code>.</dd><dt>Отражённый метод</dt><dd>Запасной метод второго операнда, который Python может проверить после <code>NotImplemented</code>.</dd></dl><p>Операторы описывают действия над значениями. Следующая тема рассматривает контейнеры: объекты, которые хранят другие объекты и предоставляют операции работы с ними.</p></section>
+<div class="pager"><a href="../09-protokoly/index.html">← 8.9. Протоколы поведения</a><a href="../../index.html">Все модули</a><a href="../index.html">Модуль 8</a></div><div class="colophon"><span>ООП на Python · 8.10. Перегрузка операторов</span></div>
+</main></div></div></body></html>
