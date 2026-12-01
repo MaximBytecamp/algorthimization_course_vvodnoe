@@ -49,12 +49,36 @@
   const urlLanguage = normalizeLanguage(new URLSearchParams(window.location.search).get('lang'));
   let activeLanguage = urlLanguage || readStoredLanguage() || 'py';
 
+  const ensureLanguageControls = () => {
+    if (document.querySelector('[data-lang-choice]')) return;
+    const host = document.querySelector('.chapter-head') || document.querySelector('.running') || document.querySelector('.leaf');
+    if (!host) return;
+    const control = document.createElement('div');
+    control.className = 'language-switcher';
+    control.setAttribute('aria-label', 'Язык примеров');
+    control.innerHTML = '<span class="language-switcher__label">Примеры:</span>'
+      + '<button type="button" data-lang-choice="py">Python</button>'
+      + '<button type="button" data-lang-choice="go">Go</button>'
+      + '<button type="button" data-lang-choice="rust">Rust</button>';
+    host.insertAdjacentElement('afterend', control);
+  };
+
   const isVisibleForLanguage = element => {
     for (let current = element; current; current = current.parentElement) {
       const choices = languageTokens(current);
       if (choices.length && !choices.includes(activeLanguage)) return false;
     }
     return true;
+  };
+
+  const hydrateLanguageMarkup = () => {
+    let previousLanguage = null;
+    document.querySelectorAll('figure.code').forEach(figure => {
+      const isOutput = figure.classList.contains('code--out');
+      const language = isOutput ? previousLanguage : findCodeLanguage(figure.querySelector('pre') || figure);
+      if (language && !languageTokens(figure).length) figure.dataset.lang = language;
+      if (!isOutput && language) previousLanguage = language;
+    });
   };
 
   const findCodeLanguage = pre => {
@@ -194,6 +218,8 @@
     prepareVisibleCodeBlocks();
   };
 
+  ensureLanguageControls();
+  hydrateLanguageMarkup();
   syncLanguageControl();
   saveLanguage(activeLanguage);
   prepareVisibleCodeBlocks();

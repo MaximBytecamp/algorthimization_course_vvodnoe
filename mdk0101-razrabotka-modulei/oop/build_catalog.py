@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 
 def document(title, number, lead, body, prefix=''):
     return f'''<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F2F1E9"><title>{escape(title)} · ООП на Python</title><link rel="stylesheet" href="{prefix}styles.css"><link rel="stylesheet" href="{prefix}oop.css"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F2F1E9"><title>{escape(title)} · ООП на Python</title><link rel="stylesheet" href="{prefix}styles.css"><link rel="stylesheet" href="{prefix}oop.css"><script defer src="{prefix}book.js"></script></head>
 <body><div class="book"><div class="book__body"><div class="spine"><span>ООП на Python</span></div><main class="leaf">
 <div class="running"><p class="eyebrow"><a href="{prefix}index.html">Справочник по ООП на Python</a></p><p class="running__folio">Оглавление</p></div>
 <header class="chapter-head"><span class="chapter-num">{number}</span><h1>{escape(title)}</h1><p class="lead">{lead}</p></header>
