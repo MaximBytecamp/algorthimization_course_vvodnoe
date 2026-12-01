@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F2F1E9"><title>8.13. Финализатор __del__ · ООП на Python</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="../../oop.css"><script defer src="../../book.js"></script></head>
+<body><div class="book"><div class="book__body"><div class="spine"><span>ООП на Python · Модуль 8</span></div><main class="leaf">
+<div class="running"><p class="eyebrow"><a href="../../index.html">Справочник по ООП на Python</a></p><p class="running__folio">Глава 8.13</p></div>
+<header class="chapter-head"><span class="chapter-num">8.13</span><h1>Финализатор <code>__del__</code></h1><p class="lead">Объект может стать недостижимым, когда на него больше не указывает ни одна ссылка. Метод <code>__del__</code> связан с завершающей стадией жизни объекта, но не подходит для управления важным ресурсом.</p></header>
+<div class="language-switcher" aria-label="Язык примеров"><span class="language-switcher__label">Примеры:</span><button type="button" data-lang-choice="py" aria-pressed="true">Python</button><button type="button" data-lang-choice="go" aria-pressed="false">Go</button><button type="button" data-lang-choice="rust" aria-pressed="false">Rust</button></div>
+<section class="chapter-intro"><p class="chapter-intro__label">Суть за две минуты</p><div class="chapter-intro__grid"><div><b>Ссылка</b><p>Переменная хранит путь к объекту, а не сам объект.</p></div><div><b>Недостижимость</b><p>После удаления последней ссылки объект может быть освобождён средой выполнения.</p></div><div><b>Явное завершение</b><p>Файл и соединение закрывают через <code>with</code> или отдельный метод, не ожидая финализатор.</p></div></div></section>
+<dl class="passport"><div><dt>Перед началом</dt><dd>Экземпляры, атрибуты и ссылки на объекты</dd></div><div><dt>После главы</dt><dd>Отличать удаление имени от гарантированного освобождения ресурса.</dd></div><div><dt>Среда</dt><dd>Python 3.11 и новее · самостоятельные примеры</dd></div><div><dt>Основа</dt><dd>Модуль 8 исходного справочника · с. 576</dd></div></dl>
+<nav class="contents"><b>В этой главе</b><ol><li><a href="#s1">Последняя ссылка на объект</a></li><li><a href="#s2">Что означает __del__</a></li><li><a href="#s3">Почему ресурс закрывают явно</a></li><li><a href="#s4">Удаление имени и повторная привязка</a></li><li><a href="#check">Проверьте себя</a></li><li><a href="#errors">Частые ошибки</a></li><li><a href="#cheat">Шпаргалка</a></li></ol></nav>
+<section class="part"><h2 id="s1"><span class="sec">§1</span>Последняя ссылка на объект</h2><p class="purpose"><b>Зачем этот шаг.</b> Метод <code>__del__</code> нельзя понять, пока не различены имя и объект, на который оно указывает.</p><p>Карточку книги могут одновременно держать библиотекарь и читатель. Удаление одной записи не уничтожает карточку, если вторая запись всё ещё ведёт к ней. В Python переменные работают так же: <code>first</code> и <code>second</code> могут ссылаться на один экземпляр.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Вторая ссылка сохраняет объект</span></figcaption><pre><code class="language-python">class Card:
+    def __init__(self, title):
+        self.title = title
+
+first = Card("Алгоритмы")
+second = first
+del first
+print(second.title)</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Две переменные с одним указателем</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Card struct { Title string }
+
+func main() {
+    first := &amp;Card{Title: "Алгоритмы"}
+    second := first
+    first = nil
+    fmt.Println(second.Title)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Две ссылки на неизменяемые данные</span></figcaption><pre><code class="language-rust">struct Card { title: String }
+
+fn main() {
+    let card = Card { title: "Алгоритмы".into() };
+    let first = &amp;card;
+    let second = first;
+    println!("{}", second.title);
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы</pre></figure></div>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Объект остаётся доступным через вторую ссылку</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>first</b></div><span class="arrow">↘</span><div class="node"><b>Card</b><br>title: «Алгоритмы»</div><span class="arrow">↖</span><div class="node"><b>second</b></div></div><div class="flow"><div class="node"><code>del first</code></div><span class="arrow">→</span><div class="node"><b>second.title</b></div><span class="arrow">→</span><div class="node">«Алгоритмы»</div></div></div><p class="scheme__note">Верхняя дорожка показывает две ссылки на один объект. После удаления имени first нижняя дорожка сохраняет доступ через second.</p></figure><p><code>del first</code> удалил имя <code>first</code>. Ссылка <code>second</code> сохранилась, поэтому строка <code>second.title</code> напечатала название. Когда объект становится недостижимым, среда Python может освободить занимаемую им память.</p><details class="simple"><summary>По-простому: две карточки в каталоге</summary><p>Два номера каталога ведут к одной книге. Если убрать первый номер, второй всё ещё находит книгу.</p><div class="flow"><div class="node">первый номер</div><span class="arrow">↘</span><div class="node">книга</div><span class="arrow">↖</span><div class="node">второй номер</div></div><p><strong>Что есть что.</strong> номер каталога — переменная; книга — объект; удаление номера — <code>del</code>.</p></details><p>Удаление номера не удаляет книгу. Финализатор относится к объекту. Момент его вызова нельзя использовать как расписание программы.</p></section>
+<section class="part"><h2 id="s2"><span class="sec">§2</span>Что означает <code>__del__</code></h2><p class="purpose"><b>Зачем этот шаг.</b> Финализатор позволяет наблюдать жизнь простого объекта. Его порядок и момент выполнения не образуют рабочий контракт программы.</p><p><strong>Финализатор</strong> — специальный метод <code>__del__</code>. Реализация Python вызывает его при финализации объекта, если это возможно. В CPython простой объект без циклических ссылок обычно финализируется сразу после удаления последней ссылки. Другие реализации Python и объекты в цикле могут выбрать другой момент.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Наблюдение за простым объектом в CPython</span></figcaption><pre><code class="language-python">class Ticket:
+    def __init__(self, number):
+        self.number = number
+
+    def __del__(self):
+        print(f"карточка {self.number} финализирована")
+
+ticket = Ticket("B-14")
+print(ticket.number)
+del ticket
+print("конец")</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод CPython 3.11</span></figcaption><pre>B-14
+карточка B-14 финализирована
+конец</pre></figure>
+<aside class="note" data-lang="go"><b>Граница Go</b><p>В Go сборщик мусора не даёт точного момента освобождения объекта. Для внешнего ресурса вызывают <code>Close()</code>; финализаторы через <code>runtime.SetFinalizer</code> не являются заменой явному закрытию.</p></aside><figure class="code" data-lang="go"><figcaption><span>main.go</span><span>Явное завершение действия</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Ticket struct { Number string }
+
+func (ticket Ticket) Close() {
+    fmt.Println("карточка " + ticket.Number + " закрыта")
+}
+
+func main() {
+    ticket := Ticket{Number: "B-14"}
+    fmt.Println(ticket.Number)
+    ticket.Close()
+    fmt.Println("конец")
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-14
+карточка B-14 закрыта
+конец</pre></figure>
+<aside class="note" data-lang="rust"><b>Граница Rust</b><p>Rust вызывает <code>Drop::drop</code> при завершении владения значением. Для ресурсов это часть модели владения, но сложная логика и ошибки закрытия всё равно требуют явного проектирования.</p></aside><figure class="code" data-lang="rust"><figcaption><span>main.rs</span><span>Drop при завершении области видимости</span></figcaption><pre><code class="language-rust">struct Ticket { number: String }
+
+impl Drop for Ticket {
+    fn drop(&amp;mut self) {
+        println!("карточка {} закрыта", self.number);
+    }
+}
+
+fn main() {
+    let ticket = Ticket { number: "B-14".into() };
+    println!("{}", ticket.number);
+    drop(ticket);
+    println!("конец");
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-14
+карточка B-14 закрыта
+конец</pre></figure>
+<div class="trace"><div class="trace__step"><span class="trace__num">1</span><div><b>Экземпляр</b><p><code>ticket</code> хранит номер «B-14» и остаётся доступным до <code>del ticket</code>.</p></div></div><div class="trace__step"><span class="trace__num">2</span><div><b>Последняя ссылка</b><p>В этом коротком примере ссылка одна. После <code>del</code> объект становится недостижимым.</p></div></div><div class="trace__step"><span class="trace__num">3</span><div><b>Наблюдаемый результат</b><p>CPython 3.11 вызывает <code>__del__</code> и печатает строку до «конец».</p></div></div></div><figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Финализация простого объекта в показанном запуске CPython</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>ticket</b><br>«B-14»</div><span class="arrow">→</span><div class="node"><code>del ticket</code></div><span class="arrow">→</span><div class="node"><b>__del__()</b><br>печатает строку</div><span class="arrow">→</span><div class="node">«конец»</div></div></div><p class="scheme__note">Дорожка описывает только вывод этого запуска CPython 3.11. Она не задаёт универсальный момент выполнения финализатора.</p></figure><p>Этот вывод показывает поведение одного конкретного запуска CPython. Программа не должна требовать, чтобы <code>__del__</code> обязательно выполнился в тот же момент, особенно при завершении интерпретатора. Поэтому им не закрывают файл, соединение с базой и другие ресурсы, от которых зависит правильность следующего шага.</p><p>Для таких ресурсов нужен блок, который явно задаёт начало и конец работы.</p></section>
+<section class="part"><h2 id="s3"><span class="sec">§3</span>Почему ресурс закрывают явно</h2><p class="purpose"><b>Зачем этот шаг.</b> Файл должен закрыться после законченной записи, а не в неопределённый момент уборки памяти.</p><p>Контекстный менеджер задаёт область работы с ресурсом. Конструкция <code>with open(...)</code> открывает файл, выполняет тело блока и закрывает файл при выходе из блока. Закрытие происходит и тогда, когда внутри возникает исключение. Это понятнее и надёжнее финализатора.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Контекстный менеджер закрывает файл</span></figcaption><pre><code class="language-python">from pathlib import Path
+
+path = Path("ticket.txt")
+with path.open("w", encoding="utf-8") as file:
+    file.write("B-14")
+    print(file.closed)
+
+print(file.closed)
+print(path.read_text(encoding="utf-8"))
+path.unlink()</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>False
+True
+B-14</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Отложенное закрытие файла</span></figcaption><pre><code class="language-go">package main
+
+import (
+    "fmt"
+    "os"
+)
+
+func main() {
+    file, err := os.CreateTemp("", "ticket-*.txt")
+    if err != nil { panic(err) }
+    defer os.Remove(file.Name())
+    defer file.Close()
+    _, err = file.WriteString("B-14")
+    if err != nil { panic(err) }
+    fmt.Println("запись завершена")
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>запись завершена</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Файл закрывается при выходе из области</span></figcaption><pre><code class="language-rust">use std::fs;
+
+fn main() {
+    let path = "ticket.txt";
+    fs::write(path, "B-14").unwrap();
+    println!("{}", fs::read_to_string(path).unwrap());
+    fs::remove_file(path).unwrap();
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>B-14</pre></figure></div>
+<figure class="viz mechanism scheme"><figcaption><span>Схема</span><span>Область работы файла в блоке with</span></figcaption><div class="viz__body"><div class="flow"><div class="node"><b>with</b><br>открыть файл</div><span class="arrow">→</span><div class="node"><b>тело блока</b><br>записать B-14</div><span class="arrow">→</span><div class="node"><b>выход</b><br>закрыть файл</div></div></div><p class="scheme__note">Дорожка показывает заданный программистом порядок: файл открыт перед телом блока и закрыт сразу после него.</p></figure><p>После блока <code>file.closed</code> равно <code>True</code>. Закрытие связано с границей блока. Время недостижимости объекта файла на это правило не влияет.</p></section>
+<section class="part"><h2 id="s4"><span class="sec">§4</span>Удаление имени и повторная привязка</h2><p class="purpose"><b>Зачем этот шаг.</b> Переменная может перестать ссылаться на старый объект без отдельного <code>del</code>.</p><p>Новое присваивание меняет связь имени с объектом. Старая карточка теряет эту ссылку, а имя начинает указывать на новую. Если других ссылок на старую карточку нет, она становится недостижимой. Нельзя использовать <code>__del__</code> как журнал точных переходов: его запуск зависит от реализации и окружения.</p><figure class="code" data-lang="py"><figcaption><span>main.py</span><span>Имя получает новый объект</span></figcaption><pre><code class="language-python">class Card:
+    def __init__(self, title):
+        self.title = title
+
+card = Card("Алгоритмы")
+print(card.title)
+card = Card("Сети")
+print(card.title)</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы
+Сети</pre></figure>
+<div data-lang="go"><figure class="code"><figcaption><span>main.go</span><span>Переменная получает новый указатель</span></figcaption><pre><code class="language-go">package main
+
+import "fmt"
+
+type Card struct { Title string }
+
+func main() {
+    card := &amp;Card{Title: "Алгоритмы"}
+    fmt.Println(card.Title)
+    card = &amp;Card{Title: "Сети"}
+    fmt.Println(card.Title)
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы
+Сети</pre></figure></div>
+<div data-lang="rust"><figure class="code"><figcaption><span>main.rs</span><span>Изменяемая привязка к новому значению</span></figcaption><pre><code class="language-rust">struct Card { title: String }
+
+fn main() {
+    let mut card = Card { title: "Алгоритмы".into() };
+    println!("{}", card.title);
+    card = Card { title: "Сети".into() };
+    println!("{}", card.title);
+}</code></pre></figure><figure class="code code--out"><figcaption><span>Вывод</span></figcaption><pre>Алгоритмы
+Сети</pre></figure></div>
+<div class="compare"><div class="compare__item"><b><code>del card</code></b><p>Удаляет имя <code>card</code> из текущей области.</p><code>card</code> больше нельзя прочитать.</div><div class="compare__item"><b><code>card = Card(...)</code></b><p>Перепривязывает имя к новому экземпляру.</p><code>card.title</code> читает новое значение.</div></div><p>В обоих случаях судьба старого объекта определяется всеми оставшимися ссылками. Сборка мусора управляет памятью автоматически. Финализатор встречается в существующем коде, однако для завершения управляемой операции нужен явный метод или контекстный менеджер.</p></section>
+<section class="part"><h2 id="check"><span class="sec">§5</span>Проверьте себя</h2><details><summary>Почему <code>del first</code> не удалил объект Card в первом примере?</summary><p>На объект продолжала указывать переменная <code>second</code>. Удалено имя, а не сам экземпляр.</p></details><details><summary>Почему <code>with</code> подходит для файла лучше, чем <code>__del__</code>?</summary><p>Блок <code>with</code> задаёт момент закрытия файла после тела блока и сохраняет это правило при исключении. Время финализации объекта не является таким контрактом.</p></details><details><summary>Что напечатает <code>card.title</code> после второго присваивания?</summary><p>«Сети»: имя <code>card</code> теперь связано со вторым экземпляром.</p></details><h3>Самостоятельная работа</h3><ol class="steps"><li>Создайте класс <code>Loan</code> с номером выдачи и двумя ссылками на один экземпляр.</li><li>Удалите первую переменную и убедитесь, что вторая читает номер.</li><li>Откройте временный текстовый файл через <code>with</code>, запишите номер и проверьте <code>file.closed</code> после блока.</li><li>Объясните отдельно, где завершилась работа с файлом и где объект мог стать недостижимым.</li></ol><p>После практики соберите различия между ссылкой, именем и ресурсом в шпаргалке.</p></section>
+<section class="part"><h2 id="errors"><span class="sec">§6</span>Частые ошибки</h2><div class="table-wrap"><table><thead><tr><th>Ошибка</th><th>Почему неверно</th><th>Что сделать</th></tr></thead><tbody><tr><td>Считать <code>del name</code> прямым удалением объекта</td><td>Другие ссылки могут сохранить объект.</td><td>Проверить, какие переменные ещё на него указывают.</td></tr><tr><td>Закрывать файл только в <code>__del__</code></td><td>Финализатор не задаёт надёжный момент закрытия.</td><td>Использовать <code>with</code> или явный <code>close()</code>.</td></tr><tr><td>Печатать важный результат только из <code>__del__</code></td><td>При завершении интерпретатора вывод и порядок финализации могут отличаться.</td><td>Выполнить важное действие в основном потоке программы.</td></tr><tr><td>Ждать от сборщика мусора освобождения внешнего ресурса</td><td>Память объекта и файл в операционной системе — разные уровни.</td><td>Явно завершить работу с внешним ресурсом.</td></tr></tbody></table></div></section>
+<section class="part"><h2 id="cheat"><span class="sec">§7</span>Шпаргалка и термины</h2><div class="table-wrap"><table><thead><tr><th>Запись</th><th>Назначение</th><th>Результат</th></tr></thead><tbody><tr><td><code>del name</code></td><td>Удалить имя из области видимости</td><td>Другие ссылки могут остаться.</td></tr><tr><td><code>def __del__(self)</code></td><td>Описать финализатор</td><td>Не использовать как точный момент закрытия ресурса.</td></tr><tr><td><code>with open(...) as file</code></td><td>Работать с файлом в явной области</td><td>Файл закрывается при выходе из блока.</td></tr><tr><td><code>name = NewObject()</code></td><td>Перепривязать имя</td><td>Имя указывает на новый объект.</td></tr></tbody></table></div><dl class="glossary"><dt>Ссылка</dt><dd>Связь имени, поля или контейнера с объектом.</dd><dt>Недостижимый объект</dt><dd>Объект, до которого программа больше не может дойти по своим ссылкам.</dd><dt>Финализатор</dt><dd>Метод <code>__del__</code>, связанный с финализацией объекта.</dd><dt>Контекстный менеджер</dt><dd>Механизм <code>with</code>, который задаёт вход и выход из области работы с ресурсом.</dd></dl><p>Удаление имени не равно уничтожению объекта. <code>__del__</code> зависит от финализации и не управляет жизнью важного ресурса. Файлы, соединения и другие внешние ресурсы закрывают явно. Следующая глава разбирает параметр <code>cls</code>, который связывает метод с классом, а не с одним экземпляром.</p></section>
+<div class="pager"><a href="../12-dinamicheskie-atributy/index.html">← 8.12. getattr, setattr, hasattr и delattr</a><a href="../../index.html">Все модули</a><a href="../index.html">Модуль 8</a></div><div class="colophon"><span>ООП на Python · 8.13. Финализатор __del__</span></div>
+</main></div></div></body></html>
