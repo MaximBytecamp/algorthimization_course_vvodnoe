@@ -15,11 +15,9 @@
   const STORE = EXAM_PAGE ? 'op04-exam1:session' : 'op04-mok2:session', STORE_CODE = 'op04-mok2:code';
   const POOL = (EXAM_PAGE ? window.EXAM_POOL : window.MOCK_POOL) || [];
   const BY_KEY = Object.fromEntries(POOL.map(t => [t.key, t]));
-  // Секция — две задачи за 60 минут (КТП, занятие 16). Экзамен — четыре задачи за 180 минут, без подсказок.
-  // plan — ориентир по минутам на каждую задачу; по истечении общего времени таймер только краснеет.
+  // Секция — две задачи за 200 минут: времени достаточно для объяснения, реализации и проверки обеих задач.
   const FORMATS = {
-    section: { name: 'Секция', minutes: 60, plan: [25, 35], levels: ['easy', 'medium'] },
-    exam: { name: 'Экзамен', minutes: 180, plan: [35, 35, 55, 55], levels: ['easy', 'easy', 'medium', 'medium'] },
+    section: { name: 'Секция', minutes: 200, plan: [90, 110], levels: ['easy', 'medium'] },
   };
   const LEVEL = { easy: 'простая', medium: 'чуть сложнее' };
   const fmt = () => FORMATS[(S && S.format) || 'section'];
@@ -127,7 +125,7 @@
     if (busy) return;
     busy = true; renderChat(true);
     try {
-      const out = await post(API_CHAT, { action: 'hint', key: t.key, hints: t.hints.length, messages: t.messages });
+      const out = await post(API_CHAT, { action: 'hint', key: t.key, mode: S.mode, hints: t.hints.length, messages: t.messages });
       t.messages.push({ role: 'assistant', content: `Подсказка, ступень ${out.ladder}: ${out.text}` });
       if (out.level > t.hints.length) t.hints.push({ level: out.ladder, stage: t.stage, text: out.text });
     } catch (e) {
