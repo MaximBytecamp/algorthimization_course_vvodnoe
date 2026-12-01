@@ -29,7 +29,8 @@ function leaks(reply, card, candidateText) {
 }
 
 async function callClaude(system, messages, maxTokens) {
-  const response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5', max_tokens: maxTokens, temperature: 0.2, system, messages }) });
+  const baseUrl = (process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '');
+  const response = await fetch(`${baseUrl}/v1/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5', max_tokens: maxTokens, temperature: 0.2, system, messages }) });
   if (!response.ok) throw new Error(`модель ответила ${response.status}`);
   const data = await response.json(), text = data.content?.find(block => block.type === 'text')?.text;
   const match = text?.match(/\{[\s\S]*\}/);
