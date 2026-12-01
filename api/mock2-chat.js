@@ -78,7 +78,7 @@ async function hint(body) {
 }
 
 async function feedback(body) {
-  const tasks = (Array.isArray(body.tasks) ? body.tasks : []).slice(0, 2).map(task => ({ title: CARDS[task.key]?.title, transcript: cleanMessages(task.messages).map(message => `${message.role}: ${message.content}`).join('\n'), hints: task.hints || [], tests: task.tests || null, examples: task.examples || [], stage: task.stage })).filter(task => task.title);
+  const tasks = (Array.isArray(body.tasks) ? body.tasks : []).slice(0, 3).map(task => ({ title: CARDS[task.key]?.title, transcript: cleanMessages(task.messages).map(message => `${message.role}: ${message.content}`).join('\n'), hints: task.hints || [], tests: task.tests || null, examples: task.examples || [], stage: task.stage })).filter(task => task.title);
   if (!tasks.length) return [400, { error: 'нет данных секции' }];
   const system = 'Заполни лист обратной связи после алгоритмического интервью. Оцени только по данным. Баллы 0–5 по clarify, algorithm, code, tests, complexity, communication. Верни только JSON: criteria (объекты id, score, quote, comment), strengths (2–3 строки), improve (2–3 строки), summary. Пиши по-русски, на «вы».';
   const result = await callClaude(system, [{ role: 'user', content: JSON.stringify(tasks) }], 1600);

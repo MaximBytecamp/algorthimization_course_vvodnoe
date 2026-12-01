@@ -11,6 +11,12 @@ import textwrap
 
 HERE = pathlib.Path(__file__).resolve().parent
 DATA = HERE.parents[2] / 'api' / '_data' / 'op04-mok-2.json'
+TOPICS = {
+    13: 'Строки', 14: 'Строки', 15: 'Строки',
+    17: 'Хеш-структуры', 18: 'Хеш-структуры', 19: 'Хеш-структуры',
+    21: 'Связные списки', 22: 'Связные списки', 23: 'Стек',
+    24: 'Монотонный стек', 25: 'Очередь и дек',
+}
 
 
 def card(key, module, level, title, say, fn, code, cases, *, clarifications,
@@ -27,7 +33,7 @@ def card(key, module, level, title, say, fn, code, cases, *, clarifications,
             answer = type(exc).__name__
         examples.append({'call': f"{fn}({', '.join(repr(x) for x in args)})", 'answer': answer, 'checks': 'обычный или граничный случай'})
     return {
-        'key': key, 'module': module, 'level': level, 'title': title,
+        'key': key, 'module': module, 'topic': TOPICS[module], 'level': level, 'title': title,
         'source': 'Курс ОП.04, занятие 26', 'statement': say, 'retell': say,
         'clarifications': clarifications, 'examples': examples,
         'brute_force': brute_force, 'technique': technique,
@@ -276,7 +282,7 @@ def compress_runs(text):
 def main():
     public = []
     for c in CARDS:
-        public.append({key: c[key] for key in ('key', 'module', 'level', 'title', 'source', 'trainer', 'fn', 'cases')})
+        public.append({key: c[key] for key in ('key', 'module', 'topic', 'level', 'title', 'source', 'trainer', 'fn', 'cases')})
         public[-1]['say'] = c['statement']
         public[-1]['signature'] = next(line for line in c['reference_code'].splitlines() if line.startswith(f"def {c['fn']}(")).rstrip(':') + ':\n    pass\n'
     (HERE / 'pool.js').write_text('/* Пул задач мок-интервью № 2. Собран make_pool.py. */\nwindow.MOCK_POOL = ' + json.dumps(public, ensure_ascii=False) + ';\n', encoding='utf-8')
