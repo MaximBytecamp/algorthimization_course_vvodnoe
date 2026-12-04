@@ -11,10 +11,14 @@
   const POOL = window.MOCK_POOL || [];
   const BY_KEY = Object.fromEntries(POOL.map(t => [t.key, t]));
   const FORMATS = {
-    section: { name: 'Контрольная секция', minutes: 200, plan: [60, 70, 70], levels: ['easy', 'medium', 'medium'] },
+    section: { name: 'Контрольная секция', minutes: 130, plan: [60, 70], levels: ['easy', 'medium'] },
   };
   const LEVEL = { easy: 'простая', medium: 'чуть сложнее' };
-  const fmt = () => FORMATS[(S && S.format) || 'section'];
+  const fmt = () => {
+    const format = FORMATS.section;
+    // У начатых до обновления секций сохраняется исходный план.
+    return S?.tasks?.length === 3 ? { ...format, minutes: 200, plan: [60, 70, 70] } : format;
+  };
   const STAGES = [
     ['retell', 'Условие'], ['clarify', 'Уточнения'], ['examples', 'Примеры'], ['idea', 'Перебор и идея'],
     ['approach', 'Выбор подхода'], ['complexity', 'Сложность'], ['code', 'Код'], ['check', 'Проверка'],
