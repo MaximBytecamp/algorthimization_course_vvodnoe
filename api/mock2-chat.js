@@ -6,7 +6,7 @@ const compact = value => String(value).replace(/\s+/g, ' ').trim().toLowerCase()
 
 function cleanMessages(messages) {
   if (!Array.isArray(messages)) return [];
-  return messages.slice(-80).map(message => {
+  return messages.filter(message => message?.role !== 'error').slice(-80).map(message => {
     const role = message?.role === 'assistant' ? 'assistant' : 'user';
     let content = clip(message?.content, 3000).replace(/```[\s\S]*?```/g, '[фрагмент кода удалён]').replace(/^\s*(def |class |for |while |if |return |import ).*$/gm, '[фрагмент кода удалён]');
     if (message?.role === 'event') content = `[СООБЩЕНИЕ СТРАНИЦЫ] ${content}`;
@@ -28,14 +28,36 @@ function leaks(reply, card, candidateText) {
   return card.reference_code.split('\n').map(compact).filter(line => line.length > 14).some(line => answer.includes(line));
 }
 
-async function callClaude(system, messages, maxTokens) {
+function parseReply(data) {
+  const text = data.content?.filter(block => block.type === 'text').map(block => block.text).join('').trim();
+  const start = text?.indexOf('{');
+  if (start == null || start < 0) return null;
+  try {
+    return JSON.parse(text.slice(start, text.lastIndexOf('}') + 1));
+  } catch {
+    return null;
+  }
+}
+
+async function callClaude(system, messages, maxTokens, isValid) {
   const baseUrl = (process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '');
-  const response = await fetch(`${baseUrl}/v1/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5', max_tokens: maxTokens, temperature: 0.2, system, messages }) });
-  if (!response.ok) throw new Error(`модель ответила ${response.status}`);
-  const data = await response.json(), text = data.content?.find(block => block.type === 'text')?.text;
-  const match = text?.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('модель вернула ответ в неверном формате');
-  return JSON.parse(match[0]);
+  const deadline = AbortSignal.timeout(24_000);
+  for (const retry of [false, true]) {
+    const instructions = retry
+      ? `${system}\nОтвет должен быть одним полным объектом JSON. Начни с { и закончи }. Любой текст ответа помести в строковые поля объекта.`
+      : system;
+    const response = await fetch(`${baseUrl}/v1/messages`, {
+      method: 'POST',
+      signal: deadline,
+      headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5', max_tokens: maxTokens, temperature: retry ? 0 : 0.2, system: instructions, messages })
+    });
+    if (!response.ok) throw new Error(`модель ответила ${response.status}`);
+    const result = parseReply(await response.json());
+    if (result && isValid(result)) return result;
+  }
+  console.warn('mock2-chat: модель дважды вернула ответ в неверном формате');
+  return null;
 }
 
 function chatPrompt(card, mode, stage) {
@@ -54,7 +76,11 @@ async function chat(body) {
   const messages = cleanMessages(body.messages);
   if (!messages.length) messages.push({ role: 'user', content: '[СООБЩЕНИЕ СТРАНИЦЫ] Секция началась. Прочитайте условие и попросите пересказать его.' });
   const candidateText = messages.filter(message => message.role === 'user').map(message => message.content).join('\n');
-  let result = await callClaude(chatPrompt(card, body.mode, stage), messages, 500);
+  let result = await callClaude(chatPrompt(card, body.mode, stage), messages, 500,
+    value => typeof value.reply === 'string' && value.reply.trim().length > 0);
+  if (!result) {
+    result = { reply: 'Не удалось обработать ответ интервьюера. Можно продолжить с текущего этапа. Отправьте ещё раз последнюю реплику или задайте вопрос по условию.', stage, clarified: [] };
+  }
   if (leaks(String(result.reply || ''), card, candidateText)) result = { reply: 'Это часть решения, её нужно найти вам. Расскажите, как вы сейчас рассуждаете.', stage, clarified: [] };
   const facts = new Set(card.clarifications.map(item => item.fact));
   return [200, { reply: clip(result.reply, 1200), stage: STAGES.includes(result.stage) ? result.stage : stage, clarified: Array.isArray(result.clarified) ? result.clarified.filter(item => facts.has(item)) : [], hint_level: 0, off_topic: false }];
@@ -68,7 +94,11 @@ async function hint(body) {
   if (level === 1) {
     const prompt = `Задай один короткий наводящий вопрос к задаче. Не называй технику, структуру, сложность, идею или код. Верни только JSON {"question":"..."}.\n${card.statement}`;
     let text = 'Что меняется между двумя соседними состояниями в первом примере?';
-    try { text = clip((await callClaude(prompt, [{ role: 'user', content: 'Нужна первая подсказка.' }], 120)).question, 500) || text; } catch { /* fallback */ }
+    try {
+      const result = await callClaude(prompt, [{ role: 'user', content: 'Нужна первая подсказка.' }], 120,
+        value => typeof value.question === 'string' && value.question.trim().length > 0);
+      if (result) text = clip(result.question, 500);
+    } catch { /* fallback */ }
     return [200, { level, ladder: 1, text, last: false }];
   }
   if (level === 2) return [200, { level, ladder: 2, text: `Что заметить: ${card.hints.idea}`, last: false }];
@@ -82,7 +112,9 @@ async function feedback(body) {
   const tasks = (Array.isArray(body.tasks) ? body.tasks : []).slice(0, 3).map(task => ({ title: CARDS[task.key]?.title, transcript: cleanMessages(task.messages).map(message => `${message.role}: ${message.content}`).join('\n'), hints: task.hints || [], tests: task.tests || null, examples: task.examples || [], stage: task.stage })).filter(task => task.title);
   if (!tasks.length) return [400, { error: 'нет данных секции' }];
   const system = 'Заполни лист обратной связи после алгоритмического интервью. Оцени только по данным. Баллы 0–5 по clarify, algorithm, code, tests, complexity, communication. Верни только JSON: criteria (объекты id, score, quote, comment), strengths (2–3 строки), improve (2–3 строки), summary. Пиши по-русски, на «вы».';
-  const result = await callClaude(system, [{ role: 'user', content: JSON.stringify(tasks) }], 1600);
+  const result = await callClaude(system, [{ role: 'user', content: JSON.stringify(tasks) }], 1600,
+    value => Array.isArray(value.criteria) && value.criteria.some(row => row && typeof row.id === 'string'));
+  if (!result) return [502, { error: 'Не удалось составить лист обратной связи. Повторите запрос.' }];
   const criteria = CRITERIA.map(([id, name, weight]) => { const row = Array.isArray(result.criteria) ? result.criteria.find(item => item.id === id) : null; return { id, name, weight, score: Math.max(0, Math.min(5, Number(row?.score) || 0)), quote: clip(row?.quote, 150), comment: clip(row?.comment || 'Нет оценки.', 500) }; });
   return [200, { criteria, strengths: Array.isArray(result.strengths) ? result.strengths.slice(0, 3) : [], improve: Array.isArray(result.improve) ? result.improve.slice(0, 3) : [], summary: clip(result.summary || '', 800), total: Math.round(criteria.reduce((sum, item) => sum + item.weight * item.score / 5, 0)) }];
 }
