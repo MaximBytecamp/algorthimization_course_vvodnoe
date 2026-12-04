@@ -44,12 +44,17 @@
     .criteria th, .criteria td { padding: 12px 16px; border: 2px solid var(--line); text-align: left; vertical-align: top; }
     .criteria th { background: var(--panel-2); }
     .criteria td:last-child, .criteria th:last-child { width: 85px; text-align: center; }
+    .downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+    .downloads a { padding: 16px 18px; border: 2px solid var(--line); background: var(--panel); font-family: var(--mono); }
+    .measure { display: block; max-width: 100%; overflow-x: auto; }
+    .measure table { min-width: 620px; }
     footer { margin-top: 40px; padding-top: 20px; border-top: 3px solid var(--line); font-size: 15px; }
     @media (max-width: 600px) {
       body { font-size: 16px; }
       .practice { width: calc(100% - 30px); padding-top: 20px; }
       .panel, .task, .final { padding: 18px 16px; box-shadow: 3px 3px 0 var(--hard); }
       .data-map { grid-template-columns: 1fr; }
+      .downloads { grid-template-columns: 1fr; }
       .lead { font-size: 18px; }
       .criteria th, .criteria td { padding: 9px; font-size: 14px; }
       .resources { flex-direction: column; }
@@ -63,8 +68,8 @@
   <header>
     <p class="eyebrow">МДК.04.01 · Практическая работа CH1</p>
     <h1>ClickHouse:<br>аналитика заказов</h1>
-    <p class="lead">Магазину нужны выборки товаров, клиентов и заказов. Подготовьте SQL-запросы к готовой базе <code>shop</code> и соберите отчёт по результатам.</p>
-    <div class="meta"><span>Готовые таблицы курса</span><span>SELECT · WHERE · ORDER BY · LIMIT</span><span>Результат: solution.sql + отчёт</span></div>
+    <p class="lead">Магазину нужны выборки товаров, клиентов и заказов. Подготовьте SQL-запросы к готовой базе <code>shop</code>, затем сравните время одного запроса в ClickHouse и PostgreSQL на 10 миллионах строк.</p>
+    <div class="meta"><span>Готовые таблицы курса</span><span>SELECT · WHERE · ORDER BY · LIMIT</span><span>ClickHouse и PostgreSQL</span><span>Результат: solution.sql + отчёт</span></div>
   </header>
 
   <div class="resources" aria-label="Материалы для работы">
@@ -118,12 +123,43 @@
     <p class="check">Проверка: пять строк; все три условия соблюдены. Без <code>LIMIT</code> условию соответствуют шесть заказов. Порядок воспроизводится при повторном запуске.</p>
   </article>
 
-  <h2>5. Оформите и сдайте результат</h2>
+  <h2>5. Сравните ClickHouse и PostgreSQL</h2>
+  <p>На 271 строке таблицы <code>shop.order_items</code> время слишком мало для сравнения. Поэтому один и тот же запрос будет выполнен на 10 миллионах позиций. Два подготовительных файла создают одинаковые значения в обеих СУБД.</p>
+  <div class="downloads">
+    <a href="assets/benchmark-clickhouse.sql" download>benchmark-clickhouse.sql ↓</a>
+    <a href="assets/benchmark-postgresql.sql" download>benchmark-postgresql.sql ↓</a>
+  </div>
+  <ol>
+    <li>Запустите <code>benchmark-clickhouse.sql</code> на стенде ClickHouse. Запустите <code>benchmark-postgresql.sql</code> на PostgreSQL 16. Оба сервера должны работать на одном компьютере; параметры подключения к PostgreSQL выдаёт преподаватель.</li>
+    <li>В обеих СУБД проверка в конце файла должна вернуть <code>10 000 000</code> строк и одинаковую контрольную сумму <code>amount_checksum</code>. Запишите сумму в отчёт.</li>
+    <li>Выполните приведённый ниже запрос один раз для прогрева. Результат прогрева не записывайте.</li>
+    <li>Выполните запрос ещё три раза в каждой СУБД. Между запусками не меняйте таблицу, запрос и настройки сервера. Все измерения проводите на одном компьютере.</li>
+    <li>Запишите шесть результатов в таблицу отчёта. Для каждой СУБД вычислите медиану: расположите три времени по возрастанию и возьмите значение посередине.</li>
+  </ol>
+  <p>Запрос повторяет задачу 10: отбирает позиции с количеством больше одного, вычисляет стоимость и возвращает пять самых дорогих строк.</p>
+  <pre><code>SELECT item_id, ordered_at, category, qty, price,
+       qty * price AS line_total
+FROM benchmark_ch1.order_items_10m
+WHERE qty &gt; 1
+ORDER BY line_total DESC, item_id
+LIMIT 5;</code></pre>
+  <div class="panel">
+    <p><b>Как измерять.</b> В ClickHouse запустите <code>clickhouse-client</code> с параметром <code>--time</code>. В консоли <code>psql</code> включите измерение командой <code>\timing on</code>. ClickHouse выводит секунды, PostgreSQL — миллисекунды; для таблицы разделите миллисекунды на 1000. Не сравнивайте время загрузки таблиц: измеряется только запрос <code>SELECT</code>.</p>
+  </div>
+  <div class="measure" aria-label="Шаблон таблицы измерений">
+    <table class="criteria"><thead><tr><th scope="col">СУБД</th><th scope="col">Запуск 1, с</th><th scope="col">Запуск 2, с</th><th scope="col">Запуск 3, с</th><th scope="col">Медиана, с</th></tr></thead><tbody>
+      <tr><td>ClickHouse</td><td>Заполнить</td><td>Заполнить</td><td>Заполнить</td><td>Вычислить</td></tr>
+      <tr><td>PostgreSQL 16</td><td>Заполнить</td><td>Заполнить</td><td>Заполнить</td><td>Вычислить</td></tr>
+    </tbody></table>
+  </div>
+  <p>После таблицы напишите вывод из трёх частей: какая медиана получена в каждой СУБД; во сколько раз различается время; почему один опыт показывает результат этого запроса и этого компьютера, но не определяет скорость СУБД для всех задач.</p>
+
+  <h2>6. Оформите и сдайте результат</h2>
   <p>Соберите файл запросов и короткий отчёт в одну папку <code>clickhouse-ch1</code>. Перед сдачей выполните сохранённые запросы ещё раз. В Play UI запускайте каждый запрос отдельно.</p>
   <ol>
     <li><b><code>solution.sql</code></b> — одиннадцать запросов. Перед каждым укажите номер и одно предложение о том, на какой вопрос он отвечает. Комментарии SQL начинаются с <code>--</code>.</li>
-    <li><b>Отчёт</b> — файл <code>report.md</code>, DOCX или PDF с фамилией и группой. Добавьте три снимка: список таблиц <code>shop</code>, запрос 09 с результатом и итоговый запрос 11 с результатом. На кадрах должны читаться запрос и значения.</li>
-    <li><b>Короткие ответы в отчёте:</b> чем строка <code>orders</code> отличается от строки <code>order_items</code>; как проверена стоимость позиции; зачем сортировка нужна перед <code>LIMIT</code>; что делает каждая из четырёх частей итогового запроса.</li>
+    <li><b>Отчёт</b> — файл <code>report.md</code>, DOCX или PDF с фамилией и группой. Добавьте снимки списка таблиц <code>shop</code>, запроса 09, итогового запроса 11 и результатов замера в обеих СУБД. На кадрах должны читаться запрос и значения.</li>
+    <li><b>Короткие ответы в отчёте:</b> чем строка <code>orders</code> отличается от строки <code>order_items</code>; как проверена стоимость позиции; зачем сортировка нужна перед <code>LIMIT</code>; что делает каждая из четырёх частей итогового запроса; что показало сравнение ClickHouse и PostgreSQL.</li>
     <li>Передайте папку или ZIP-архив через установленный для группы канал сдачи. Если работа сдаётся в репозитории, приложите ссылку на папку с этими файлами.</li>
   </ol>
   <p>Пример оформления комментария в файле:</p>
@@ -137,9 +173,9 @@
   <table class="criteria"><thead><tr><th scope="col">Что проверяется</th><th scope="col">Баллы</th></tr></thead><tbody>
     <tr><td>Запросы 01–10 соответствуют условиям: по 0,5 балла за каждый. Проверяются столбцы, фильтр, порядок и ограничение.</td><td>5</td></tr>
     <tr><td>Запрос 11: три условия отбора — 1 балл; поля, порядок по двум столбцам и ограничение — 1 балл.</td><td>2</td></tr>
-    <tr><td>Файл <code>solution.sql</code> выполняется; запросы пронумерованы и подписаны.</td><td>1</td></tr>
-    <tr><td>В отчёте три читаемых снимка, фамилия и группа.</td><td>1</td></tr>
-    <tr><td>Даны четыре ответа, которые объясняют полученные результаты.</td><td>1</td></tr>
+    <tr><td>В обеих СУБД создано по 10 миллионов одинаковых строк; контрольные суммы совпадают.</td><td>1</td></tr>
+    <tr><td>Записаны три измерения и медиана для каждой СУБД; сформулирован вывод по результатам.</td><td>1</td></tr>
+    <tr><td><code>solution.sql</code> выполняется; отчёт содержит требуемые снимки и ответы.</td><td>1</td></tr>
   </tbody></table>
 
   <footer><p>Нужна подсказка по синтаксису? Вернитесь к <a href="https://maximbytecamp.github.io/clickhouse_theory_makarov/temy/16-select/index.html" target="_blank" rel="noreferrer">главе 1.6 «SELECT»</a>. Поля и типы проверяйте через <code>DESCRIBE TABLE</code>.</p><a href="../../index.html">← Вернуться к дисциплине</a></footer>

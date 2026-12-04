@@ -7,8 +7,10 @@
 `mdk0401-razrabotka-i-zashchita-baz-dannyh/lessons/clickhouse-praktika-zakazy/`.
 Она использует готовые таблицы `shop` стенда `clickhouse-practice`: десять выборок и
 итоговый запрос только на `SELECT`, `WHERE`, `ORDER BY`, `LIMIT` и вычисляемый столбец,
-без `JOIN` и `GROUP BY`. Контрольные количества проверены на контейнере
-`course-clickhouse`; ссылки отвечают HTTP 200, ширина 1280/390 без переполнения.
+без `JOIN` и `GROUP BY`. Дополнительный этап создаёт одинаковые 10 миллионов строк в
+ClickHouse и PostgreSQL 16, затем сравнивает три замера одного запроса по медиане.
+Контрольные количества проверены на контейнере `course-clickhouse`; ссылки отвечают
+HTTP 200, ширина 1280/390 без переполнения.
 
 ## Справочник по ClickHouse
 
