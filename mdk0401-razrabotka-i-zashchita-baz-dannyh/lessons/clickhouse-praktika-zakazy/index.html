@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#EEF1F7">
+  <title>Практическая работа · ClickHouse: аналитика заказов</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Handjet:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+  <style>
+    html, body { height: auto; overflow: auto; }
+    html { scroll-padding-top: 24px; }
+    body { --accent: var(--violet); font-size: 17px; line-height: 1.65; }
+    .practice { width: min(1000px, calc(100% - 40px)); margin: 0 auto; padding: 32px 0 64px; }
+    a { color: var(--violet); text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--violet); outline-offset: 4px; }
+    .back { display: inline-block; margin-bottom: 32px; }
+    h1 { font-size: clamp(42px, 7vw, 72px); }
+    h2 { margin: 48px 0 20px; font-size: clamp(30px, 4vw, 42px); }
+    h3 { margin: 0 0 10px; font-size: 26px; }
+    p { margin: 12px 0; }
+    .lead { max-width: 860px; font-size: 20px; text-wrap: initial; }
+    .meta, .resources { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+    .meta span { padding: 6px 12px; border: 2px solid var(--line); background: var(--panel); font-size: 14px; }
+    .resources a { padding: 8px 14px; border: 2px solid var(--line); background: var(--panel); font-size: 15px; }
+    .panel, .task, .final { margin: 20px 0; padding: 22px 26px; border: 3px solid var(--line); background: var(--panel); box-shadow: 5px 5px 0 var(--hard); }
+    .panel { background: var(--panel-2); }
+    .final { border-color: var(--violet); box-shadow: 5px 5px 0 var(--violet); }
+    .task small { display: block; margin-bottom: 8px; color: var(--violet); font: 600 13px/1.5 var(--mono); }
+    .check { padding-top: 10px; border-top: 1px dashed var(--hair); color: var(--muted); font-size: 15px; }
+    .data-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+    .data-map article { padding: 16px 20px; border: 2px solid var(--line); background: var(--panel); }
+    .data-map b { display: block; font-family: var(--mono); font-size: 16px; }
+    .data-map p { margin: 6px 0; }
+    .data-map code { font-size: 13px; overflow-wrap: anywhere; }
+    pre { max-width: 100%; margin: 18px 0; padding: 18px 20px; overflow-x: auto; background: #16203A; color: #F2F5FC; font: 14px/1.7 var(--mono); border: 2px solid var(--line); }
+    code { font-size: .88em; overflow-wrap: anywhere; }
+    pre code { font-size: inherit; overflow-wrap: normal; }
+    ol, ul { padding-left: 25px; }
+    li { margin: 8px 0; }
+    .criteria { width: 100%; border-collapse: collapse; background: var(--panel); }
+    .criteria th, .criteria td { padding: 12px 16px; border: 2px solid var(--line); text-align: left; vertical-align: top; }
+    .criteria th { background: var(--panel-2); }
+    .criteria td:last-child, .criteria th:last-child { width: 85px; text-align: center; }
+    footer { margin-top: 40px; padding-top: 20px; border-top: 3px solid var(--line); font-size: 15px; }
+    @media (max-width: 600px) {
+      body { font-size: 16px; }
+      .practice { width: calc(100% - 30px); padding-top: 20px; }
+      .panel, .task, .final { padding: 18px 16px; box-shadow: 3px 3px 0 var(--hard); }
+      .data-map { grid-template-columns: 1fr; }
+      .lead { font-size: 18px; }
+      .criteria th, .criteria td { padding: 9px; font-size: 14px; }
+      .resources { flex-direction: column; }
+    }
+    @media print { .practice { width: 100%; padding: 0; } .task, .final, .data-map article { break-inside: avoid; box-shadow: none; } body { background: white; } }
+  </style>
+</head>
+<body>
+<main class="practice">
+  <a class="back" href="../../index.html">← На страницу дисциплины</a>
+  <header>
+    <p class="eyebrow">МДК.04.01 · Практическая работа CH1</p>
+    <h1>ClickHouse:<br>аналитика заказов</h1>
+    <p class="lead">Магазину нужны выборки товаров, клиентов и заказов. Подготовьте SQL-запросы к готовой базе <code>shop</code> и соберите отчёт по результатам.</p>
+    <div class="meta"><span>Готовые таблицы курса</span><span>SELECT · WHERE · ORDER BY · LIMIT</span><span>Результат: solution.sql + отчёт</span></div>
+  </header>
+
+  <div class="resources" aria-label="Материалы для работы">
+    <a href="https://maximbytecamp.github.io/clickhouse_theory_makarov/" target="_blank" rel="noreferrer">Справочник по ClickHouse ↗</a>
+    <a href="https://github.com/MaximBytecamp/clickhouse-practice" target="_blank" rel="noreferrer">Стенд и данные курса ↗</a>
+    <a href="#tasks">Перейти к заданиям ↓</a>
+  </div>
+
+  <h2>1. Подготовьте рабочее место</h2>
+  <p>Работайте с таблицами, которые уже загружены на стенд справочника. Если стенд ещё не запущен, выполните подготовку по <a href="https://maximbytecamp.github.io/clickhouse_theory_makarov/temy/01-stend/" target="_blank" rel="noreferrer">главе 0.1 справочника</a>. Инструкция запуска также есть в README репозитория стенда.</p>
+  <ol>
+    <li>Откройте свой Play UI по адресу <code>http://localhost:8123/play</code> либо подключитесь через <code>clickhouse-client</code>. Для стенда справочника логин и пароль — <code>student</code>. Если преподаватель выдал другой адрес, используйте его.</li>
+    <li>Выполните <code>SHOW TABLES FROM shop;</code>. Сверьте список с картой ниже.</li>
+    <li>Посмотрите структуру таблицы командой <code>DESCRIBE TABLE shop.orders;</code>. Повторите для остальных таблиц.</li>
+    <li>Создайте файл <code>solution.sql</code>. Сохраняйте в нём каждый готовый запрос с номером задания и коротким комментарием.</li>
+  </ol>
+  <div class="panel"><p><b>Данные уже подготовлены.</b> В этой работе вы читаете существующие таблицы. Все запросы записывайте с полным именем, например <code>shop.orders</code>, чтобы выбранная в клиенте база не влияла на результат.</p></div>
+
+  <h2>2. Разберитесь в таблицах</h2>
+  <p>Каждая таблица описывает свой объект. Для каждого задания выбирайте одну таблицу по смыслу строки. Ниже указаны поля, которые понадобятся в работе.</p>
+  <div class="data-map">
+    <article><b>shop.products · 21 строка</b><p>Одна строка — товар в каталоге.</p><code>product_id · title · brand · category · price · rating</code></article>
+    <article><b>shop.stock · 42 строки</b><p>Одна строка — остаток товара на одном складе.</p><code>product_id · warehouse · qty</code></article>
+    <article><b>shop.customers · 20 строк</b><p>Одна строка — покупатель.</p><code>customer_id · name · city · registered</code></article>
+    <article><b>shop.orders · 120 строк</b><p>Одна строка — целый заказ.</p><code>order_id · created · status · total · paid · delivery_city</code></article>
+    <article><b>shop.order_items · 271 строка</b><p>Одна строка — один товар внутри заказа.</p><code>order_id · line · title · category · qty · price</code></article>
+  </div>
+  <p>Количество строк указано для исходного набора стенда. Поле <code>orders.total</code> хранит сумму заказа. Выражение <code>order_items.qty * order_items.price</code> даёт стоимость одной позиции. В одном заказе может быть несколько позиций.</p>
+  <p>Город и оплата находятся в <code>orders</code>, название товара — в <code>order_items</code>. В этой работе каждый запрос читает одну таблицу. Объединение таблиц будет отдельной темой.</p>
+
+  <h2 id="tasks">3. Подготовьте десять выборок</h2>
+  <p>Условия ниже описывают результат, который нужен сотруднику магазина. Самостоятельно переведите каждое условие в SQL. Сохраняйте запросы под номерами 01–10.</p>
+  <article class="task"><small>01 · Каталог</small><h3>Первые товары</h3><p>Выведите <code>product_id</code>, название, категорию и цену первых десяти товаров. Упорядочьте по <code>product_id</code> по возрастанию.</p><p class="check">Проверка: десять строк и четыре столбца. Повторный запуск сохраняет порядок.</p></article>
+  <article class="task"><small>02 · Каталог</small><h3>Дорогие товары</h3><p>Найдите товары с ценой строго больше 50 000 рублей. Выведите идентификатор, название и цену. Сначала покажите более дорогие товары; при равной цене сортируйте по <code>product_id</code>.</p><p class="check">Проверка: пять строк; цена каждой строки больше порога. Ограничение количества строк здесь не требуется.</p></article>
+  <article class="task"><small>03 · Каталог</small><h3>Три ноутбука</h3><p>Покажите три самых дорогих товара категории <code>'ноутбуки'</code>. Выведите идентификатор, название, категорию и цену. При равной цене используйте порядок по <code>product_id</code>.</p><p class="check">Проверка: три строки; во всех категория «ноутбуки»; цена идёт по убыванию.</p></article>
+  <article class="task"><small>04 · Склад</small><h3>Малые остатки</h3><p>Найдите строки остатков, где количество меньше 10. Выведите идентификатор товара, склад и количество. Упорядочьте по количеству по возрастанию, затем по <code>product_id</code> и <code>warehouse</code>.</p><p class="check">Проверка: 22 строки; в результате указаны склады. Один товар может встретиться на нескольких складах.</p></article>
+  <article class="task"><small>05 · Покупатели</small><h3>Клиенты из Москвы</h3><p>Найдите покупателей из города <code>'Москва'</code>. Выведите идентификатор, имя, город и дату регистрации. Первыми покажите зарегистрированных позднее; при равной дате сортируйте по <code>customer_id</code>.</p><p class="check">Проверка: три строки; каждая строка описывает покупателя. Поле города называется <code>city</code>.</p></article>
+  <article class="task"><small>06 · Заказы</small><h3>Последние заказы</h3><p>Выведите десять последних заказов: идентификатор, дату создания, статус и сумму. Порядок задайте по дате создания по убыванию, затем по <code>order_id</code>.</p><p class="check">Проверка: более поздние даты расположены выше. Номер заказа не заменяет дату создания.</p></article>
+  <article class="task"><small>07 · Заказы</small><h3>Оплаченная доставка в Москву</h3><p>Найдите заказы с <code>paid = 1</code> и городом доставки <code>'Москва'</code>. Выведите идентификатор, дату, город, признак оплаты и сумму. Упорядочьте по дате по убыванию, затем по <code>order_id</code>.</p><p class="check">Проверка: 14 строк; оба условия соблюдаются в каждой строке. Город доставки хранится в <code>delivery_city</code>.</p></article>
+  <article class="task"><small>08 · Заказы</small><h3>Отмены за период</h3><p>Найдите заказы со статусом <code>'отменён'</code>, созданные с 1 июня 2026 года включительно до 1 июля 2026 года, не включая эту дату. Выведите идентификатор, дату, статус и сумму. Сортируйте по дате и <code>order_id</code> по возрастанию.</p><p class="check">Проверка: три строки; все даты относятся к июню. Для верхней границы используйте начало следующего месяца.</p></article>
+  <article class="task"><small>09 · Позиции заказа</small><h3>Стоимость каждой позиции</h3><p>Выведите <code>order_id</code>, <code>line</code>, название, количество, цену и вычисляемый столбец <code>line_total</code>. Он должен содержать произведение количества и цены. Упорядочьте по <code>order_id</code> и <code>line</code>. Покажите первые десять строк.</p><p class="check">Проверка: вручную перемножьте количество и цену в двух строках. Результат должен совпасть с <code>line_total</code>.</p></article>
+  <article class="task"><small>10 · Позиции заказа</small><h3>Крупные позиции</h3><p>Найдите позиции с количеством больше одного и стоимостью позиции строго больше 100 000 рублей. Выведите те же шесть столбцов, что в задании 09. Упорядочьте стоимость по убыванию, затем сортируйте по <code>order_id</code> и <code>line</code>. Верните все подходящие строки.</p><p class="check">Проверка: 36 строк; в условии стоимости участвует произведение <code>qty * price</code>. Цена одной единицы и стоимость позиции могут различаться.</p></article>
+
+  <h2>4. Выполните итоговую задачу</h2>
+  <article class="final">
+    <small>11 · Запрос для менеджера</small>
+    <h3>Пять последних крупных заказов</h3>
+    <p>Менеджеру нужны пять последних оплаченных заказов с доставкой в Москву и суммой строго больше 100 000 рублей.</p>
+    <p>В ответе должны быть <code>order_id</code>, <code>created</code>, <code>delivery_city</code>, <code>paid</code> и <code>total</code>. Более поздние заказы расположите выше. Для совпадающих дат задайте порядок по <code>order_id</code> по возрастанию.</p>
+    <p>Сохраните запрос под номером 11. Под результатом объясните, какую роль в нём выполняют <code>SELECT</code>, <code>WHERE</code>, <code>ORDER BY</code> и <code>LIMIT</code>.</p>
+    <p class="check">Проверка: пять строк; все три условия соблюдены. Без <code>LIMIT</code> условию соответствуют шесть заказов. Порядок воспроизводится при повторном запуске.</p>
+  </article>
+
+  <h2>5. Оформите и сдайте результат</h2>
+  <p>Соберите файл запросов и короткий отчёт в одну папку <code>clickhouse-ch1</code>. Перед сдачей выполните сохранённые запросы ещё раз. В Play UI запускайте каждый запрос отдельно.</p>
+  <ol>
+    <li><b><code>solution.sql</code></b> — одиннадцать запросов. Перед каждым укажите номер и одно предложение о том, на какой вопрос он отвечает. Комментарии SQL начинаются с <code>--</code>.</li>
+    <li><b>Отчёт</b> — файл <code>report.md</code>, DOCX или PDF с фамилией и группой. Добавьте три снимка: список таблиц <code>shop</code>, запрос 09 с результатом и итоговый запрос 11 с результатом. На кадрах должны читаться запрос и значения.</li>
+    <li><b>Короткие ответы в отчёте:</b> чем строка <code>orders</code> отличается от строки <code>order_items</code>; как проверена стоимость позиции; зачем сортировка нужна перед <code>LIMIT</code>; что делает каждая из четырёх частей итогового запроса.</li>
+    <li>Передайте папку или ZIP-архив через установленный для группы канал сдачи. Если работа сдаётся в репозитории, приложите ссылку на папку с этими файлами.</li>
+  </ol>
+  <p>Пример оформления комментария в файле:</p>
+  <pre><code>-- 01. Показывает первые десять товаров по идентификатору.
+-- Ниже разместите свой запрос.
+
+-- 02. Показывает товары дороже 50 000 рублей.
+-- Ниже разместите свой запрос.</code></pre>
+
+  <h2>Критерии оценки · 10 баллов</h2>
+  <table class="criteria"><thead><tr><th scope="col">Что проверяется</th><th scope="col">Баллы</th></tr></thead><tbody>
+    <tr><td>Запросы 01–10 соответствуют условиям: по 0,5 балла за каждый. Проверяются столбцы, фильтр, порядок и ограничение.</td><td>5</td></tr>
+    <tr><td>Запрос 11: три условия отбора — 1 балл; поля, порядок по двум столбцам и ограничение — 1 балл.</td><td>2</td></tr>
+    <tr><td>Файл <code>solution.sql</code> выполняется; запросы пронумерованы и подписаны.</td><td>1</td></tr>
+    <tr><td>В отчёте три читаемых снимка, фамилия и группа.</td><td>1</td></tr>
+    <tr><td>Даны четыре ответа, которые объясняют полученные результаты.</td><td>1</td></tr>
+  </tbody></table>
+
+  <footer><p>Нужна подсказка по синтаксису? Вернитесь к <a href="https://maximbytecamp.github.io/clickhouse_theory_makarov/temy/16-select/index.html" target="_blank" rel="noreferrer">главе 1.6 «SELECT»</a>. Поля и типы проверяйте через <code>DESCRIBE TABLE</code>.</p><a href="../../index.html">← Вернуться к дисциплине</a></footer>
+</main>
+</body>
+</html>

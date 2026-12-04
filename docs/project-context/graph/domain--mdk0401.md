@@ -21,7 +21,8 @@ tags:
 - [[unit--mdk0401--02--kursovaya]]
 - [[unit--mdk0401--03--01-vvodnaya]]
 - [[unit--mdk0401--04--02-mongodb-pervyy-dokument]]
-- [[unit--mdk0401--05--python_reference_part2_pages_717_920]]
+- [[unit--mdk0401--05--clickhouse-praktika-zakazy]]
+- [[unit--mdk0401--06--python_reference_part2_pages_717_920]]
 
 ## Точки входа области
 
