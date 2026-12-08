@@ -1,11 +1,11 @@
 /* Итоговый тест по модулю 8 справочника ООП. */
 
 const QUIZ = {
-  "id": "mdk0101-test-oop08",
-  "prefix": "OOP08",
-  "title": "Модуль 8 · основы объектов и классов",
+  "id": "mdk0101-test-oop08-v2",
+  "prefix": "OOP08-2",
+  "title": "Модуль 8 · объекты, классы и состояние",
   "minutes": 45,
-  "salt": "mdk0101-oop08-2026-dec",
+  "salt": "mdk0101-oop08-v2-2026-dec",
   "context": "Все фрагменты выполняются в Python 3.12. Если в условии не сказано иначе, каждый блок кода запускается отдельно. Карточки можно перетаскивать мышью или пальцем либо нажать карточку, затем место назначения.",
   "grades": [
     { "min": 17, "mark": 5, "label": "отлично" },
@@ -32,16 +32,16 @@ const QUIZ = {
     },
     {
       "id": "q02",
-      "topic": "8.2 · ссылки, идентичность и равенство",
-      "type": "multi",
-      "text": "<p>В программе три имени используются для двух словарей. После изменения через <code>b</code> выполняются проверки.</p>",
-      "task": "Отметьте все утверждения, которые вернут <code>True</code>.",
-      "code": "a = {\"books\": []}\nb = a\nc = {\"books\": []}\n\nb[\"books\"].append(\"SQL\")",
+      "topic": "8.2–8.5 · ссылка на объект и метод экземпляра",
+      "type": "single",
+      "text": "<p>Имена <code>a</code> и <code>b</code> ссылаются на один экземпляр. Метод изменяет атрибут этого экземпляра.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Reader:\n    def __init__(self, name):\n        self.name = name\n\n    def rename(self, new_name):\n        self.name = new_name\n\na = Reader(\"Ира\")\nb = a\nb.rename(\"Мира\")\n\nprint(a.name, a is b)",
       "options": [
-        "<code>a is b</code>",
-        "<code>a is c</code>",
-        "<code>c[\"books\"] == []</code>",
-        "<code>a[\"books\"] == []</code>"
+        "<code>Ира True</code>",
+        "<code>Мира True</code>",
+        "<code>Мира False</code>",
+        "<code>Ира False</code>"
       ]
     },
     {
@@ -108,121 +108,128 @@ const QUIZ = {
     },
     {
       "id": "q08",
-      "topic": "8.8 · магические методы",
-      "type": "slots",
-      "text": "<p>Класс реализует четыре специальных метода. Обычные операции языка выбирают их без прямого вызова по имени.</p>",
-      "task": "Сопоставьте каждую операцию с методом, который Python вызовет первым.",
-      "code": "class Ticket:\n    def __str__(self):\n        return \"Билет\"\n\n    def __repr__(self):\n        return \"Ticket()\"\n\n    def __len__(self):\n        return 2\n\n    def __call__(self):\n        return \"проверен\"",
-      "chips": ["__str__", "__repr__", "__len__", "__call__", "__init__"],
-      "slots": ["str(ticket)", "repr(ticket)", "len(ticket)", "ticket()"]
+      "topic": "8.6–8.7 · состояние и результат метода",
+      "type": "single",
+      "text": "<p>Методы счёта изменяют баланс. <code>deposit</code> не содержит <code>return</code>. <code>spend</code> возвращает результат операции.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Account:\n    def __init__(self, balance):\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n\n    def spend(self, amount):\n        if amount > self.balance:\n            return False\n        self.balance -= amount\n        return True\n\naccount = Account(100)\nprint(account.deposit(50))\nprint(account.spend(120))\nprint(account.spend(50))\nprint(account.balance)",
+      "options": [
+        "<code>None<br>True<br>False<br>30</code>",
+        "<code>150<br>True<br>False<br>30</code>",
+        "<code>None<br>True<br>True<br>-20</code>",
+        "<code>None<br>False<br>True<br>100</code>"
+      ]
     },
     {
       "id": "q09",
-      "topic": "8.8 · истинность объекта",
+      "topic": "8.8 · строковое представление объекта",
       "type": "single",
-      "text": "<p>У класса нет <code>__bool__</code>. При проверке истинности Python обращается к определённому в классе методу <code>__len__</code>.</p>",
-      "task": "Выберите результат <code>bool(shelf)</code>.",
-      "code": "class Shelf:\n    def __len__(self):\n        return 0\n\nshelf = Shelf()",
-      "options": ["<code>True</code>", "<code>False</code>", "<code>0</code>", "<code>TypeError</code>"]
+      "text": "<p>Метод <code>__str__</code> задаёт строку, которую получает <code>print</code>. Обычный метод меняет название книги до печати.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Book:\n    def __init__(self, title, author):\n        self.title = title\n        self.author = author\n\n    def rename(self, new_title):\n        self.title = new_title\n\n    def __str__(self):\n        return f\"{self.title} — {self.author}\"\n\nbook = Book(\"Черновик\", \"А. Волков\")\nbook.rename(\"Алгоритмы\")\nprint(book)",
+      "options": [
+        "<code>Черновик — А. Волков</code>",
+        "<code>Алгоритмы — А. Волков</code>",
+        "<code>Book(Алгоритмы, А. Волков)</code>",
+        "<code>&lt;Book object&gt;</code>"
+      ]
     },
     {
       "id": "q10",
-      "topic": "8.9 · протокол поведения",
-      "type": "multi",
-      "text": "<p>Функция <code>len(x)</code> должна работать с объектами нескольких несвязанных классов. Вопрос относится к требованиям протокола длины.</p>",
-      "task": "Отметьте все верные утверждения о таком протоколе.",
-      "options": [
-        "Класс может поддержать операцию, определив <code>__len__</code>",
-        "Разные классы могут поддерживать одну операцию <code>len</code>",
-        "Метод <code>__len__</code> должен вернуть неотрицательное целое",
-        "Все поддерживаемые объекты обязаны иметь общего пользовательского предка"
+      "topic": "8.4–8.7 · последовательное изменение состояния",
+      "type": "order",
+      "text": "<p>Метод <code>switch</code> меняет логический атрибут на противоположное значение. После каждого шага программа печатает состояние лампы.</p>",
+      "task": "Расположите три строки вывода в порядке появления.",
+      "code": "class Lamp:\n    def __init__(self):\n        self.is_on = False\n\n    def switch(self):\n        self.is_on = not self.is_on\n\n    def status(self):\n        return \"включена\" if self.is_on else \"выключена\"\n\nlamp = Lamp()\nprint(\"Старт:\", lamp.status())\nlamp.switch()\nprint(\"Шаг 1:\", lamp.status())\nlamp.switch()\nprint(\"Шаг 2:\", lamp.status())",
+      "items": [
+        "<code>Старт: выключена</code>",
+        "<code>Шаг 1: включена</code>",
+        "<code>Шаг 2: выключена</code>"
       ]
     },
     {
       "id": "q11",
-      "topic": "8.9 · протокол итерации",
-      "type": "order",
-      "text": "<p>Цикл <code>for item in catalog</code> работает через протокол итерации. Значения запрашиваются последовательно до сигнала о завершении.</p>",
-      "task": "Расположите события в порядке, в котором цикл начинает и продолжает перебор.",
-      "items": [
-        "Python получает итератор для <code>catalog</code>",
-        "У итератора запрашивается следующее значение",
-        "Полученное значение связывается с <code>item</code>, выполняется тело цикла",
-        "Запрос повторяется; <code>StopIteration</code> завершает цикл"
-      ]
+      "topic": "8.4–8.7 · методы вычисления и изменения",
+      "type": "single",
+      "text": "<p>Метод <code>area</code> вычисляет площадь по текущим атрибутам. Метод <code>resize</code> изменяет оба размера экземпляра.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Rectangle:\n    def __init__(self, width, height):\n        self.width = width\n        self.height = height\n\n    def area(self):\n        return self.width * self.height\n\n    def resize(self, factor):\n        self.width *= factor\n        self.height *= factor\n\nrect = Rectangle(2, 3)\nbefore = rect.area()\nrect.resize(2)\nprint(before, rect.width, rect.height, rect.area())",
+      "options": ["<code>6 2 3 6</code>", "<code>6 4 6 24</code>", "<code>24 4 6 24</code>", "<code>6 4 6 12</code>"]
     },
     {
       "id": "q12",
-      "topic": "8.10 · перегрузка сложения",
+      "topic": "8.2–8.7 · объект внутри другого объекта",
       "type": "single",
-      "text": "<p>Оператор <code>+</code> создаёт новый отчёт. Состояние двух исходных объектов сохраняется.</p>",
-      "task": "Выберите значения <code>a.count</code>, <code>b.count</code> и <code>c.count</code> после сложения.",
-      "code": "class Report:\n    def __init__(self, count):\n        self.count = count\n\n    def __add__(self, other):\n        return Report(self.count + other.count)\n\na = Report(2)\nb = Report(3)\nc = a + b",
-      "options": ["<code>2, 3, 5</code>", "<code>5, 3, 5</code>", "<code>2, 5, 5</code>", "<code>5, 5, 5</code>"]
+      "text": "<p>Полка хранит ссылку на объект <code>Book</code>. После добавления книги её название меняется через исходное имя <code>book</code>.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Book:\n    def __init__(self, title):\n        self.title = title\n\nclass Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n\n    def first_title(self):\n        return self.books[0].title\n\nbook = Book(\"SQL\")\nshelf = Shelf()\nshelf.add(book)\nbook.title = \"Python\"\n\nprint(shelf.first_title())",
+      "options": ["<code>SQL</code>", "<code>Python</code>", "<code>Book</code>", "<code>AttributeError</code>"]
     },
     {
       "id": "q13",
-      "topic": "8.10 · несовместимый операнд",
+      "topic": "8.5 · self при обращении к атрибуту",
       "type": "line",
-      "text": "<p>Выражение <code>Report(2) + 3</code> доходит до <code>__add__</code> и завершается <code>AttributeError</code>. Проверка типа второго операнда в методе отсутствует.</p>",
-      "task": "Нажмите строку, на которой программа действительно пытается прочитать отсутствующий атрибут у числа <code>3</code>.",
+      "text": "<p>Метод <code>add</code> должен записывать имя в список текущей группы. Программа завершается с <code>NameError</code>.</p>",
+      "task": "Нажмите строку с ошибкой. В ней пропущено обращение через <code>self</code>.",
       "file": "main.py",
-      "code": "class Report:\n    def __init__(self, count):\n        self.count = count\n\n    def __add__(self, other):\n        return Report(self.count + other.count)\n\nresult = Report(2) + 3\nprint(result.count)"
+      "code": "class Group:\n    def __init__(self, title):\n        self.title = title\n        self.members = []\n\n    def add(self, name):\n        members.append(name)\n\ngroup = Group(\"ИС-21\")\ngroup.add(\"Ира\")\nprint(group.members)"
     },
     {
       "id": "q14",
-      "topic": "8.11 · структуры данных",
-      "type": "sort",
-      "text": "<p>В отчёте используются четыре встроенные структуры. Для них различаются правила доступа, порядка и уникальности.</p>",
-      "task": "Разложите выражения по типам объектов, которые они создают.",
-      "items": [
-        "<code>[\"SQL\", \"Python\"]</code>",
-        "<code>{\"SQL\": 2, \"Python\": 1}</code>",
-        "<code>{\"SQL\", \"Python\"}</code>",
-        "<code>(\"SQL\", \"Python\")</code>"
+      "topic": "8.4–8.7 · конструктор и метод экземпляра",
+      "type": "slots",
+      "text": "<p>В классе книги нужно сохранить два аргумента конструктора и вернуть число страниц из метода.</p>",
+      "task": "Подставьте по одной строке в каждое место класса.",
+      "code": "class Book:\n    def __init__(self, title, pages):\n        # 1. сохранить название\n        # 2. сохранить число страниц\n\n    def page_count(self):\n        # 3. вернуть число страниц",
+      "chips": [
+        "self.title = title",
+        "self.pages = pages",
+        "return self.pages",
+        "title = self.title",
+        "return pages"
       ],
-      "buckets": ["Список", "Словарь", "Множество", "Кортеж"]
+      "slots": ["Строка 1", "Строка 2", "Строка 3"]
     },
     {
       "id": "q15",
-      "topic": "8.6, 8.11 · контейнер в экземпляре",
+      "topic": "8.3–8.7 · независимое состояние экземпляров",
       "type": "multi",
-      "text": "<p>Список создаётся внутри <code>__init__</code>, поэтому каждый новый читатель получает свой контейнер.</p>",
+      "text": "<p>Список создаётся внутри <code>__init__</code>. Каждый новый экземпляр получает отдельный контейнер.</p>",
       "task": "Отметьте все утверждения, которые вернут <code>True</code>.",
-      "code": "class Reader:\n    def __init__(self):\n        self.books = []\n\na = Reader()\nb = Reader()\na.books.append(\"SQL\")",
+      "code": "class Playlist:\n    def __init__(self, owner):\n        self.owner = owner\n        self.tracks = []\n\n    def add(self, title):\n        self.tracks.append(title)\n\na = Playlist(\"Ира\")\nb = Playlist(\"Мира\")\na.add(\"North\")",
       "options": [
-        "<code>b.books == [\"SQL\"]</code>",
-        "<code>a.books is b.books</code>",
-        "<code>a.books == [\"SQL\"]</code>",
-        "<code>a.books == []</code>"
+        "<code>a.tracks == [\"North\"]</code>",
+        "<code>b.tracks == []</code>",
+        "<code>a.tracks is b.tracks</code>",
+        "<code>a.owner == b.owner</code>"
       ]
     },
     {
       "id": "q16",
-      "topic": "8.12 · динамические атрибуты",
-      "type": "slots",
-      "text": "<p>Имя поля пришло строкой из формы. Четыре встроенные функции выполняют разные операции с атрибутом.</p>",
-      "task": "Подставьте функцию в каждое выражение. Каждая карточка используется один раз.",
-      "chips": ["getattr", "setattr", "hasattr", "delattr"],
-      "slots": [
-        "___(reader, \"name\") читает значение",
-        "___(reader, \"name\", \"Мира\") записывает значение",
-        "___(reader, \"name\") проверяет наличие",
-        "___(reader, \"name\") удаляет атрибут"
+      "topic": "8.2–8.7 · список объектов и ссылки",
+      "type": "single",
+      "text": "<p>В списке полки хранятся объекты книг. Изменение атрибута через имя <code>first</code> видно при чтении того же объекта из списка.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Book:\n    def __init__(self, title):\n        self.title = title\n\nclass Shelf:\n    def __init__(self):\n        self.books = []\n\n    def add(self, book):\n        self.books.append(book)\n\n    def titles(self):\n        return [book.title for book in self.books]\n\nfirst = Book(\"SQL\")\nshelf = Shelf()\nshelf.add(first)\nshelf.add(Book(\"Git\"))\nfirst.title = \"Python\"\n\nprint(shelf.titles())",
+      "options": [
+        "<code>['SQL', 'Git']</code>",
+        "<code>['Python', 'Git']</code>",
+        "<code>['Python']</code>",
+        "<code>[Book, Book]</code>"
       ]
     },
     {
       "id": "q17",
-      "topic": "8.13 · ссылки и __del__",
-      "type": "multi",
-      "text": "<p>Два имени указывают на один объект. Затем команда <code>del</code> удаляет связь первого имени с объектом.</p>",
-      "task": "Отметьте все утверждения, которые верны сразу после <code>del first</code>.",
-      "code": "class Card:\n    def __init__(self, title):\n        self.title = title\n\nfirst = Card(\"SQL\")\nsecond = first\ndel first",
+      "topic": "8.14 · изменяемый атрибут класса",
+      "type": "single",
+      "text": "<p>Список <code>members</code> создан в теле класса. Оба экземпляра обращаются к одному атрибуту класса.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Team:\n    members = []\n\n    def __init__(self, title):\n        self.title = title\n\n    def add(self, name):\n        self.members.append(name)\n\na = Team(\"Красные\")\nb = Team(\"Синие\")\na.add(\"Ира\")\nb.add(\"Мира\")\n\nprint(a.members)\nprint(b.members)",
       "options": [
-        "Выражение <code>second.title</code> по-прежнему доступно",
-        "Объект обязан быть уничтожен на строке <code>del first</code>",
-        "Имя <code>first</code> больше не связано с объектом",
-        "Метод <code>__del__</code> гарантирует закрытие ресурса к этой строке"
+        "<code>['Ира']<br>['Мира']</code>",
+        "<code>['Ира', 'Мира']<br>['Ира', 'Мира']</code>",
+        "<code>['Ира']<br>['Ира', 'Мира']</code>",
+        "<code>[]<br>[]</code>"
       ]
     },
     {
@@ -236,30 +243,36 @@ const QUIZ = {
     },
     {
       "id": "q19",
-      "topic": "8.15 · classmethod и cls",
-      "type": "line",
-      "text": "<p>Фабрика вызывается как <code>StudentReader.from_text(\"Ира\")</code>. Результат имеет тип <code>Reader</code>. Синтаксис корректен, причина результата — обход параметра <code>cls</code>.</p>",
-      "task": "Нажмите строку, которую нужно заменить на <code>return cls(name)</code>, чтобы фабрика сохраняла тип вызывающего класса.",
-      "file": "main.py",
-      "code": "class Reader:\n    def __init__(self, name):\n        self.name = name\n\n    @classmethod\n    def from_text(cls, text):\n        name = text.strip()\n        return Reader(name)\n\nclass StudentReader(Reader):\n    pass\n\nreader = StudentReader.from_text(\"Ира\")\nprint(type(reader).__name__)"
+      "topic": "8.15 · альтернативный конструктор класса",
+      "type": "single",
+      "text": "<p>Метод класса создаёт объект с заранее заданным курсом. Параметр <code>cls</code> содержит класс <code>Student</code>.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Student:\n    school = \"Колледж\"\n\n    def __init__(self, name, course):\n        self.name = name\n        self.course = course\n\n    @classmethod\n    def first_year(cls, name):\n        return cls(name, 1)\n\nstudent = Student.first_year(\"Ира\")\nprint(student.name, student.course, student.school)",
+      "options": [
+        "<code>Ира 1 Колледж</code>",
+        "<code>Ира 0 Колледж</code>",
+        "<code>Student Ира 1</code>",
+        "<code>TypeError</code>"
+      ]
     },
     {
       "id": "q20",
-      "topic": "8.14–8.16 · три вида методов",
-      "type": "sort",
-      "text": "<p>В классе <code>Reader</code> проектируют три операции. Вид метода определяется данными, которые нужны операции.</p>",
-      "task": "Распределите операции по подходящему виду метода.",
-      "items": [
-        "Изменить имя конкретного читателя",
-        "Изменить общий номер библиотечного фонда",
-        "Проверить формат переданной строки номера билета"
-      ],
-      "buckets": ["Метод экземпляра · self", "Метод класса · cls", "Статический метод"]
+      "topic": "8.3–8.7, 8.14 · итоговый разбор класса",
+      "type": "single",
+      "text": "<p>Каждый счётчик хранит своё значение. Атрибут класса <code>created</code> считает вызовы конструктора для всех экземпляров.</p>",
+      "task": "Выберите точный вывод программы.",
+      "code": "class Counter:\n    created = 0\n\n    def __init__(self, start):\n        self.value = start\n        Counter.created += 1\n\n    def add(self, amount=1):\n        self.value += amount\n        return self.value\n\na = Counter(2)\nb = Counter(10)\n\nprint(a.add())\nprint(b.add(5))\nprint(a.value, Counter.created)",
+      "options": [
+        "<code>3<br>15<br>3 2</code>",
+        "<code>3<br>15<br>15 2</code>",
+        "<code>2<br>10<br>3 2</code>",
+        "<code>3<br>15<br>3 1</code>"
+      ]
     }
   ]
 };
 
-const SECRET = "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";
+const SECRET = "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";
 
 let SECRET_CACHE = null;
 async function secretData() {
