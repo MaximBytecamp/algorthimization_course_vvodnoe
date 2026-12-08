@@ -156,6 +156,24 @@
     return 'Эта оценка показывает, как растут время и память при увеличении входных данных. В ней важен порядок роста, а не точное число миллисекунд.';
   }
 
+  function performanceReason() {
+    const text = algorithm.complexity;
+    if (text.includes('O(1)')) return 'Подготовленное состояние позволяет перейти к нужному значению напрямую. Повторный просмотр всего набора не выполняется.';
+    if (text.includes('O(log n)')) return 'После сравнения остаётся только одна часть набора. Число кандидатов уменьшается примерно вдвое на каждом шаге.';
+    if (text.includes('O(n log n)')) return 'Основная стоимость связана с упорядочиванием данных. После него дальнейшая обработка идёт по подготовленной последовательности.';
+    if (text.includes('O(n + m)')) return 'Каждый из двух наборов читается ограниченное число раз. Повторного сравнения каждой записи с каждой нет.';
+    if (text.includes('O(n)')) return 'Каждый элемент проходит через алгоритм один раз или ограниченное число раз. Уже обработанная часть повторно не просматривается.';
+    return 'Алгоритм хранит только данные, необходимые следующему шагу. Поэтому завершённая часть работы повторно не вычисляется.';
+  }
+
+  function resourceTradeoff() {
+    const text = algorithm.complexity.toLowerCase();
+    if (text.includes('память — o(n)') || text.includes('память — o(n + m)')) return 'Ускорение требует дополнительной структуры, размер которой растёт вместе с объёмом входных данных.';
+    if (text.includes('память — o(1)') || text.includes('дополнительная память — o(1)')) return 'Алгоритм хранит несколько служебных значений. Размер дополнительной памяти не растёт вместе с входом.';
+    if (text.includes('фиксирован')) return 'Объём служебной памяти задаётся заранее. Точность или число возможных состояний зависят от выбранного размера.';
+    return 'До применения нужно проверить стоимость подготовки данных, дополнительную память и требования к точности результата.';
+  }
+
   function stepState(stepIndex) {
     const lastStep = Math.max(1, algorithm.steps.length - 1);
     const lastItem = Math.max(0, algorithm.picture.items.length - 1);
@@ -178,7 +196,7 @@
         const state = stepState(index);
         return `${index ? '<span class="scheme-arrow" aria-hidden="true">→</span>' : ''}<section class="scheme-step"><div class="scheme-step__head"><span>${String(index + 1).padStart(2,'0')}</span><h3>${escapeHtml(item.title)}</h3></div><div class="scheme-step__visual">${renderVisual(algorithm.picture, state.phase)}</div><p>${escapeHtml(item.text)}</p><b>${escapeHtml(stepResult(index))}</b></section>`;
       }).join('')}</div>
-      <div class="scheme-output"><span>Итог</span><p>${escapeHtml(profile.output)}</p></div>
+      <div class="scheme-output"><span>Итог</span><p>${escapeHtml(algorithm.steps[algorithm.steps.length - 1].text)}</p></div>
     </figure>`;
   }
 
@@ -262,6 +280,53 @@
   }
 
   const codeLines = codeStatements();
+  function codeDataFlow() {
+    const functionMatch = algorithm.code.match(/def\s+(\w+)\((.*?)\):/);
+    const params = functionMatch && functionMatch[2]
+      ? functionMatch[2].split(',').map(item => item.trim().split('=')[0].trim()).filter(Boolean)
+      : [];
+    const assigned = [];
+    for (const statement of codeLines) {
+      const match = statement.line.match(/^(.+?)\s*=\s*(?!=)/);
+      if (!match || statement.line.startsWith('if ')) continue;
+      for (const name of match[1].split(',')) {
+        const cleaned = name.trim().replace(/^self\./, 'self.');
+        if (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?$/.test(cleaned) && !assigned.includes(cleaned)) assigned.push(cleaned);
+      }
+    }
+    const resultStatement = [...codeLines].reverse().find(item => /^(return|print|yield)\b/.test(item.line)) || codeLines[codeLines.length - 1];
+    const result = resultStatement
+      ? resultStatement.line.replace(/^(return|yield)\s+/, '').replace(/^print\((.*)\)$/, '$1')
+      : profile.output;
+    return {
+      input: params.length ? params.join(', ') : (assigned[0] || profile.input),
+      state: assigned.length ? assigned.slice(0, 8).join(', ') : 'служебные значения внутри структуры',
+      result,
+      resultLine: resultStatement?.number || '—'
+    };
+  }
+
+  function executionTrace() {
+    const useful = codeLines.filter(item => !/^(from|import|def|class|@)/.test(item.line));
+    const pool = useful.length >= 3 ? useful : codeLines.filter(item => !/^(from|import)/.test(item.line));
+    const first = pool[0] || codeLines[0];
+    const last = [...pool].reverse().find(item => /^(return|print|yield)\b/.test(item.line)) || pool[pool.length - 1] || codeLines[codeLines.length - 1];
+    const middleCandidates = pool.filter(item => item !== first && item !== last);
+    const middle = middleCandidates[Math.floor(middleCandidates.length / 2)] || first;
+    const selected = [...new Set([first, middle, last])];
+    return selected.map((statement,index) => {
+      const stepIndex = selected.length === 1 ? 2 : Math.round(index / (selected.length - 1) * 2);
+      return {
+      statement,
+      step:algorithm.steps[stepIndex],
+      state:stepState(stepIndex).item
+      };
+    });
+  }
+
+  const flow = codeDataFlow();
+  const trace = executionTrace();
+  const traceLead = trace.length === 3 ? 'Три выражения связывают' : trace.length === 2 ? 'Два выражения связывают' : 'Выражение связывает';
   const deployment = deploymentOverride[algorithm.id] || categoryDeployment[algorithm.category];
   const history = originById[algorithm.id] || categoryHistory[algorithm.category];
   document.title = `${algorithm.name} · прикладные алгоритмы`;
@@ -280,12 +345,12 @@
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">02</span><h2>Как работает</h2></div>
-      <div class="detail-copy detail-copy--wide"><div class="plain-language"><strong>Разбор на примере</strong><p>${escapeHtml(plainExplanation())}</p></div><p>На схеме один и тот же набор данных показан после каждого действия. Стрелки задают порядок выполнения.</p>${renderAlgorithmScheme()}<div class="io-strip"><div><b>На входе</b><p>${escapeHtml(profile.input)}</p></div><span>→</span><div><b>На выходе</b><p>${escapeHtml(profile.output)}</p></div></div><div class="complexity-note"><b>Как читать оценку</b><p><strong>${escapeHtml(algorithm.complexity)}</strong> ${escapeHtml(complexityExplanation())}</p></div></div>
+      <div class="detail-copy detail-copy--wide"><div class="plain-language"><strong>Разбор на примере</strong><p>${escapeHtml(plainExplanation())}</p></div><p>На схеме один и тот же набор данных показан после каждого действия. Стрелки задают порядок выполнения.</p>${renderAlgorithmScheme()}<div class="mechanism-analysis"><section><span>Что хранится между шагами</span><p>Код использует состояние: <b>${escapeHtml(flow.state)}</b>. Новое действие опирается на уже вычисленные значения.</p></section><section><span>Откуда берётся выигрыш</span><p>${escapeHtml(performanceReason())}</p></section><section><span>Цена подхода</span><p>${escapeHtml(resourceTradeoff())}</p></section></div><div class="complexity-note"><b>Как читать оценку</b><p><strong>${escapeHtml(algorithm.complexity)}</strong> ${escapeHtml(complexityExplanation())}</p></div></div>
     </section>
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">03</span><h2>Разбор кода</h2></div>
-      <div><div class="code-intro"><p>${escapeHtml(codeOverview())}</p><ol>${algorithm.steps.map((item,index) => `<li><span>${String(index + 1).padStart(2,'0')}</span><div><b>${escapeHtml(item.title)}</b><p>${escapeHtml(item.text)}</p></div></li>`).join('')}</ol></div><div class="code-layout"><div class="detail-code"><div class="detail-code__head"><b>Python · рабочий пример</b><button type="button" id="copy-detail-code">Копировать</button></div><pre><code>${escapeHtml(algorithm.code)}</code></pre></div><ol class="code-walk">${codeLines.map(item => `<li><span class="code-line-number">${item.number}</span><code>${escapeHtml(item.line.trim())}</code><span>${escapeHtml(explainLine(item.line))}</span></li>`).join('')}</ol></div></div>
+      <div><div class="code-intro"><p>${escapeHtml(codeOverview())}</p><div class="code-dataflow"><div><span>Вход в коде</span><b>${escapeHtml(flow.input)}</b></div><i>→</i><div><span>Состояние</span><b>${escapeHtml(flow.state)}</b></div><i>→</i><div><span>Результат</span><b>${escapeHtml(flow.result)}</b></div></div></div><div class="code-layout"><div class="detail-code"><div class="detail-code__head"><b>Python · рабочий пример</b><button type="button" id="copy-detail-code">Копировать</button></div><pre><code>${escapeHtml(algorithm.code)}</code></pre></div><ol class="code-walk">${codeLines.map(item => `<li><span class="code-line-number">${item.number}</span><code>${escapeHtml(item.line.trim())}</code><span>${escapeHtml(explainLine(item.line))}</span></li>`).join('')}</ol></div><div class="execution-trace"><h3>Прогон на данных схемы</h3><p>${traceLead} код со значениями на схеме. Номер показывает начало выражения в примере.</p><ol>${trace.map((item,index) => `<li><span class="trace-number">${String(index + 1).padStart(2,'0')}</span><div><small>Строка ${item.statement.number}</small><code>${escapeHtml(item.statement.line)}</code><p><b>${escapeHtml(item.step.title)}.</b> ${escapeHtml(item.step.text)} После выполнения текущее состояние — <strong>${escapeHtml(item.state)}</strong>.</p></div></li>`).join('')}</ol></div></div>
     </section>
 
     <section class="detail-section widget">
