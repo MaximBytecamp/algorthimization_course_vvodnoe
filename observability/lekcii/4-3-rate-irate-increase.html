@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.3 rate, irate, increase · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .eyebrow a { color: inherit; text-decoration: none; }
+      .value-pair,
+      .type-pipe,
+      .function-compare,
+      .window-compare,
+      .reset-strip {
+        display: grid;
+        gap: 12px;
+        margin: 22px 0;
+      }
+      .value-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .value-card,
+      .type-pipe > div,
+      .function-compare > div,
+      .window-compare > div,
+      .reset-strip > div {
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .value-card b,
+      .type-pipe b,
+      .function-compare b,
+      .window-compare b,
+      .reset-strip b {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--blue);
+      }
+      .value-card output {
+        display: block;
+        margin: 8px 0;
+        font: 700 30px/1 var(--mono);
+      }
+      .value-card span,
+      .type-pipe span,
+      .function-compare span,
+      .window-compare span,
+      .reset-strip span {
+        display: block;
+        color: var(--ink-soft);
+        font-size: 13px;
+      }
+      .type-pipe { grid-template-columns: 1.15fr .7fr 1.15fr; align-items: stretch; }
+      .type-pipe__fn {
+        display: grid;
+        place-items: center;
+        border-color: var(--blue) !important;
+        background: var(--light) !important;
+        text-align: center;
+      }
+      .type-pipe code,
+      .function-compare code,
+      .window-compare code,
+      .reset-strip code { display: block; overflow-wrap: anywhere; }
+      .samples {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 5px;
+        margin: 22px 0;
+      }
+      .sample {
+        min-width: 0;
+        padding: 10px 4px;
+        border: 1px solid var(--rule);
+        background: #fff;
+        text-align: center;
+      }
+      .sample.is-batch { border: 2px solid #b94a36; background: #fff7f2; }
+      .sample.is-last { border: 2px solid var(--blue); background: var(--light); }
+      .sample output,
+      .sample time,
+      .sample small { display: block; }
+      .sample output { font: 700 14px/1.3 var(--mono); }
+      .sample time { margin-top: 5px; font: 500 9px/1.25 var(--mono); color: var(--ink-soft); }
+      .sample small { margin-top: 4px; font-size: 10px; color: var(--ink-soft); }
+      .calc-flow {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 22px 0;
+        counter-reset: calc;
+      }
+      .calc-flow > div {
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        counter-increment: calc;
+      }
+      .calc-flow > div::before {
+        content: counter(calc);
+        display: inline-grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        margin-bottom: 9px;
+        background: var(--ink);
+        color: #fff;
+        font: 700 12px/1 var(--mono);
+      }
+      .calc-flow b,
+      .calc-flow code,
+      .calc-flow span { display: block; }
+      .calc-flow b { margin-bottom: 6px; }
+      .calc-flow code { margin: 6px 0; overflow-wrap: anywhere; }
+      .calc-flow span { color: var(--ink-soft); font-size: 13px; }
+      .function-compare { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .function-compare output,
+      .window-compare output {
+        display: block;
+        margin: 10px 0;
+        font: 700 24px/1 var(--mono);
+      }
+      .function-compare > div:nth-child(2) { border-color: var(--blue); background: var(--light); }
+      .shot-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin: 22px 0;
+      }
+      .shot-pair .shot-fig { min-width: 0; margin: 0; }
+      .window-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .window-bar {
+        height: 10px;
+        margin: 12px 0 8px;
+        background: var(--rule);
+      }
+      .window-bar i { display: block; height: 100%; background: var(--blue); }
+      .window-compare > div:first-child .window-bar i { width: 69%; }
+      .window-compare > div:last-child .window-bar i { width: 100%; }
+      .reset-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .reset-strip > div.is-reset { border-color: #b94a36; background: #fff7f2; }
+      .reset-strip output { display: block; margin: 6px 0; font: 700 19px/1 var(--mono); }
+      .rate-lab {
+        margin: 22px 0;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .rate-lab__head {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--tint);
+      }
+      .rate-lab__head b {
+        display: block;
+        margin-bottom: 4px;
+        font: 600 10px/1.3 var(--pixel);
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--blue);
+      }
+      .rate-lab__head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+      .rate-lab__buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; }
+      .rate-lab button {
+        padding: 8px 12px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+        font: 600 13px/1.35 var(--mono);
+        cursor: pointer;
+      }
+      .rate-lab button:hover,
+      .rate-lab button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .rate-lab__expr {
+        margin: 14px 16px 0;
+        padding: 12px 14px;
+        border: 2px solid var(--ink);
+        background: #0e1430;
+        color: #e8ecf8;
+        font: 500 14px/1.55 var(--mono);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .rate-lab__samples {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 5px;
+        padding: 16px;
+      }
+      .rate-lab__samples span {
+        min-width: 0;
+        padding: 8px 3px;
+        border: 1px solid var(--rule);
+        text-align: center;
+        font: 600 12px/1.3 var(--mono);
+      }
+      .rate-lab__samples span.is-used { border-color: var(--blue); background: var(--light); }
+      .rate-lab__samples span.is-last { border: 2px solid #b94a36; }
+      .rate-lab__result {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        align-items: center;
+        padding: 14px 16px;
+        border-top: 1px solid var(--rule);
+      }
+      .rate-lab__result code { display: block; overflow-wrap: anywhere; }
+      .rate-lab__result output { font: 700 25px/1 var(--mono); color: var(--blue); }
+      .decision-table td:first-child { font-family: var(--mono); font-weight: 700; }
+      @media (max-width: 760px) {
+        .type-pipe { grid-template-columns: 1fr; }
+        .calc-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .samples,
+        .rate-lab__samples { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        .reset-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
+      @media (max-width: 520px) {
+        .value-pair,
+        .function-compare,
+        .window-compare,
+        .shot-pair,
+        .calc-flow { grid-template-columns: 1fr; }
+        .reset-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .samples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .sample time { font-size: 9px; }
+        .rate-lab__result { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+            <p class="running__folio">Лекция 4.3</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.3</span>
+            <h1><code>rate</code>, <code>irate</code>, <code>increase</code></h1>
+            <p class="lead">
+              В этой лекции разобрано, как три функции превращают историю
+              счётчика в скорость или прирост. Один диапазон из десяти отсчётов
+              пройден по формулам. Экстраполяция, пакетная нагрузка и сброс
+              проверены на Prometheus 3.5.0.
+            </p>
+          </header>
+          <dl class="passport">
+            <div><dt>Тема</dt><dd>Скорость и прирост счётчика</dd></div>
+            <div><dt>Стенд</dt><dd>Prometheus 3.5.0, scrape каждые 2 s</dd></div>
+            <div><dt>Данные</dt><dd>Обработанные заказы одной реплики API</dd></div>
+            <div><dt>Результат</dt><dd>Выбирать функцию и объяснять её число</dd></div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки ← → переключают разделы. Esc возвращает всю лекцию.</p>
+            </div>
+            <div class="reader-start__btns">
+              <button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button>
+            </div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li><a href="#s1"><span class="csec">§1</span>Число счётчика и скорость</a></li>
+              <li><a href="#s2"><span class="csec">§2</span>Преобразование типа</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Десять отсчётов стенда</a></li>
+              <li><a href="#s4"><span class="csec">§4</span>Расчёт rate</a></li>
+              <li><a href="#s5"><span class="csec">§5</span>Расчёт increase</a></li>
+              <li><a href="#s6"><span class="csec">§6</span>Расчёт irate</a></li>
+              <li><a href="#s7"><span class="csec">§7</span>Сравнение функций</a></li>
+              <li><a href="#s8"><span class="csec">§8</span>Длина окна</a></li>
+              <li><a href="#s9"><span class="csec">§9</span>Сброс счётчика</a></li>
+              <li><a href="#s10"><span class="csec">§10</span>Лаборатория расчёта</a></li>
+              <li><a href="#s11"><span class="csec">§11</span>Рабочий выбор</a></li>
+              <li><a href="#s12"><span class="csec">§12</span>Практика</a></li>
+              <li><a href="#s13"><span class="csec">§13</span>Шпаргалка</a></li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>Число счётчика и скорость</h2>
+            <p class="about">Текущее значение счётчика описывает весь накопленный итог.</p>
+            <p>
+              Одометр автомобиля хранит общий пробег. Значение 48 000 км ничего
+              не говорит о скорости на последнем участке. Для скорости нужны два
+              показания и время между ними. Счётчик Prometheus устроен так же:
+              значение растёт после каждого события.
+            </p>
+            <p>
+              На стенде метрика <code>orders_processed_total</code> хранит число
+              обработанных заказов. В 15:03:57.864 UTC значение равно 652. Через
+              17.999 секунды оно равно 704. Разность 52 показывает события между
+              отсчётами. Деление на время даёт среднюю скорость.
+            </p>
+            <p>На схеме разделены накопленный итог и результат расчёта скорости.</p>
+            <div class="value-pair" role="img" aria-label="Сравнение значения счётчика и средней скорости">
+              <div class="value-card"><b>Значение счётчика</b><output>704</output><span>заказа накоплено к последнему отсчёту</span></div>
+              <div class="value-card"><b>Средняя скорость</b><output>2.889/s</output><span>заказа в секунду по окну 20 s</span></div>
+            </div>
+            <p>
+              Эти числа отвечают на разные вопросы. Значение 704 нужно для
+              восстановления истории. Скорость 2.889/s подходит для графика
+              нагрузки. Дальше требуется превратить набор отсчётов в одно число.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Преобразование типа</h2>
+            <p class="about">Каждая функция получает range vector и возвращает instant vector.</p>
+            <p>
+              Таблица с показаниями за смену содержит много строк. Итоговая строка
+              содержит одно вычисленное значение. В PromQL диапазон
+              <code>[20s]</code> создаёт range vector: у каждого ряда есть несколько
+              отсчётов. Функция сворачивает эту историю в один отсчёт ряда.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>вход и результат</span></figcaption>
+              <pre><code>rate(orders_processed_total{replica="api-a"}[20s])</code></pre>
+            </figure>
+            <p>Схема показывает типы по обе стороны вызова.</p>
+            <div class="type-pipe" role="img" aria-label="Преобразование range vector в instant vector">
+              <div><b>Range vector</b><code>652, 656, …, 704</code><span>10 отсчётов одного ряда</span></div>
+              <div class="type-pipe__fn"><b>rate()</b><code>окно 20 s</code><span>одно вычисление</span></div>
+              <div><b>Instant vector</b><code>2.889049…</code><span>один отсчёт того же ряда</span></div>
+            </div>
+            <p>
+              Набор меток сохраняется, а имя метрики удаляется из результата.
+              Корневой тип теперь instant vector. Поэтому выражение выполняется
+              и во вкладке Table, и во вкладке Graph. Сначала разберём входные
+              отсчёты, от которых зависит число.
+            </p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Десять отсчётов стенда</h2>
+            <p class="about">Все дальнейшие расчёты используют один range vector на времени 15:04:17 UTC.</p>
+            <p>
+              Кассовая лента сохраняет операции по времени. На одном участке
+              может встретиться крупная покупка. В ряду стенда таким участком
+              служит прирост с 656 до 676: за две секунды обработано 20 заказов.
+              Остальные интервалы дают прирост 4.
+            </p>
+            <p>На полосе показаны все десять отсчётов запроса.</p>
+            <div class="samples" role="img" aria-label="Десять отсчётов счётчика в окне 20 секунд">
+              <div class="sample"><output>652</output><time>15:03:57.864</time><small>начало</small></div>
+              <div class="sample"><output>656</output><time>15:03:59.864</time><small>+4</small></div>
+              <div class="sample is-batch"><output>676</output><time>15:04:01.864</time><small>+20</small></div>
+              <div class="sample"><output>680</output><time>15:04:03.864</time><small>+4</small></div>
+              <div class="sample"><output>684</output><time>15:04:05.864</time><small>+4</small></div>
+              <div class="sample"><output>688</output><time>15:04:07.863</time><small>+4</small></div>
+              <div class="sample"><output>692</output><time>15:04:09.864</time><small>+4</small></div>
+              <div class="sample"><output>696</output><time>15:04:11.864</time><small>+4</small></div>
+              <div class="sample"><output>700</output><time>15:04:13.864</time><small>+4</small></div>
+              <div class="sample is-last"><output>704</output><time>15:04:15.863</time><small>+4</small></div>
+            </div>
+            <p>
+              Между первым и последним отсчётом прошло 17.999 секунды. За это
+              время счётчик вырос на 52. Красная рамка отмечает пакет из 20
+              заказов. Синяя рамка отмечает последний отсчёт, который нужен
+              <code>irate</code>.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-3-range-input.png" alt="Prometheus Table с десятью значениями orders_processed_total в окне 20 секунд" loading="lazy" />
+              <figcaption>Table на времени 15:04:17 UTC: десять отсчётов диапазона <code>[20s]</code>.</figcaption>
+            </figure>
+            <p class="next">По этим значениям можно восстановить расчёт <code>rate</code>.</p>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Расчёт <code>rate</code></h2>
+            <p class="about"><code>rate</code> возвращает среднюю скорость прироста за секунду.</p>
+            <p>
+              Средняя скорость на участке дороги использует начало и конец
+              участка. Краткие ускорения входят в общий результат. Функция
+              <code>rate</code> применяет этот принцип к счётчику. В расчёт входит
+              весь диапазон, включая пакетный прирост.
+            </p>
+            <p>Четыре шага показывают число из ответа Prometheus.</p>
+            <div class="calc-flow" role="img" aria-label="Четыре шага расчёта rate">
+              <div><b>Крайние значения</b><code>652 → 704</code><span>первый и последний отсчёты</span></div>
+              <div><b>Прирост</b><code>704 − 652 = 52</code><span>заказы между отсчётами</span></div>
+              <div><b>Время отсчётов</b><code>15.863 − 57.864 = 17.999 s</code><span>разница timestamps</span></div>
+              <div><b>Скорость</b><code>52 / 17.999 = 2.889049…</code><span>заказа в секунду</span></div>
+            </div>
+            <p>
+              Окно длится 20 секунд, а крайние отсчёты покрывают 17.999 секунды.
+              Prometheus экстраполирует прирост к границам окна. Затем результат
+              делится на 20 секунд. В этом запуске обе границы близки к отсчётам,
+              поэтому итог совпадает с наблюдаемым наклоном 52 / 17.999.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-3-rate-table.png" alt="Prometheus Table с результатом rate 2.8890493916328692" loading="lazy" />
+              <figcaption><code>rate(...[20s])</code> вернул 2.8890493916328692 заказа в секунду.</figcaption>
+            </figure>
+            <p class="next">Тот же наклон можно выразить общим числом событий за окно.</p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Расчёт <code>increase</code></h2>
+            <p class="about"><code>increase</code> возвращает прирост счётчика за длительность окна.</p>
+            <p>
+              Расход топлива можно записать двумя способами: литры в час или
+              литры за поездку. <code>rate</code> соответствует первому способу.
+              <code>increase</code> соответствует второму и отвечает на вопрос
+              «сколько событий пришлось на окно».
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>прирост за 20 секунд</span></figcaption>
+              <pre><code>increase(orders_processed_total{replica="api-a"}[20s])</code></pre>
+            </figure>
+            <p>Расчёт продолжает результат предыдущего раздела.</p>
+            <div class="calc-flow" role="img" aria-label="Расчёт increase через rate и длину окна">
+              <div><b>Скорость</b><code>2.889049… /s</code><span>результат rate</span></div>
+              <div><b>Длительность</b><code>20 s</code><span>размер range selector</span></div>
+              <div><b>Умножение</b><code>2.889049… × 20</code><span>экстраполяция на всё окно</span></div>
+              <div><b>Прирост</b><code>57.780987…</code><span>заказа за окно</span></div>
+            </div>
+            <p>
+              Дробная часть возникает из-за экстраполяции. Значения счётчика
+              растут целыми числами. Границы окна находятся между scrape, поэтому
+              оценка полного двадцатисекундного интервала может быть дробной.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-3-increase-table.png" alt="Prometheus Table с результатом increase 57.78098783265738" loading="lazy" />
+              <figcaption><code>increase(...[20s])</code> вернул 57.78098783265738 заказа за окно.</figcaption>
+            </figure>
+            <p class="next">Для реакции на последний участок применяется другой выбор отсчётов.</p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Расчёт <code>irate</code></h2>
+            <p class="about"><code>irate</code> использует два последних отсчёта диапазона.</p>
+            <p>
+              Спидометр показывает состояние на последнем коротком участке.
+              Средняя скорость всей поездки реагирует медленнее. Функция
+              <code>irate</code> действует как такой спидометр: из range vector
+              берутся два последних отсчёта.
+            </p>
+            <p>На схеме весь диапазон остаётся входом, а в формулу входят значения 700 и 704.</p>
+            <div class="calc-flow" role="img" aria-label="Расчёт irate по двум последним отсчётам">
+              <div><b>Последняя пара</b><code>700 → 704</code><span>остальные точки не входят в наклон</span></div>
+              <div><b>Прирост</b><code>704 − 700 = 4</code><span>четыре заказа</span></div>
+              <div><b>Время</b><code>15.863 − 13.864 = 1.999 s</code><span>два последних timestamps</span></div>
+              <div><b>Скорость</b><code>4 / 1.999 = 2.001000…</code><span>заказа в секунду</span></div>
+            </div>
+            <p>
+              Пакетный прирост 20 остался в начале окна. Поэтому он влияет на
+              <code>rate</code> и не влияет на текущий <code>irate</code>. После
+              нового пакета ситуация меняется сразу: последняя пара даст высокий
+              краткий пик.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-3-irate-table.png" alt="Prometheus Table с результатом irate 2.0010005002501248" loading="lazy" />
+              <figcaption><code>irate(...[20s])</code> вернул 2.0010005002501248 заказа в секунду.</figcaption>
+            </figure>
+            <p class="next">Теперь три результата можно сравнить на одном наборе данных.</p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Сравнение функций</h2>
+            <p class="about">Функции различаются вопросом и количеством отсчётов в расчёте.</p>
+            <p>
+              Отчёт о смене может содержать средний темп, темп последней минуты
+              и общий выпуск. Все три числа получены из одной истории, но
+              описывают разные стороны работы. Эти способы измерения соответствуют
+              <code>rate</code>, <code>irate</code> и <code>increase</code>.
+            </p>
+            <p>Сводка использует результаты одного вычисления в 15:04:17 UTC.</p>
+            <div class="function-compare" role="img" aria-label="Сравнение rate irate и increase на одном окне">
+              <div><b><code>rate(...[20s])</code></b><output>2.889/s</output><span>средняя скорость по десяти отсчётам</span></div>
+              <div><b><code>irate(...[20s])</code></b><output>2.001/s</output><span>скорость по последним двум отсчётам</span></div>
+              <div><b><code>increase(...[20s])</code></b><output>57.781</output><span>оценка числа заказов за 20 секунд</span></div>
+            </div>
+            <p>
+              Единицы помогают проверить выбор. У <code>rate</code> и
+              <code>irate</code> единица записывается как «заказов в секунду».
+              У <code>increase</code> остаются «заказы за окно». Смешение этих
+              единиц приводит к неверной подписи панели.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-3-rate-graph.png" alt="Prometheus Graph с линией rate по счётчику обработанных заказов" loading="lazy" />
+              <figcaption>Во вкладке Graph отображается результат <code>rate</code> с корневым типом instant vector.</figcaption>
+            </figure>
+            <p class="next">Чувствительность средней скорости меняется вместе с длиной окна.</p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Длина окна</h2>
+            <p class="about">Короткое окно быстрее меняет результат, длинное окно дольше хранит влияние пакета.</p>
+            <p>
+              Среднее за пять минут сильнее реагирует на одну новую операцию,
+              чем среднее за час. У <code>rate</code> ту же роль играет range
+              selector. Окно должно содержать несколько scrape, иначе пропуск
+              одного сбора оставит слишком мало точек.
+            </p>
+            <p>
+              На времени 15:04:17 окно <code>[10s]</code> содержит последние
+              пять отсчётов. Все четыре прироста равны 4, поэтому результат равен
+              2/s. Окно <code>[20s]</code> захватывает пакет из 20 заказов и даёт
+              2.889/s.
+            </p>
+            <p>Схема сопоставляет два фактических результата стенда.</p>
+            <div class="window-compare" role="img" aria-label="Сравнение rate для окон 10 и 20 секунд">
+              <div><b>Окно <code>[10s]</code></b><output>2.000/s</output><div class="window-bar"><i></i></div><span>5 отсчётов, пакет уже вышел из окна</span></div>
+              <div><b>Окно <code>[20s]</code></b><output>2.889/s</output><div class="window-bar"><i></i></div><span>10 отсчётов, пакет +20 входит в окно</span></div>
+            </div>
+            <p>
+              Для графика берут окно, которое шире нескольких интервалов scrape.
+              В алерте дополнительно учитывают допустимую задержку реакции.
+              Проверка начинается с числа отсчётов, а затем окно уточняется по
+              характеру нагрузки. Следующая причина скачка связана уже со сбросом.
+            </p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Сброс счётчика</h2>
+            <p class="about">Уменьшение между соседними отсчётами трактуется как сброс счётчика.</p>
+            <p>
+              Счётчик пробега нового двигателя начинается с нуля после замены
+              блока. Вычитание нового показания из старого дало бы отрицательное
+              число. В расчётах <code>rate</code>, <code>irate</code> и
+              <code>increase</code> такой разрыв корректируется.
+            </p>
+            <p>
+              На стенде процесс реплики <code>api-a</code> перезапущен между
+              scrape. Метрика повторных попыток дошла до 57, затем началась с 3.
+              После сброса были записаны значения 6 и 9.
+            </p>
+            <p>Красная карточка отмечает первое значение нового процесса.</p>
+            <div class="reset-strip" role="img" aria-label="Отсчёты счётчика до и после перезапуска процесса">
+              <div><b>до</b><output>54</output><span>+3</span></div>
+              <div><b>до</b><output>57</output><span>последний старый</span></div>
+              <div class="is-reset"><b>сброс</b><output>3</output><span>первый новый</span></div>
+              <div><b>после</b><output>6</output><span>+3</span></div>
+              <div><b>после</b><output>9</output><span>+3</span></div>
+            </div>
+            <p>
+              Для float-счётчика любое уменьшение между соседними отсчётами
+              считается сбросом. Расчёт складывает прирост до сброса и значение
+              после него. Результат <code>resets(...[window])</code> равен числу
+              найденных сбросов.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig">
+                <img src="assets/4-3-counter-reset.png" alt="Prometheus Graph со сбросом orders_worker_retries_total после перезапуска" loading="lazy" />
+                <figcaption>Два участка счётчика до и после перезапуска процесса.</figcaption>
+              </figure>
+              <figure class="shot-fig">
+                <img src="assets/4-3-reset-rate-table.png" alt="Prometheus Table с положительным rate после сброса orders_worker_retries_total" loading="lazy" />
+                <figcaption><code>rate(...[40s])</code> после сброса вернул положительную скорость 1.3420699455277494/s.</figcaption>
+              </figure>
+            </div>
+            <p class="next">Все три функции можно ещё раз пройти на исходных десяти отсчётах.</p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Лаборатория расчёта</h2>
+            <p class="about">Переключатель меняет функцию, используемые отсчёты, формулу и единицу результата.</p>
+            <p>
+              Калькулятор с режимами сохраняет один набор исходных данных. Так
+              легче увидеть, что различие появляется на этапе выбора отсчётов.
+              Для <code>rate</code> и <code>increase</code> выделяется весь ряд.
+              Для <code>irate</code> выделяются два последних значения.
+            </p>
+            <div class="rate-lab" id="rate-lab-43">
+              <div class="rate-lab__head">
+                <b>Counter function lab</b>
+                <p>Значения взяты из запроса стенда на времени 15:04:17 UTC.</p>
+              </div>
+              <div class="rate-lab__buttons" aria-label="Функция PromQL">
+                <button type="button" data-fn="rate" aria-pressed="true">rate</button>
+                <button type="button" data-fn="irate">irate</button>
+                <button type="button" data-fn="increase">increase</button>
+              </div>
+              <pre class="rate-lab__expr" data-role="expression">rate(orders_processed_total{replica="api-a"}[20s])</pre>
+              <div class="rate-lab__samples" data-role="samples" aria-label="Отсчёты, участвующие в расчёте"></div>
+              <div class="rate-lab__result">
+                <code data-role="formula">(704 − 652) / 17.999 s</code>
+                <output data-role="result">2.889 /s</output>
+              </div>
+            </div>
+            <p>
+              При переключении на <code>increase</code> исходные точки не
+              меняются. Формула добавляет умножение на 20 секунд. Режим
+              <code>irate</code> оставляет пару 700 → 704. Это различие определяет
+              поведение функций на пакетной нагрузке.
+            </p>
+            <p class="next">Для рабочего запроса остаётся сопоставить функцию с задачей.</p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Рабочий выбор</h2>
+            <p class="about">Выбор начинается с вопроса к данным и требуемой устойчивости результата.</p>
+            <p>
+              На приборной панели разные индикаторы служат разным решениям.
+              Средняя скорость подходит для устойчивой оценки движения. Текущий
+              темп показывает короткое изменение. Пройденное расстояние даёт
+              сумму за участок.
+            </p>
+            <div class="table-scroll decision-table">
+              <table>
+                <thead><tr><th>Функция</th><th>Что измеряется</th><th>Рабочее применение</th><th>Единица</th></tr></thead>
+                <tbody>
+                  <tr><td>rate</td><td>Средняя скорость</td><td>Графики нагрузки, алерты, recording rules</td><td>событий/s</td></tr>
+                  <tr><td>irate</td><td>Последний короткий темп</td><td>Исследование быстрого изменчивого счётчика</td><td>событий/s</td></tr>
+                  <tr><td>increase</td><td>Число событий за окно</td><td>Отчёт за выбранный интервал</td><td>событий за окно</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Для алертов используется <code>rate</code>. Краткий пик
+              <code>irate</code> может быстро вернуть условие в ложное состояние
+              и сбросить выдержку <code>for</code>. В recording rules также
+              сохраняют скорость в секунду, поэтому выбирают <code>rate</code>.
+            </p>
+            <details class="more">
+              <summary>Частые ошибки запроса</summary>
+              <div class="table-scroll errors-table">
+                <table>
+                  <thead><tr><th>Запись или вывод</th><th>Причина</th><th>Исправление</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>rate(queue_depth[5m])</code></td><td><code>queue_depth</code> — gauge</td><td>Выбрать counter с суффиксом <code>_total</code></td></tr>
+                    <tr><td>Ожидание целого <code>increase</code></td><td>Границы окна экстраполируются</td><td>Сохранять дробный результат или округлять только в представлении</td></tr>
+                    <tr><td>Окно содержит один отсчёт</td><td>Для наклона нужны две точки</td><td>Увеличить окно относительно scrape interval</td></tr>
+                    <tr><td><code>irate</code> в алерте</td><td>Последняя пара даёт краткие пики</td><td>Использовать <code>rate</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p class="next">Практика закрепляет расчёт, единицы и выбор функции.</p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика</h2>
+            <p class="about">Задания используют короткие ряды, которые пересчитываются вручную.</p>
+            <h3>Задача 1</h3>
+            <p>
+              Счётчик имеет значения 120 и 150 с интервалом 10 секунд. Сбросов
+              нет, границы окна совпадают с отсчётами. Найдите <code>rate</code>.
+            </p>
+            <details><summary>Проверка</summary><p><code>(150 − 120) / 10 = 3</code> события в секунду.</p></details>
+            <h3>Задача 2</h3>
+            <p>
+              Для того же ряда вычисляется <code>increase(...[10s])</code>.
+              Назовите результат и единицу.
+            </p>
+            <details><summary>Проверка</summary><p><code>3 × 10 = 30</code> событий за окно.</p></details>
+            <h3>Задача 3</h3>
+            <p>
+              Последние значения равны 220 и 224. Между ними прошло 2 секунды.
+              Предыдущий участок содержал пакетный прирост. Найдите <code>irate</code>.
+            </p>
+            <details><summary>Проверка</summary><p><code>(224 − 220) / 2 = 2</code> события в секунду. Предыдущий пакет не входит в последнюю пару.</p></details>
+            <h3>Задача 4</h3>
+            <p>
+              Ряд содержит значения 54, 57, 3, 6, 9. Уменьшение 57 → 3 произошло
+              после перезапуска процесса. Сколько сбросов вернёт <code>resets</code>?
+            </p>
+            <details><summary>Проверка</summary><p>Один сброс. В ряду есть одно уменьшение между соседними float-отсчётами.</p></details>
+            <h3>Задача 5</h3>
+            <p>
+              Для панели алерта выбираются <code>rate</code> и <code>irate</code>.
+              Счётчик растёт короткими пакетами. Какая функция подходит и почему?
+            </p>
+            <details><summary>Проверка</summary><p>Подходит <code>rate</code>. Всё окно сглаживает короткие изменения и даёт устойчивое условие.</p></details>
+            <p class="next">Шпаргалка собирает формулы, единицы и проверку результата.</p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные правила функций счётчика.</p>
+            <div class="cheat">
+              <div><b><code>rate</code></b><code>средний прирост / секунды</code><code>всё окно</code></div>
+              <div><b><code>irate</code></b><code>последний прирост / секунды</code><code>две последние точки</code></div>
+              <div><b><code>increase</code></b><code>rate × секунды окна</code><code>прирост за окно</code></div>
+              <div><b>Вход</b><code>counter[range]</code><code>range vector</code></div>
+              <div><b>Выход</b><code>один отсчёт на ряд</code><code>instant vector</code></div>
+              <div><b>Сброс</b><code>новое значение &lt; старого</code><code>прирост корректируется</code></div>
+            </div>
+            <h3>Термины</h3>
+            <div class="glossary">
+              <div class="gl"><b>PromQL</b><p>Язык запросов Prometheus для выбора и вычисления рядов.</p><code>rate(metric[20s])</code></div>
+              <div class="gl"><b>Time series</b><p>Последовательность отсчётов с одним набором меток.</p><code>replica="api-a" → 652, 656, …</code></div>
+              <div class="gl"><b>Label</b><p>Пара «имя — значение», которая отличает один ряд от другого.</p><code>replica="api-a"</code></div>
+              <div class="gl"><b>Matcher</b><p>Условие по метке внутри селектора.</p><code>{replica="api-a"}</code></div>
+              <div class="gl"><b>Counter</b><p>Накопительная метрика событий. Значение растёт до перезапуска процесса.</p><code>652 → 656 → 676</code></div>
+              <div class="gl"><b>Gauge</b><p>Метрика текущего состояния. Для неё функции скорости счётчика не применяются.</p><code>queue_depth = 7</code></div>
+              <div class="gl"><b>Range vector</b><p>Ряд с несколькими отсчётами внутри окна.</p><code>[20s] → 10 точек</code></div>
+              <div class="gl"><b>Instant vector</b><p>Набор рядов с одним результатом у каждого.</p><code>api-a → 2.889/s</code></div>
+              <div class="gl"><b>Окно</b><p>Промежуток перед временем вычисления, заданный в квадратных скобках.</p><code>(T − 20s, T]</code></div>
+              <div class="gl"><b>Время вычисления</b><p>Момент, для которого выполняется выражение.</p><code>T = 15:04:17 UTC</code></div>
+              <div class="gl"><b>Timestamp</b><p>Время конкретного отсчёта. Разность timestamps задаёт длительность.</p><code>15.863 − 57.864 = 17.999 s</code></div>
+              <div class="gl"><b>Float sample</b><p>Отсчёт ряда с числом с плавающей точкой и timestamp.</p><code>704 @ 15:04:15.863</code></div>
+              <div class="gl"><b><code>rate</code></b><p>Средняя скорость прироста счётчика за секунду по всему окну.</p><code>52 / 17.999 = 2.889/s</code></div>
+              <div class="gl"><b><code>irate</code></b><p>Скорость по двум последним отсчётам диапазона.</p><code>4 / 1.999 = 2.001/s</code></div>
+              <div class="gl"><b><code>increase</code></b><p>Экстраполированный прирост счётчика за длительность окна.</p><code>2.889 × 20 = 57.781</code></div>
+              <div class="gl"><b>Экстраполяция</b><p>Продление наблюдаемого наклона к границам окна.</p><code>17.999 s → 20 s</code></div>
+              <div class="gl"><b>Сброс счётчика</b><p>Уменьшение после перезапуска процесса.</p><code>57 → 3</code></div>
+              <div class="gl"><b><code>resets</code></b><p>Число обнаруженных сбросов счётчика внутри окна.</p><code>resets(...[40s]) = 1</code></div>
+              <div class="gl"><b>Scrape interval</b><p>Период опроса цели. Он определяет расстояние между отсчётами.</p><code>2 s</code></div>
+              <div class="gl"><b>Table</b><p>Вкладка одного вычисления PromQL в заданный момент.</p><code>T → 2.889049…</code></div>
+              <div class="gl"><b>Graph</b><p>Вкладка повторных вычислений выражения на временном диапазоне.</p><code>start → step → end</code></div>
+              <div class="gl"><b>Recording rule</b><p>Правило, которое регулярно вычисляет выражение и сохраняет новый ряд.</p><code>rate(...) → ряд скорости</code></div>
+              <div class="gl"><b>Alert rule</b><p>Условие тревоги, которое вычисляется по расписанию.</p><code>rate(...) &gt; порог</code></div>
+              <div class="gl"><b><code>for</code></b><p>Выдержка времени, в течение которой условие алерта должно сохраняться.</p><code>for: 5m</code></div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#rate">Prometheus. Query functions</a> — определения <code>rate</code>, <code>irate</code>, <code>increase</code>, экстраполяция и сбросы</li>
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">Prometheus. Querying basics</a> — range vector, instant vector, Table и Graph</li>
+              <li>Запросы выполнены на Prometheus 3.5.0 и локальном endpoint 08.12.2026. Числа и кадры относятся к одному стенду.</li>
+            </ul>
+          </section>
+
+          <div class="pager">
+            <a href="4-2-range-vektory-i-okna.html">← 4.2 Range-векторы и окна</a><a href="index.html">К содержанию справочника</a><span class="pager__soon">4.4 Агрегации →</span>
+          </div>
+          <div class="colophon"><span>Лекция 4.3 · PromQL · Метрики и наблюдаемость</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("rate-lab-43");
+        if (!root) return;
+        const values = [652, 656, 676, 680, 684, 688, 692, 696, 700, 704];
+        const states = {
+          rate: {
+            expression: 'rate(orders_processed_total{replica="api-a"}[20s])',
+            formula: "(704 − 652) / 17.999 s",
+            result: "2.889 /s",
+            used: values.map((_, index) => index),
+          },
+          irate: {
+            expression: 'irate(orders_processed_total{replica="api-a"}[20s])',
+            formula: "(704 − 700) / 1.999 s",
+            result: "2.001 /s",
+            used: [8, 9],
+          },
+          increase: {
+            expression: 'increase(orders_processed_total{replica="api-a"}[20s])',
+            formula: "2.889049… /s × 20 s",
+            result: "57.781",
+            used: values.map((_, index) => index),
+          },
+        };
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        function render(name) {
+          const state = states[name];
+          get("expression").textContent = state.expression;
+          get("formula").textContent = state.formula;
+          get("result").textContent = state.result;
+          get("samples").innerHTML = values.map((value, index) => {
+            const classes = [];
+            if (state.used.includes(index)) classes.push("is-used");
+            if (name === "irate" && index === 9) classes.push("is-last");
+            return '<span class="' + classes.join(" ") + '">' + value + "</span>";
+          }).join("");
+          get("samples").setAttribute("aria-label", name + ": используются значения " + state.used.map((index) => values[index]).join(", "));
+          root.querySelectorAll("button[data-fn]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.fn === name)));
+        }
+        root.addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-fn]");
+          if (button) render(button.dataset.fn);
+        });
+        render("rate");
+      })();
+    </script>
+  </body>
+</html>
