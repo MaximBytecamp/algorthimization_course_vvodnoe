@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.5 Бинарные операторы и сопоставление рядов · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .eyebrow a { color: inherit; text-decoration: none; }
+      .operand-grid,
+      .ratio-flow,
+      .match-board,
+      .modifier-grid,
+      .group-map,
+      .set-grid {
+        display: grid;
+        gap: 12px;
+        margin: 22px 0;
+      }
+      .operand-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .operand-grid > div,
+      .ratio-flow > div,
+      .match-board > div,
+      .modifier-grid > div,
+      .group-map > div,
+      .set-grid > div {
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .operand-grid b,
+      .ratio-flow b,
+      .match-board b,
+      .modifier-grid b,
+      .group-map b,
+      .set-grid b {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--blue);
+      }
+      .operand-grid code,
+      .operand-grid span,
+      .ratio-flow code,
+      .ratio-flow span,
+      .match-board code,
+      .match-board span,
+      .modifier-grid code,
+      .modifier-grid span,
+      .group-map code,
+      .group-map span,
+      .set-grid code,
+      .set-grid span { display: block; overflow-wrap: anywhere; }
+      .operand-grid span,
+      .ratio-flow span,
+      .match-board span,
+      .modifier-grid span,
+      .group-map span,
+      .set-grid span { color: var(--ink-soft); font-size: 13px; }
+      .ratio-flow { grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
+      .ratio-flow__op { display: grid; place-items: center; text-align: center; background: var(--tint) !important; }
+      .ratio-flow__op code { font-size: 22px; }
+      .ratio-flow output,
+      .group-map output,
+      .set-grid output { display: block; margin: 8px 0; font: 700 22px/1 var(--mono); }
+      .match-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .match-board__labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .match-board__labels code { padding: 5px 7px; border: 1px solid var(--rule); background: var(--light); }
+      .match-board .miss { border-color: #b94a36; background: #fff7f2; }
+      .match-board .hit { border-color: var(--blue); background: var(--light); }
+      .modifier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modifier-grid ul { margin: 10px 0 0; padding-left: 18px; }
+      .modifier-grid li + li { margin-top: 6px; }
+      .group-map { grid-template-columns: 1fr 1.15fr; }
+      .group-map__rows { display: grid; gap: 7px; margin-top: 10px; }
+      .group-map__row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 7px 9px; border: 1px solid var(--rule); }
+      .set-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .shot-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
+      .shot-pair .shot-fig { min-width: 0; margin: 0; }
+      .match-lab { margin: 22px 0; border: 2px solid var(--ink); background: #fff; }
+      .match-lab__head { padding: 14px 16px; border-bottom: 1px solid var(--rule); background: var(--tint); }
+      .match-lab__head b { display: block; margin-bottom: 4px; color: var(--blue); font: 600 10px/1.3 var(--pixel); letter-spacing: 1.2px; text-transform: uppercase; }
+      .match-lab__head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+      .match-lab__buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; }
+      .match-lab button { padding: 8px 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 600 13px/1.35 var(--mono); cursor: pointer; }
+      .match-lab button:hover,
+      .match-lab button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .match-lab__expr { margin: 14px 16px 0; padding: 12px 14px; border: 2px solid var(--ink); background: #0e1430; color: #e8ecf8; font: 500 14px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .match-lab__body { display: grid; grid-template-columns: .9fr 1.1fr; gap: 14px; padding: 16px; }
+      .match-lab__body h3 { margin-top: 0; }
+      .match-lab__side { min-width: 0; }
+      .match-lab__rows { display: grid; gap: 6px; }
+      .match-lab__row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--rule); }
+      .match-lab__row code { overflow-wrap: anywhere; }
+      .match-lab__row output { font: 700 14px/1 var(--mono); }
+      .match-lab__result { min-height: 100%; padding: 12px; border: 2px solid var(--ink); background: var(--light); }
+      .match-lab__result[data-state="error"] { border-color: #b94a36; background: #fff7f2; }
+      .match-lab__result p { margin: 0 0 10px; }
+      .match-lab__result ul { margin: 0; padding-left: 20px; }
+      .match-lab__result li + li { margin-top: 5px; }
+      .decision-table td:first-child { font-family: var(--mono); font-weight: 700; }
+      @media (max-width: 850px) {
+        .ratio-flow { grid-template-columns: 1fr; }
+        .ratio-flow__op { min-height: 52px; }
+      }
+      @media (max-width: 650px) {
+        .operand-grid,
+        .match-board,
+        .modifier-grid,
+        .group-map,
+        .set-grid,
+        .shot-pair,
+        .match-lab__body { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+            <p class="running__folio">Лекция 4.5</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.5</span>
+            <h1>Бинарные операторы и сопоставление рядов</h1>
+            <p class="lead">
+              В этой лекции разобрано, как PromQL соединяет два операнда.
+              На стенде рассчитаны доля ошибок, доли каналов, пороговые условия
+              и операции над множествами рядов. Запросы проверены на Prometheus 3.5.0.
+            </p>
+          </header>
+          <dl class="passport">
+            <div><dt>Тема</dt><dd>Операторы между scalar и instant vector</dd></div>
+            <div><dt>Стенд</dt><dd>Две реплики API и три канала заказов</dd></div>
+            <div><dt>Данные</dt><dd>4% ошибок и шесть скоростей каналов</dd></div>
+            <div><dt>Результат</dt><dd>Строить корректный ключ сопоставления</dd></div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки ← → переключают разделы. Esc возвращает всю лекцию.</p>
+            </div>
+            <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li><a href="#s1"><span class="csec">§1</span>Два операнда, один результат</a></li>
+              <li><a href="#s2"><span class="csec">§2</span>Три формы операндов</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Vector и scalar</a></li>
+              <li><a href="#s4"><span class="csec">§4</span>Совпадение один к одному</a></li>
+              <li><a href="#s5"><span class="csec">§5</span>Полный набор меток</a></li>
+              <li><a href="#s6"><span class="csec">§6</span>Модификаторы on и ignoring</a></li>
+              <li><a href="#s7"><span class="csec">§7</span>Много рядов к одному</a></li>
+              <li><a href="#s8"><span class="csec">§8</span>Модификатор group_right</a></li>
+              <li><a href="#s9"><span class="csec">§9</span>Сравнение и bool</a></li>
+              <li><a href="#s10"><span class="csec">§10</span>Операторы and, or, unless</a></li>
+              <li><a href="#s11"><span class="csec">§11</span>Лаборатория сопоставления</a></li>
+              <li><a href="#s12"><span class="csec">§12</span>Практика и ошибки</a></li>
+              <li><a href="#s13"><span class="csec">§13</span>Шпаргалка</a></li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>Два операнда, один результат</h2>
+            <p class="about">Бинарный оператор связывает левое и правое выражения.</p>
+            <p>
+              Доля брака на производстве получается из двух ведомостей. Первая содержит
+              число бракованных изделий, вторая — общий выпуск. Строки сопоставляют по цеху,
+              затем первое число делят на второе. Такой же расчёт нужен для доли HTTP-ошибок.
+            </p>
+            <p>
+              Бинарный оператор получает два операнда: выражение слева и выражение справа.
+              На стенде слева стоит скорость ответов <code>404</code>, справа — скорость
+              всех запросов. Метка <code>replica</code> связывает пары <code>api-a</code>
+              и <code>api-b</code>.
+            </p>
+            <p>Схема показывает расчёт для одной реплики.</p>
+            <div class="ratio-flow" role="img" aria-label="Расчёт доли ошибок api-a из скорости ошибок и общей скорости">
+              <div><b>Ошибки api-a</b><output>0.5/s</output><code>{replica="api-a"}</code></div>
+              <div class="ratio-flow__op"><b>деление</b><code>÷</code></div>
+              <div><b>Все запросы api-a</b><output>12.5/s</output><code>{replica="api-a"}</code></div>
+              <div class="ratio-flow__op"><b>доля</b><code>× 100</code></div>
+              <div><b>Результат</b><output>4%</output><code>{replica="api-a"}</code></div>
+            </div>
+            <p>
+              Для <code>api-b</code> расчёт равен <code>1 / 25 × 100</code> и тоже даёт 4%.
+              Перед соединением двух vectors нужно различать форму каждого операнда.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Три формы операндов</h2>
+            <p class="about">Форма входа определяет число вычислений и метки результата.</p>
+            <p>
+              В калькуляторе одно число умножается на другое один раз. В таблице коэффициент
+              применяется к каждой строке. Две таблицы требуют дополнительного правила,
+              которое связывает строки. В PromQL этим случаям соответствуют scalar и instant vector.
+            </p>
+            <div class="operand-grid" role="img" aria-label="Три формы бинарной операции PromQL">
+              <div><b>scalar ⟷ scalar</b><code>5 * 60</code><output>300</output><span>одно вычисление</span></div>
+              <div><b>vector ⟷ scalar</b><code>rate(...) * 60</code><output>2 ряда</output><span>коэффициент для каждого элемента</span></div>
+              <div><b>vector ⟷ vector</b><code>errors / total</code><output>2 пары</output><span>сначала сопоставляются метки</span></div>
+            </div>
+            <p>
+              Scalar содержит одно число без меток. Instant vector содержит несколько
+              элементов, и у каждого есть набор меток. Арифметические операторы
+              <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>
+              и <code>^</code> применяются ко всем трём формам.
+            </p>
+            <p class="next">Самый короткий случай связывает vector с одним scalar.</p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Vector и scalar</h2>
+            <p class="about">Одно число применяется к каждому элементу instant vector.</p>
+            <p>
+              Прайс-лист переводят из рублей в копейки одним коэффициентом для всех строк.
+              Здесь скорости за секунду переводятся в число запросов за минуту. Scalar
+              <code>60</code> умножается отдельно на значение каждой реплики.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>запросов за минуту</span></figcaption>
+              <pre><code>sum by (replica) (
+  rate(orders_http_requests_total[20s])
+) * 60</code></pre>
+            </figure>
+            <p>
+              <code>api-a</code> даёт около 750 запросов в минуту, а <code>api-b</code> —
+              около 1500. Короткое окно после запуска стенда может дать меньшие числа.
+              Соотношение реплик сохраняется. Набор меток каждого элемента тоже сохраняется.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-5-vector-scalar.png" alt="Prometheus Table с двумя скоростями, умноженными на 60" loading="lazy" />
+              <figcaption>Table: scalar <code>60</code> применён к двум элементам, метка <code>replica</code> сохранена.</figcaption>
+            </figure>
+            <p class="next">Для двух vectors одного коэффициента уже нет: сначала нужны пары рядов.</p>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Совпадение один к одному</h2>
+            <p class="about">По умолчанию совпадают элементы с одинаковыми наборами меток.</p>
+            <p>
+              В двух ведомостях строку цеха находят по одинаковому коду. После агрегации
+              оба выражения стенда содержат только метку <code>replica</code>. Поэтому
+              <code>{replica="api-a"}</code> слева соединяется с такой же строкой справа.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig">
+                <img src="assets/4-5-errors-by-replica.png" alt="Prometheus Table со скоростью 404 по двум репликам" loading="lazy" />
+                <figcaption>Левый vector: около 0.5/s для <code>api-a</code> и 1/s для <code>api-b</code>.</figcaption>
+              </figure>
+              <figure class="shot-fig">
+                <img src="assets/4-5-total-by-replica.png" alt="Prometheus Table с общей скоростью запросов по двум репликам" loading="lazy" />
+                <figcaption>Правый vector: около 12.5/s для <code>api-a</code> и 25/s для <code>api-b</code>.</figcaption>
+              </figure>
+            </div>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>процент ответов 404</span></figcaption>
+              <pre><code>100 * (
+  sum by (replica) (
+    rate(orders_http_requests_total{status="404"}[20s])
+  )
+  /
+  sum by (replica) (
+    rate(orders_http_requests_total[20s])
+  )
+)</code></pre>
+            </figure>
+            <p>
+              Деление выполняется для двух совпавших пар. Имя метрики удаляется,
+              потому что результат описывает новую величину. Метка <code>replica</code>
+              остаётся ключом результата.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-5-error-percent.png" alt="Prometheus Table с долей 404, равной 4 процентам на каждой реплике" loading="lazy" />
+              <figcaption>Два совпадения дали два результата по 4%.</figcaption>
+            </figure>
+            <p class="next">Лишняя метка в одной стороне изменяет полный ключ и разрывает такое совпадение.</p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Полный набор меток</h2>
+            <p class="about">Любое различие в label set влияет на стандартное сопоставление.</p>
+            <p>
+              Номер квартиры и номер дома вместе образуют адрес. Совпадение только номера
+              квартиры связывает чужие помещения, а лишняя часть адреса оставляет строку
+              без пары. В PromQL полным адресом элемента служит его label set.
+            </p>
+            <div class="match-board" role="img" aria-label="Сравнение несовпадающих и совпадающих наборов меток">
+              <div class="miss"><b>Пара отсутствует</b><code>{replica="api-a", status="404"}</code><code>{replica="api-a"}</code><div class="match-board__labels"><code>status различается</code></div></div>
+              <div class="hit"><b>Пара найдена</b><code>{replica="api-a"}</code><code>{replica="api-a"}</code><div class="match-board__labels"><code>label set совпадает</code></div></div>
+            </div>
+            <p>
+              Элемент без пары исчезает из результата арифметики. Когда несколько строк
+              одной стороны претендуют на единственную строку другой стороны, Prometheus
+              отклоняет запрос. Для долей каналов три строки каждой реплики ведут к одному итогу реплики.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-5-many-to-one-error.png" alt="Prometheus с ошибкой many-to-one matching must be explicit" loading="lazy" />
+              <figcaption>Сообщение Prometheus указывает: связь many-to-one нужно объявить через <code>group_left</code> или <code>group_right</code>.</figcaption>
+            </figure>
+            <p class="next">Сначала задаётся состав ключа, по которому должны совпадать строки.</p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Модификаторы <code>on</code> и <code>ignoring</code></h2>
+            <p class="about">Оба модификатора меняют метки, участвующие в сопоставлении.</p>
+            <p>
+              В реестре можно перечислить поля ключа либо вычеркнуть служебное поле.
+              <code>on (replica)</code> оставляет для сравнения только <code>replica</code>.
+              <code>ignoring (status)</code> исключает <code>status</code>, а остальные метки
+              продолжают участвовать в ключе.
+            </p>
+            <div class="modifier-grid" role="img" aria-label="Различие ключей on и ignoring">
+              <div><b><code>on (replica)</code></b><code>ключ = replica</code><ul><li><code>status</code> исключён</li><li><code>job</code> исключён</li><li>новые метки тоже исключены</li></ul></div>
+              <div><b><code>ignoring (status)</code></b><code>ключ = все, кроме status</code><ul><li><code>replica</code> участвует</li><li><code>job</code> участвует, если остался</li><li>новые метки входят в ключ</li></ul></div>
+            </div>
+            <p>
+              Для текущего выражения <code>status="404"</code> присутствует только слева.
+              Модификатор <code>ignoring (status)</code> удаляет это различие из ключа.
+              В каждой реплике остаётся одна строка слева и одна справа.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>совпадение без status</span></figcaption>
+              <pre><code>100 * (
+  sum by (replica, status) (
+    rate(orders_http_requests_total{status="404"}[20s])
+  )
+  / ignoring (status)
+  sum by (replica) (
+    rate(orders_http_requests_total[20s])
+  )
+)</code></pre>
+            </figure>
+            <figure class="shot-fig">
+              <img src="assets/4-5-ignoring-status.png" alt="Prometheus Table с двумя результатами 4 после ignoring status" loading="lazy" />
+              <figcaption><code>ignoring (status)</code> связал реплики и вернул два значения по 4%.</figcaption>
+            </figure>
+            <p class="next">Изменение ключа ещё не объявляет допустимую кратность связи.</p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Много рядов к одному</h2>
+            <p class="about"><code>group_left</code> разрешает несколько левых элементов на один правый.</p>
+            <p>
+              В отчёте три статьи расходов делят на общий бюджет подразделения. Код
+              подразделения связывает строки, а каждая статья должна сохранить своё имя.
+              Здесь слева находятся три канала реплики, справа — один итог реплики.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>доля канала внутри реплики</span></figcaption>
+              <pre><code>100 * (
+  sum by (channel, replica) (
+    rate(orders_created_total[20s])
+  )
+  / on (replica) group_left
+  sum by (replica) (
+    rate(orders_created_total[20s])
+  )
+)</code></pre>
+            </figure>
+            <div class="group-map" role="img" aria-label="Три доли каналов api-a, сопоставленные с одним итогом реплики">
+              <div><b>Левая сторона · api-a</b><div class="group-map__rows"><div class="group-map__row"><code>web 4/s</code><span>→</span></div><div class="group-map__row"><code>mobile 2.5/s</code><span>→</span></div><div class="group-map__row"><code>partner 0.5/s</code><span>→</span></div></div></div>
+              <div><b>Правая сторона · api-a</b><output>7/s</output><code>4 + 2.5 + 0.5</code><div class="group-map__rows"><div class="group-map__row"><code>4 / 7</code><output>57.14%</output></div><div class="group-map__row"><code>2.5 / 7</code><output>35.71%</output></div><div class="group-map__row"><code>0.5 / 7</code><output>7.14%</output></div></div></div>
+            </div>
+            <p>
+              <code>on (replica)</code> задаёт ключ. <code>group_left</code> объявляет,
+              что слева находится сторона с большей мощностью. Метки <code>channel</code>
+              и <code>replica</code> сохраняются в шести результатах.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-5-group-left-share.png" alt="Prometheus Table с шестью долями каналов после group_left" loading="lazy" />
+              <figcaption>Для каждой реплики получены доли 57,14%, 35,71% и 7,14%.</figcaption>
+            </figure>
+            <p class="next">Зеркальная форма нужна, когда больше элементов находится справа.</p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Модификатор <code>group_right</code></h2>
+            <p class="about"><code>group_right</code> разрешает один левый элемент на несколько правых.</p>
+            <p>
+              Общую площадь склада можно делить на площади его зон. Один итог слева
+              соединяется с несколькими строками справа. В PromQL такая кратность
+              обозначается <code>group_right</code>. Стороной с большей мощностью становится правый vector.
+            </p>
+            <div class="ratio-flow" role="img" aria-label="Зеркальные направления group_left и group_right">
+              <div><b><code>group_left</code></b><code>3 канала</code><span>много слева</span></div>
+              <div class="ratio-flow__op"><code>→</code></div>
+              <div><b>Ключ replica</b><code>api-a</code><span>одна группа</span></div>
+              <div class="ratio-flow__op"><code>←</code></div>
+              <div><b><code>group_right</code></b><code>3 канала</code><span>много справа</span></div>
+            </div>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>сколько скоростей канала входит в итог</span></figcaption>
+              <pre><code>sum by (replica) (
+  rate(orders_created_total[20s])
+)
+/ on (replica) group_right
+sum by (channel, replica) (
+  rate(orders_created_total[20s])
+)</code></pre>
+            </figure>
+            <p>
+              Для <code>api-a</code> результаты равны 1.75 для <code>web</code>, 2.8 для
+              <code>mobile</code> и 14 для <code>partner</code>. Одна сторона каждой группы
+              должна содержать единственный элемент. Модификаторы групп применяются к
+              арифметике и сравнениям; операции над множествами используют другую модель.
+            </p>
+            <p class="next">Перед множествами нужно отделить фильтрацию сравнением от выдачи 0 и 1.</p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Сравнение и <code>bool</code></h2>
+            <p class="about">Сравнение фильтрует vector, а модификатор <code>bool</code> меняет значения.</p>
+            <p>
+              Турникет пропускает только билеты с подходящей датой. Так работает
+              сравнение vector со scalar: элементы с ложным условием исчезают.
+              Выражение <code>&gt; 20</code> оставляет только реплику со скоростью выше 20/s.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig">
+                <img src="assets/4-5-filter-comparison.png" alt="Prometheus Table с одной репликой после сравнения скорости больше 20" loading="lazy" />
+                <figcaption>Без <code>bool</code> осталась <code>api-b</code> с исходным значением скорости.</figcaption>
+              </figure>
+              <figure class="shot-fig">
+                <img src="assets/4-5-bool-comparison.png" alt="Prometheus Table со значениями 0 и 1 после сравнения bool" loading="lazy" />
+                <figcaption>С <code>bool</code> обе реплики остались: <code>api-a → 0</code>, <code>api-b → 1</code>.</figcaption>
+              </figure>
+            </div>
+            <p>
+              Модификатор <code>bool</code> выдаёт 1 для истинного сравнения и 0 для ложного.
+              Он подходит для числового признака на панели. Отсутствие пары между двумя
+              vectors по-прежнему удаляет элемент: <code>bool</code> не создаёт недостающие строки.
+            </p>
+            <p class="next">Иногда значения вообще не вычисляются: требуется пересечение или разность наборов рядов.</p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Операторы <code>and</code>, <code>or</code>, <code>unless</code></h2>
+            <p class="about">Операторы множеств проверяют наличие label set и переносят готовые элементы.</p>
+            <p>
+              Два списка пропусков можно пересечь, объединить или вычесть. Числа внутри
+              записей для этой операции роли не играют. В PromQL операторы
+              <code>and</code>, <code>or</code> и <code>unless</code> работают только с instant vectors.
+            </p>
+            <div class="set-grid" role="img" aria-label="Результаты and, or и unless для шести каналов и двух строк web">
+              <div><b><code>A and B</code></b><output>2 ряда</output><code>web · api-a</code><code>web · api-b</code><span>пересечение</span></div>
+              <div><b><code>A or B</code></b><output>6 рядов</output><code>все каналы</code><span>объединение без дублей</span></div>
+              <div><b><code>A unless B</code></b><output>4 ряда</output><code>mobile + partner</code><span>разность A − B</span></div>
+            </div>
+            <p>
+              Пусть <code>A</code> содержит все шесть скоростей, а <code>B</code> — два ряда
+              канала <code>web</code>. Оператор <code>and</code> возвращает совпавшие элементы
+              из левой стороны. <code>unless</code> возвращает левые элементы без пары справа.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig">
+                <img src="assets/4-5-and-web.png" alt="Prometheus Table с двумя рядами web после оператора and" loading="lazy" />
+                <figcaption><code>and</code> оставил два ряда <code>web</code> и их значения из vector A.</figcaption>
+              </figure>
+              <figure class="shot-fig">
+                <img src="assets/4-5-unless-web.png" alt="Prometheus Table с четырьмя рядами mobile и partner после unless" loading="lazy" />
+                <figcaption><code>unless</code> удалил совпавшие ряды <code>web</code>.</figcaption>
+              </figure>
+            </div>
+            <p>
+              <code>or</code> сначала переносит все элементы слева, затем добавляет правые
+              элементы без совпадения. Модификаторы <code>group_left</code> и <code>group_right</code>
+              здесь не применяются. Следующий стенд связывает выбор ключа и кратности.
+            </p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Лаборатория сопоставления</h2>
+            <p class="about">Три состояния показывают, почему одного <code>on</code> иногда мало.</p>
+            <p>
+              При сверке таблиц сначала выбирают ключ, затем проверяют уникальность строк
+              по этому ключу. В лаборатории слева находятся шесть каналов. Справа находятся
+              два итога реплик. Кнопки меняют правило сопоставления для тех же данных.
+            </p>
+            <div class="match-lab" id="match-lab-45">
+              <div class="match-lab__head"><b>Vector matching</b><p>Выберите правило и проследите пары по метке <code>replica</code>.</p></div>
+              <div class="match-lab__buttons" role="group" aria-label="Режим сопоставления">
+                <button type="button" data-match="default" aria-pressed="true">по умолчанию</button>
+                <button type="button" data-match="on" aria-pressed="false">on (replica)</button>
+                <button type="button" data-match="left" aria-pressed="false">on + group_left</button>
+              </div>
+              <pre class="match-lab__expr" data-role="expression"></pre>
+              <div class="match-lab__body">
+                <div class="match-lab__side"><h3>Левая сторона: 6 рядов</h3><div class="match-lab__rows" data-role="input"></div></div>
+                <div class="match-lab__side"><h3>Результат проверки</h3><div class="match-lab__result" data-role="result"></div></div>
+              </div>
+            </div>
+            <p>
+              Полный label set не совпадает из-за метки <code>channel</code>. После
+              <code>on (replica)</code> ключ совпадает, но на каждой реплике остаются три
+              кандидата слева. <code>group_left</code> объявляет эту кратность и открывает шесть вычислений.
+            </p>
+            <p class="next">Практика закрепляет порядок: форма операндов, ключ, кратность, оператор.</p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика и ошибки</h2>
+            <p class="about">Задания используют те же две реплики и шесть скоростей.</p>
+            <h3>Задача 1</h3>
+            <p>Переведите скорость каждой реплики из запросов в секунду в запросы за минуту.</p>
+            <details><summary>Проверка</summary><p><code>sum by (replica) (rate(orders_http_requests_total[20s])) * 60</code>. Scalar применяется к двум элементам.</p></details>
+            <h3>Задача 2</h3>
+            <p>Рассчитайте процент ответов <code>404</code> для каждой реплики.</p>
+            <details><summary>Проверка</summary><p>Сначала агрегируйте обе стороны по <code>replica</code>, затем разделите скорость ошибок на общий поток и умножьте на 100. Результат равен 4%.</p></details>
+            <h3>Задача 3</h3>
+            <p>Сохраните обе реплики после проверки порога 20/s и получите числовые признаки.</p>
+            <details><summary>Проверка</summary><p><code>sum by (replica) (rate(orders_http_requests_total[20s])) &gt; bool 20</code>. Получатся 0 и 1.</p></details>
+            <h3>Задача 4</h3>
+            <p>Удалите из набора все ряды канала <code>web</code>.</p>
+            <details><summary>Проверка</summary><p>Используйте <code>A unless B</code>, где B выбирает <code>channel="web"</code>. Останутся четыре ряда.</p></details>
+            <h3>Задача 5</h3>
+            <p>Рассчитайте долю каждого канала внутри своей реплики.</p>
+            <details><summary>Проверка</summary><p>Ключ задаёт <code>on (replica)</code>, кратность — <code>group_left</code>. Получатся шесть процентов.</p></details>
+            <details class="more">
+              <summary>Частые ошибки запроса</summary>
+              <div class="table-scroll errors-table">
+                <table class="decision-table">
+                  <thead><tr><th>Запись или ожидание</th><th>Что происходит</th><th>Исправление</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>vector / vector</code> с разными labels</td><td>Элементы без пары исчезают</td><td>Согласовать агрегацию или ключ через <code>on</code>/<code>ignoring</code></td></tr>
+                    <tr><td><code>on (replica)</code> для трёх каналов</td><td>Получается many-to-one</td><td>Добавить <code>group_left</code> после модификатора ключа</td></tr>
+                    <tr><td><code>&gt; 20</code> как 0 и 1</td><td>Сравнение фильтрует элементы</td><td>Добавить <code>bool</code></td></tr>
+                    <tr><td><code>group_left</code> с <code>and</code></td><td>Групповой модификатор для set operator недоступен</td><td>Использовать точные label sets или <code>on</code>/<code>ignoring</code></td></tr>
+                    <tr><td>Два элемента на обеих сторонах одного ключа</td><td>Получается many-to-many для арифметики</td><td>Агрегировать одну сторону до единственного элемента</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p class="next">Шпаргалка собирает четыре решения: вычисление, ключ, кратность и множество.</p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные формы бинарных выражений PromQL.</p>
+            <div class="cheat">
+              <div><b>Vector и scalar</b><code>vector * 60</code><code>операция для каждого элемента</code></div>
+              <div><b>Один к одному</b><code>left / right</code><code>совпадает полный label set</code></div>
+              <div><b>Выбрать ключ</b><code>on (replica)</code><code>участвуют перечисленные метки</code></div>
+              <div><b>Исключить метку</b><code>ignoring (status)</code><code>участвуют остальные метки</code></div>
+              <div><b>Много слева</b><code>on (...) group_left</code><code>many-to-one</code></div>
+              <div><b>Много справа</b><code>on (...) group_right</code><code>one-to-many</code></div>
+              <div><b>Фильтр</b><code>vector &gt; 20</code><code>ложные элементы удалены</code></div>
+              <div><b>Признак</b><code>vector &gt; bool 20</code><code>значения 0 и 1</code></div>
+              <div><b>Множества</b><code>and · or · unless</code><code>совпадение label sets</code></div>
+            </div>
+            <h3>Термины</h3>
+            <div class="glossary">
+              <div class="gl"><b>PromQL</b><p>Язык запросов Prometheus для выбора и вычисления рядов.</p><code>errors / total</code></div>
+              <div class="gl"><b>Бинарный оператор</b><p>Оператор с левым и правым операндами.</p><code>left / right</code></div>
+              <div class="gl"><b>Операнд</b><p>Выражение или значение с одной стороны оператора.</p><code>vector * 60</code></div>
+              <div class="gl"><b>Scalar</b><p>Одно число без набора меток.</p><code>60</code></div>
+              <div class="gl"><b>Instant vector</b><p>Набор элементов с одним значением на ряд.</p><code>2 реплики</code></div>
+              <div class="gl"><b>Label</b><p>Пара «имя — значение» в идентификаторе ряда.</p><code>replica="api-a"</code></div>
+              <div class="gl"><b>Label set</b><p>Полный набор меток элемента.</p><code>{channel="web", replica="api-a"}</code></div>
+              <div class="gl"><b>Vector matching</b><p>Поиск пар элементов двух instant vectors.</p><code>api-a ↔ api-a</code></div>
+              <div class="gl"><b>Ключ сопоставления</b><p>Метки, значения которых должны совпасть.</p><code>on (replica)</code></div>
+              <div class="gl"><b>One-to-one</b><p>Один элемент слева связан с одним справа.</p><code>2 реплики → 2 пары</code></div>
+              <div class="gl"><b>Many-to-one</b><p>Несколько левых элементов связаны с одним правым.</p><code>3 канала → 1 итог</code></div>
+              <div class="gl"><b>One-to-many</b><p>Один левый элемент связан с несколькими правыми.</p><code>1 итог → 3 канала</code></div>
+              <div class="gl"><b><code>on</code></b><p>Список меток, которые образуют ключ.</p><code>on (replica)</code></div>
+              <div class="gl"><b><code>ignoring</code></b><p>Список меток, исключённых из ключа.</p><code>ignoring (status)</code></div>
+              <div class="gl"><b><code>group_left</code></b><p>Объявление большей мощности левой стороны.</p><code>3 ÷ 1</code></div>
+              <div class="gl"><b><code>group_right</code></b><p>Объявление большей мощности правой стороны.</p><code>1 ÷ 3</code></div>
+              <div class="gl"><b><code>bool</code></b><p>Преобразование результата сравнения в 0 или 1.</p><code>&gt; bool 20</code></div>
+              <div class="gl"><b><code>and</code></b><p>Пересечение двух наборов рядов.</p><code>6 and 2 → 2</code></div>
+              <div class="gl"><b><code>or</code></b><p>Объединение наборов без повторных label sets.</p><code>6 or 2 → 6</code></div>
+              <div class="gl"><b><code>unless</code></b><p>Левые элементы без совпадения справа.</p><code>6 unless 2 → 4</code></div>
+              <div class="gl"><b>LHS</b><p>Левая сторона бинарного выражения.</p><code>LHS / RHS</code></div>
+              <div class="gl"><b>RHS</b><p>Правая сторона бинарного выражения.</p><code>LHS / RHS</code></div>
+              <div class="gl"><b>Мощность</b><p>Число элементов с одним значением ключа.</p><code>replica api-a → 3 канала</code></div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/operators/#binary-operators">Prometheus. Binary operators</a> — арифметика, сравнения, <code>bool</code> и set operators</li>
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/operators/#vector-matching">Prometheus. Vector matching</a> — <code>on</code>, <code>ignoring</code>, <code>group_left</code> и <code>group_right</code></li>
+              <li>Запросы выполнены на Prometheus 3.5.0 и двух локальных endpoints 08.12.2026. Числа на схемах рассчитаны из заданных скоростей стенда.</li>
+            </ul>
+          </section>
+
+          <div class="pager"><a href="4-4-agregacii.html">← 4.4 Агрегации</a><a href="index.html">К содержанию справочника</a><span class="pager__soon">4.6 Квантили из гистограмм →</span></div>
+          <div class="colophon"><span>Лекция 4.5 · PromQL · Метрики и наблюдаемость</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("match-lab-45");
+        if (!root) return;
+        const input = [
+          ["web · api-a", "4/s"], ["mobile · api-a", "2.5/s"], ["partner · api-a", "0.5/s"],
+          ["web · api-b", "8/s"], ["mobile · api-b", "5/s"], ["partner · api-b", "1/s"],
+        ];
+        const states = {
+          default: {
+            expression: "channels / totals",
+            type: "error",
+            html: "<p><b>0 совпадений</b></p><ul><li>Слева есть channel и replica.</li><li>Справа есть только replica.</li><li>Полные label sets различаются.</li></ul>",
+          },
+          on: {
+            expression: "channels / on (replica) totals",
+            type: "error",
+            html: "<p><b>Запрос отклонён</b></p><ul><li>Ключ replica совпал.</li><li>На каждую реплику найдено три левых ряда.</li><li>Many-to-one нужно объявить явно.</li></ul>",
+          },
+          left: {
+            expression: "100 * (channels / on (replica) group_left totals)",
+            type: "ok",
+            html: "<p><b>6 результатов</b></p><ul><li>web: 57.14% на каждой реплике</li><li>mobile: 35.71%</li><li>partner: 7.14%</li></ul>",
+          },
+        };
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        get("input").innerHTML = input.map((row) => '<div class="match-lab__row"><code>' + row[0] + '</code><output>' + row[1] + '</output></div>').join("");
+        function render(name) {
+          const state = states[name];
+          get("expression").textContent = state.expression;
+          get("result").dataset.state = state.type;
+          get("result").innerHTML = state.html;
+          root.querySelectorAll("button[data-match]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.match === name)));
+        }
+        root.addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-match]");
+          if (button) render(button.dataset.match);
+        });
+        render("default");
+      })();
+    </script>
+  </body>
+</html>
