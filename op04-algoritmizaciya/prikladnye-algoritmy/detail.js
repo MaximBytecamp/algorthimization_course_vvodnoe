@@ -165,44 +165,103 @@
   }
 
   function stepResult(stepIndex) {
-    if (stepIndex === 0) return `Алгоритм выделил исходные данные и подготовил их к обработке. Сейчас в фокусе: ${stepState(stepIndex).item}.`;
-    if (stepIndex === algorithm.steps.length - 1) return `Промежуточные значения превращаются в итог: ${profile.output}. На схеме отмечено состояние «${stepState(stepIndex).item}».`;
-    return `Предыдущий результат используется в следующем действии. На этом шаге меняется или проверяется значение «${stepState(stepIndex).item}».`;
+    const state = stepState(stepIndex).item;
+    if (stepIndex === 0) return `Выбраны исходные данные: ${state}.`;
+    if (stepIndex === algorithm.steps.length - 1) return `Получен результат: ${state}.`;
+    return `Промежуточное состояние: ${state}.`;
   }
 
-  function renderProcessWidget(activeStep = 0) {
-    const active = algorithm.steps[activeStep];
-    const state = stepState(activeStep);
-    return `<div class="process-widget" data-active-step="${activeStep}">
-      <div class="process-tabs" role="group" aria-label="Шаги алгоритма">${algorithm.steps.map((item,index) => `<button type="button" class="process-tab${index === activeStep ? ' is-active' : ''}" data-process-step="${index}" aria-pressed="${index === activeStep}"><span>${String(index + 1).padStart(2,'0')}</span>${escapeHtml(item.title)}</button>`).join('')}</div>
-      <div class="process-stage">
-        <div class="process-stage__visual">${renderVisual(algorithm.picture, state.phase)}</div>
-        <div class="process-stage__copy"><small>Шаг ${activeStep + 1} из ${algorithm.steps.length}</small><h3>${escapeHtml(active.title)}</h3><p>${escapeHtml(active.text)}</p><div class="process-change"><b>Что изменилось</b><span>${escapeHtml(stepResult(activeStep))}</span></div></div>
-      </div>
-      <div class="process-controls"><button type="button" data-process-move="-1" ${activeStep === 0 ? 'disabled' : ''}>← Назад</button><span>Переключайте шаги и следите за выделенным элементом</span><button type="button" data-process-move="1" ${activeStep === algorithm.steps.length - 1 ? 'disabled' : ''}>Дальше →</button></div>
-    </div>`;
+  function renderAlgorithmScheme() {
+    return `<figure class="algorithm-scheme" aria-label="Схема работы алгоритма ${escapeHtml(algorithm.name)}">
+      <figcaption>Путь данных от входа к результату</figcaption>
+      <div class="scheme-flow">${algorithm.steps.map((item,index) => {
+        const state = stepState(index);
+        return `${index ? '<span class="scheme-arrow" aria-hidden="true">→</span>' : ''}<section class="scheme-step"><div class="scheme-step__head"><span>${String(index + 1).padStart(2,'0')}</span><h3>${escapeHtml(item.title)}</h3></div><div class="scheme-step__visual">${renderVisual(algorithm.picture, state.phase)}</div><p>${escapeHtml(item.text)}</p><b>${escapeHtml(stepResult(index))}</b></section>`;
+      }).join('')}</div>
+      <div class="scheme-output"><span>Итог</span><p>${escapeHtml(profile.output)}</p></div>
+    </figure>`;
   }
 
   function explainLine(line) {
     const text = line.trim();
-    if (/^(from|import) /.test(text)) return 'Подключает готовые инструменты стандартной библиотеки.';
-    if (/^class /.test(text)) return 'Объявляет объект, который хранит состояние алгоритма.';
-    if (/^def /.test(text)) return 'Объявляет функцию и перечисляет входные параметры.';
-    if (/^for /.test(text)) return 'Запускает проход по элементам входных данных.';
-    if (/^while /.test(text)) return 'Повторяет действие, пока условие остаётся истинным.';
-    if (/^if /.test(text)) return 'Проверяет условие, которое выбирает следующую ветвь работы.';
-    if (/^elif /.test(text)) return 'Проверяет дополнительный вариант после предыдущего условия.';
+    const functionMatch = text.match(/^def\s+(\w+)\((.*?)\):/);
+    const loopMatch = text.match(/^for\s+(.+?)\s+in\s+(.+):$/);
+    const whileMatch = text.match(/^while\s+(.+):$/);
+    const conditionMatch = text.match(/^(?:if|elif)\s+(.+):$/);
+    const assignmentMatch = text.match(/^(.+?)\s*=\s*(?!=)(.+)$/);
+    const updateMatch = text.match(/^(.+?)\s*(\+=|-=|\*=|\/=|\|=|&=)\s*(.+)$/);
+    const returnMatch = text.match(/^return\s+(.+)$/);
+    const inlineConditionMatch = text.match(/^if\s+(.+):\s+(.+)$/);
+    if (/^@/.test(text)) return `Применяет декоратор ${text} к функции, объявленной следующей строкой.`;
+    if (/^from /.test(text)) return `Берёт указанные инструменты из модуля: ${text}.`;
+    if (/^import /.test(text)) return `Подключает модуль, который используется в следующих строках: ${text}.`;
+    if (/^class /.test(text)) return `Создаёт тип данных ${text.replace(/^class\s+/, '').replace(/[:(].*$/, '')}. В его полях хранится состояние алгоритма.`;
+    if (functionMatch) return `Объявляет функцию ${functionMatch[1]}. Входные параметры: ${functionMatch[2] || 'нет'}.`;
+    if (loopMatch) return `Перебирает ${loopMatch[2]}. На каждой итерации текущее значение записывается в ${loopMatch[1]}.`;
+    if (whileMatch) return `Повторяет вложенные строки, пока истинно условие ${whileMatch[1]}.`;
+    if (inlineConditionMatch) return `Проверяет ${inlineConditionMatch[1]}. При истинном результате сразу выполняет ${inlineConditionMatch[2]}.`;
+    if (conditionMatch) return `Проверяет условие ${conditionMatch[1]}. Вложенный блок выполняется только при истинном результате.`;
     if (/^else:/.test(text)) return 'Обрабатывает оставшийся вариант.';
-    if (/^return /.test(text)) return 'Возвращает готовый результат вызывающему коду.';
-    if (/^print\(/.test(text)) return 'Печатает результат демонстрационного запуска.';
+    if (returnMatch) return `Возвращает значение выражения ${returnMatch[1]}. Это результат вызова функции.`;
+    if (/^print\(/.test(text)) return `Запускает демонстрационный вывод: ${text}.`;
     if (/^(raise|assert) /.test(text)) return 'Останавливает неверный сценарий и сообщает о нарушенном условии.';
-    if (text.includes('.append(') || text.includes('.add(')) return 'Добавляет вычисленное значение в результирующую структуру.';
-    if (text.includes('.pop(') || text.includes('.popleft(')) return 'Удаляет уже обработанный или устаревший элемент.';
-    if (/^[A-Za-z_][\w, ]*\s*=/.test(text)) return 'Вычисляет значение и сохраняет его для следующих шагов.';
-    return 'Выполняет текущую операцию алгоритма.';
+    if (text.includes('.append(')) return `Добавляет новое значение в список: ${text}.`;
+    if (text.includes('.add(')) return `Добавляет новое значение во множество: ${text}.`;
+    if (text.includes('.popleft(')) return `Удаляет первый элемент очереди: ${text}.`;
+    if (text.includes('.pop(')) return `Удаляет выбранный элемент из структуры: ${text}.`;
+    if (/^del\s+/.test(text)) return `Удаляет запись ${text.replace(/^del\s+/, '')} из текущей структуры.`;
+    if (text === 'break') return 'Завершает ближайший цикл: нужный результат уже найден.';
+    if (text === 'continue') return 'Переходит к следующей итерации цикла.';
+    if (/^yield\s+/.test(text)) return `Передаёт наружу очередное значение ${text.replace(/^yield\s+/, '')} и сохраняет состояние генератора для продолжения.`;
+    if (/^global\s+/.test(text)) return `Разрешает функции изменять переменную ${text.replace(/^global\s+/, '')}, объявленную вне функции.`;
+    if (updateMatch) return `Изменяет ${updateMatch[1]} операцией ${updateMatch[2]} ${updateMatch[3]} и сохраняет новое значение там же.`;
+    if (assignmentMatch) {
+      const [, name, expression] = assignmentMatch;
+      if (/^[\[{]/.test(expression)) return `Создаёт структуру ${name} и записывает в неё начальные данные ${expression}.`;
+      return `Вычисляет ${expression} и сохраняет результат в переменной ${name}.`;
+    }
+    const callMatch = text.match(/^([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\((.*)\)$/);
+    if (callMatch) return `Вызывает ${callMatch[1]} с аргументами ${callMatch[2] || 'без аргументов'}. Вызов изменяет подготовленные данные или запускает вычисление.`;
+    if (/^with /.test(text)) return `Открывает ресурс на время вложенного блока: ${text.replace(/^with\s+/, '').replace(/:$/, '')}.`;
+    if (/^(try|except)/.test(text)) return 'Задаёт обработку штатного выполнения и возможной ошибки.';
+    return `Выполняет выражение ${text}. Его результат используется в следующей строке или изменяет текущее состояние.`;
   }
 
-  const codeLines = algorithm.code.split('\n').filter(line => line.trim());
+  function codeOverview() {
+    const functionMatch = algorithm.code.match(/def\s+(\w+)\((.*?)\):/);
+    const variables = [...algorithm.code.matchAll(/^\s*([A-Za-z_]\w*)\s*=\s*(?!=)/gm)].map(match => match[1]);
+    const uniqueVariables = [...new Set(variables)].slice(0, 6);
+    const start = functionMatch
+      ? `Основная функция — ${functionMatch[1]}(${functionMatch[2]}).`
+      : 'Код выполняется сверху вниз. Отдельная функция в примере не объявлена.';
+    const state = uniqueVariables.length
+      ? `Промежуточные значения хранятся в переменных ${uniqueVariables.join(', ')}.`
+      : 'Промежуточное состояние хранится в используемых структурах данных.';
+    return `${start} ${state}`;
+  }
+
+  function codeStatements() {
+    const statements = [];
+    let parts = [];
+    let startLine = 0;
+    let balance = 0;
+    algorithm.code.split('\n').forEach((line,index) => {
+      const text = line.trim();
+      if (!text) return;
+      if (!parts.length) startLine = index + 1;
+      parts.push(text);
+      balance += (text.match(/[([{]/g) || []).length - (text.match(/[)\]}]/g) || []).length;
+      if (balance <= 0) {
+        statements.push({ line:parts.join(' '), number:startLine });
+        parts = [];
+        balance = 0;
+      }
+    });
+    if (parts.length) statements.push({ line:parts.join(' '), number:startLine });
+    return statements;
+  }
+
+  const codeLines = codeStatements();
   const deployment = deploymentOverride[algorithm.id] || categoryDeployment[algorithm.category];
   const history = originById[algorithm.id] || categoryHistory[algorithm.category];
   document.title = `${algorithm.name} · прикладные алгоритмы`;
@@ -221,12 +280,12 @@
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">02</span><h2>Как работает</h2></div>
-      <div class="detail-copy detail-copy--wide"><div class="plain-language"><strong>Разбор на примере</strong><p>${escapeHtml(plainExplanation())}</p></div><p>Ниже показано, как меняется небольшой набор данных. Нажимайте на шаги и следите за выделенным элементом.</p>${renderProcessWidget(0)}<div class="io-strip"><div><b>На входе</b><p>${escapeHtml(profile.input)}</p></div><span>→</span><div><b>На выходе</b><p>${escapeHtml(profile.output)}</p></div></div><div class="complexity-note"><b>Как читать оценку</b><p><strong>${escapeHtml(algorithm.complexity)}</strong> ${escapeHtml(complexityExplanation())}</p></div></div>
+      <div class="detail-copy detail-copy--wide"><div class="plain-language"><strong>Разбор на примере</strong><p>${escapeHtml(plainExplanation())}</p></div><p>На схеме один и тот же набор данных показан после каждого действия. Стрелки задают порядок выполнения.</p>${renderAlgorithmScheme()}<div class="io-strip"><div><b>На входе</b><p>${escapeHtml(profile.input)}</p></div><span>→</span><div><b>На выходе</b><p>${escapeHtml(profile.output)}</p></div></div><div class="complexity-note"><b>Как читать оценку</b><p><strong>${escapeHtml(algorithm.complexity)}</strong> ${escapeHtml(complexityExplanation())}</p></div></div>
     </section>
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">03</span><h2>Разбор кода</h2></div>
-      <div class="code-layout"><div class="detail-code"><div class="detail-code__head"><b>Python · рабочий пример</b><button type="button" id="copy-detail-code">Копировать</button></div><pre><code>${escapeHtml(algorithm.code)}</code></pre></div><ol class="code-walk">${codeLines.map(line => `<li><code>${escapeHtml(line.trim())}</code><span>${escapeHtml(explainLine(line))}</span></li>`).join('')}</ol></div>
+      <div><div class="code-intro"><p>${escapeHtml(codeOverview())}</p><ol>${algorithm.steps.map((item,index) => `<li><span>${String(index + 1).padStart(2,'0')}</span><div><b>${escapeHtml(item.title)}</b><p>${escapeHtml(item.text)}</p></div></li>`).join('')}</ol></div><div class="code-layout"><div class="detail-code"><div class="detail-code__head"><b>Python · рабочий пример</b><button type="button" id="copy-detail-code">Копировать</button></div><pre><code>${escapeHtml(algorithm.code)}</code></pre></div><ol class="code-walk">${codeLines.map(item => `<li><span class="code-line-number">${item.number}</span><code>${escapeHtml(item.line.trim())}</code><span>${escapeHtml(explainLine(item.line))}</span></li>`).join('')}</ol></div></div>
     </section>
 
     <section class="detail-section widget">
@@ -242,19 +301,4 @@
     catch { event.currentTarget.textContent = 'Выделите код вручную'; }
   });
 
-  function updateProcess(activeStep) {
-    root.querySelector('.process-widget').outerHTML = renderProcessWidget(activeStep);
-  }
-  root.addEventListener('click', event => {
-    const stepButton = event.target.closest('[data-process-step]');
-    if (stepButton) {
-      updateProcess(Number(stepButton.dataset.processStep));
-      return;
-    }
-    const moveButton = event.target.closest('[data-process-move]');
-    if (!moveButton) return;
-    const current = Number(root.querySelector('.process-widget').dataset.activeStep);
-    const nextStep = Math.max(0, Math.min(algorithm.steps.length - 1, current + Number(moveButton.dataset.processMove)));
-    updateProcess(nextStep);
-  });
 })();
