@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.1 Селекторы и типы результата · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .query-lab {
+        margin: 22px 0;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .query-lab__head {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--tint);
+      }
+      .query-lab__head b {
+        display: block;
+        margin-bottom: 4px;
+        font: 600 10px/1.3 var(--pixel);
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--blue);
+      }
+      .query-lab__head p {
+        margin: 0;
+        font-size: 15px;
+        color: var(--ink-soft);
+      }
+      .query-lab__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 14px 16px 0;
+      }
+      .query-lab button {
+        padding: 8px 12px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+        font: 600 13px/1.35 var(--mono);
+        cursor: pointer;
+      }
+      .query-lab button:hover,
+      .query-lab button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+      }
+      .query-lab__expr {
+        margin: 14px 16px 0;
+        padding: 12px 14px;
+        border: 2px solid var(--ink);
+        background: #0e1430;
+        color: #e8ecf8;
+        font: 500 14px/1.55 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .query-lab__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 22px;
+        margin: 0;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .query-lab__meta div {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .query-lab__meta dt {
+        font: 600 10px/1.3 var(--pixel);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .query-lab__meta dd {
+        margin: 0;
+        font: 700 14px/1.3 var(--mono);
+        color: var(--blue);
+      }
+      .query-lab__result {
+        padding: 0 16px 16px;
+        overflow-x: auto;
+      }
+      .query-lab__result table {
+        margin: 0;
+        min-width: 720px;
+        font-size: 13.5px;
+      }
+      .query-lab__result td:first-child {
+        font-family: var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .query-lab__result td:last-child {
+        width: 110px;
+        text-align: right;
+        font: 700 14px var(--mono);
+      }
+    .query-lab__note {
+        margin: 0;
+        padding: 0 16px 14px;
+        color: var(--ink-soft);
+        font-size: 14px;
+    }
+    .eyebrow a {
+      color: inherit;
+      text-decoration: none;
+    }
+      .type-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 22px 0;
+      }
+      .type-strip div {
+        padding: 12px 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .type-strip b {
+        display: block;
+        margin-bottom: 4px;
+        font: 700 13px var(--mono);
+      }
+      .type-strip span {
+        display: block;
+        color: var(--ink-soft);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .sample-stack {
+        display: grid;
+        gap: 8px;
+        margin: 22px 0;
+      }
+      .sample-stack div {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr) 80px;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 12px;
+        border: 1px solid var(--rule);
+        background: #fff;
+      }
+      .sample-stack time,
+      .sample-stack output {
+        font: 600 13px var(--mono);
+      }
+      .sample-stack code {
+        overflow-wrap: anywhere;
+      }
+      .sample-stack .selected {
+        border: 2px solid var(--blue);
+        background: var(--light);
+      }
+      @media (max-width: 760px) {
+        .type-strip {
+          grid-template-columns: 1fr 1fr;
+        }
+        .sample-stack div {
+          grid-template-columns: 72px minmax(0, 1fr);
+        }
+        .sample-stack output {
+          grid-column: 2;
+        }
+      }
+      @media (max-width: 460px) {
+        .type-strip {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow">
+              <a href="index.html">Метрики и наблюдаемость</a>
+              · часть 4 · PromQL
+            </p>
+            <p class="running__folio">Лекция 4.1</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.1</span>
+            <h1>Селекторы и типы результата</h1>
+            <p class="lead">
+              В этой лекции разобрано, как PromQL выбирает ряды по имени и
+              меткам. Один набор данных проходит путь от запроса до instant
+              vector, range vector и scalar.
+            </p>
+          </header>
+          <dl class="passport">
+            <div>
+              <dt>Тема</dt>
+              <dd>Первый запрос на PromQL</dd>
+            </div>
+            <div>
+              <dt>Стенд</dt>
+              <dd>Prometheus 3.5.0, два экземпляра API</dd>
+            </div>
+            <div>
+              <dt>Данные</dt>
+              <dd>18 рядов сервиса заказов</dd>
+            </div>
+            <div>
+              <dt>Результат</dt>
+              <dd>Читать селектор и предсказывать форму ответа</dd>
+            </div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>
+                Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки
+                ← → переключают разделы. Esc возвращает всю лекцию.
+              </p>
+            </div>
+            <div class="reader-start__btns">
+              <button type="button" data-reader-start="continue" hidden></button
+              ><button type="button" class="primary" data-reader-start="begin">
+                Читать по шагам
+              </button>
+            </div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li>
+                <a href="#s1"
+                  ><span class="csec">§1</span>Что выбирает запрос</a
+                >
+              </li>
+              <li>
+                <a href="#s2"><span class="csec">§2</span>Данные стенда</a>
+              </li>
+              <li>
+                <a href="#s3"><span class="csec">§3</span>Селектор по имени</a>
+              </li>
+              <li>
+                <a href="#s4"><span class="csec">§4</span>Четыре matcher</a>
+              </li>
+              <li>
+                <a href="#s5"><span class="csec">§5</span>Несколько условий</a>
+              </li>
+              <li>
+                <a href="#s6"><span class="csec">§6</span>Instant vector</a>
+              </li>
+              <li>
+                <a href="#s7"><span class="csec">§7</span>Range vector</a>
+              </li>
+              <li>
+                <a href="#s8"><span class="csec">§8</span>Scalar и string</a>
+              </li>
+              <li>
+                <a href="#s9"
+                  ><span class="csec">§9</span>Запрос в момент и на интервале</a
+                >
+              </li>
+              <li>
+                <a href="#s10"
+                  ><span class="csec">§10</span>Лаборатория селекторов</a
+                >
+              </li>
+              <li>
+                <a href="#s11"><span class="csec">§11</span>Ошибки чтения</a>
+              </li>
+              <li>
+                <a href="#s12"><span class="csec">§12</span>Практика</a>
+              </li>
+              <li>
+                <a href="#s13"><span class="csec">§13</span>Шпаргалка</a>
+              </li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>Что выбирает запрос</h2>
+            <p class="about">
+              PromQL начинает с набора рядов, который подходит под записанные
+              условия.
+            </p>
+            <p>
+              Каталог библиотеки можно отфильтровать по автору и году. Селектор
+              PromQL фильтрует ряды по тем же двум уровням. Имя метрики задаёт
+              первый признак, а выражения в фигурных скобках проверяют метки
+              каждого ряда.
+            </p>
+            <p>
+              <span class="term">Селектор</span> — выражение, которое выбирает
+              временные ряды. Запись <code>orders_queue_depth</code> выбирает
+              все ряды с таким именем. Запись
+              <code>orders_queue_depth{replica="api-a"}</code> оставляет ряд
+              реплики <code>api-a</code>.
+            </p>
+            <figure class="scene">
+              <svg
+                viewBox="0 0 760 220"
+                role="img"
+                aria-label="Селектор выбирает один ряд из четырёх"
+              >
+                <rect
+                  class="sc-acc"
+                  x="22"
+                  y="72"
+                  width="230"
+                  height="70"
+                  rx="8"
+                />
+                <text class="tb tc" x="137" y="98">селектор</text>
+                <text class="tm tc" x="137" y="122">replica="api-a"</text>
+                <path class="sc-arrow" d="M265 107 L350 107" />
+                <path class="sc-arrow" d="M342 103 L350 107 L342 111" />
+                <rect
+                  class="sc-box"
+                  x="370"
+                  y="22"
+                  width="365"
+                  height="38"
+                  rx="6"
+                />
+                <text class="tm" x="385" y="47">api-a · queue=orders · 6</text>
+                <rect
+                  class="sc-soft"
+                  x="370"
+                  y="70"
+                  width="365"
+                  height="38"
+                  rx="6"
+                />
+                <text class="tm" x="385" y="95">api-b · queue=orders · 5</text>
+                <rect
+                  class="sc-soft"
+                  x="370"
+                  y="118"
+                  width="365"
+                  height="38"
+                  rx="6"
+                />
+                <text class="tm" x="385" y="143">
+                  worker-a · pool=payments · 2
+                </text>
+                <rect
+                  class="sc-soft"
+                  x="370"
+                  y="166"
+                  width="365"
+                  height="38"
+                  rx="6"
+                />
+                <text class="tm" x="385" y="191">
+                  worker-b · pool=payments · 1
+                </text>
+              </svg>
+              <figcaption>
+                Фильтрация четырёх рядов по значению метки <code>replica</code>.
+              </figcaption>
+            </figure>
+            <p class="next">
+              Чтобы читать результат селектора, сначала нужен набор рядов и их
+              меток.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Данные стенда</h2>
+            <p class="about">
+              Два экземпляра API публикуют одинаковые имена метрик с разными
+              значениями метки replica.
+            </p>
+            <p>
+              Стенд запущен 8 декабря 2026 года. Prometheus опрашивал адреса
+              <code>:9127</code> и <code>:9128</code> каждые две секунды. После
+              scrape он добавил метки <code>job</code> и <code>instance</code>.
+              Приложение передало метки <code>route</code>, <code>method</code>,
+              <code>status</code>, <code>channel</code> и <code>replica</code>.
+            </p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Имя метрики</th>
+                    <th>Метки приложения</th>
+                    <th>Рядов</th>
+                    <th>Что измерено</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>orders_http_requests_total</code></td>
+                    <td>
+                      <code>route</code>, <code>method</code>,
+                      <code>status</code>, <code>replica</code>
+                    </td>
+                    <td>8</td>
+                    <td>завершённые HTTP-запросы</td>
+                  </tr>
+                  <tr>
+                    <td><code>orders_created_total</code></td>
+                    <td><code>channel</code>, <code>replica</code></td>
+                    <td>6</td>
+                    <td>принятые заказы</td>
+                  </tr>
+                  <tr>
+                    <td><code>orders_queue_depth</code></td>
+                    <td><code>queue</code>, <code>replica</code></td>
+                    <td>2</td>
+                    <td>задания в очереди</td>
+                  </tr>
+                  <tr>
+                    <td><code>orders_worker_busy_slots</code></td>
+                    <td><code>pool</code>, <code>replica</code></td>
+                    <td>2</td>
+                    <td>занятые слоты</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Всего запросы используют 18 рядов приложения. Таблица исключает
+              служебные метрики Python и Prometheus. Теперь можно проверить
+              самый широкий селектор.
+            </p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Селектор по имени</h2>
+            <p class="about">
+              Имя метрики без фигурных скобок выбирает все ряды с этим именем.
+            </p>
+            <p>
+              Поиск книги только по названию серии вернёт все её издания. Запрос
+              по имени метрики работает так же. Условия по маршруту, статусу и
+              реплике в нём отсутствуют.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>8 рядов</span></figcaption>
+              <pre>orders_http_requests_total</pre>
+            </figure>
+            <div class="table-scroll">
+              <table class="series">
+                <thead>
+                  <tr>
+                    <th>replica</th>
+                    <th>route</th>
+                    <th>method</th>
+                    <th>status</th>
+                    <th>value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>api-a</td>
+                    <td>/orders</td>
+                    <td>POST</td>
+                    <td>202</td>
+                    <td>1284</td>
+                  </tr>
+                  <tr>
+                    <td>api-b</td>
+                    <td>/orders</td>
+                    <td>POST</td>
+                    <td>202</td>
+                    <td>1368</td>
+                  </tr>
+                  <tr>
+                    <td>api-a</td>
+                    <td>/orders/{id}</td>
+                    <td>GET</td>
+                    <td>200</td>
+                    <td>474</td>
+                  </tr>
+                  <tr>
+                    <td>api-b</td>
+                    <td>/orders/{id}</td>
+                    <td>GET</td>
+                    <td>200</td>
+                    <td>510</td>
+                  </tr>
+                  <tr>
+                    <td>api-a</td>
+                    <td>/orders/{id}</td>
+                    <td>GET</td>
+                    <td>404</td>
+                    <td>24</td>
+                  </tr>
+                  <tr>
+                    <td>api-b</td>
+                    <td>/orders/{id}</td>
+                    <td>GET</td>
+                    <td>404</td>
+                    <td>30</td>
+                  </tr>
+                  <tr>
+                    <td>api-a</td>
+                    <td>/health</td>
+                    <td>GET</td>
+                    <td>200</td>
+                    <td>144</td>
+                  </tr>
+                  <tr>
+                    <td>api-b</td>
+                    <td>/health</td>
+                    <td>GET</td>
+                    <td>200</td>
+                    <td>168</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Восемь строк — восемь сочетаний меток. Число справа относится к
+              одному ряду. Для отбора части строк нужны matcher внутри фигурных
+              скобок.
+            </p>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Четыре matcher</h2>
+            <p class="about">
+              Matcher сравнивает значение одной метки с точной строкой или
+              регулярным выражением.
+            </p>
+            <p>
+              Фильтр каталога может включить книги одного автора, исключить язык
+              или принять несколько годов. В PromQL для этих действий есть
+              четыре оператора. Регулярные выражения используют синтаксис RE2 и
+              проверяют всё значение метки.
+            </p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Оператор</th>
+                    <th>Смысл</th>
+                    <th>Пример</th>
+                    <th>Результат стенда</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>=</code></td>
+                    <td>строка равна значению</td>
+                    <td><code>{status="404"}</code></td>
+                    <td>2 ряда</td>
+                  </tr>
+                  <tr>
+                    <td><code>!=</code></td>
+                    <td>строка отличается</td>
+                    <td><code>{method!="GET"}</code></td>
+                    <td>2 ряда</td>
+                  </tr>
+                  <tr>
+                    <td><code>=~</code></td>
+                    <td>совпадает с RE2</td>
+                    <td><code>{status=~"2.."}</code></td>
+                    <td>6 рядов</td>
+                  </tr>
+                  <tr>
+                    <td><code>!~</code></td>
+                    <td>исключает совпадение с RE2</td>
+                    <td><code>{route!~"/health"}</code></td>
+                    <td>6 рядов</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Точка в выражении <code>2..</code> означает один любой символ.
+              Поэтому подходят строки <code>200</code> и <code>202</code>. Для
+              одновременной проверки двух признаков matcher записываются через
+              запятую.
+            </p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Несколько условий</h2>
+            <p class="about">
+              Все matcher одного селектора должны выполниться для одного ряда.
+            </p>
+            <p>
+              В таблице заказов условие «статус начинается с 2 и метод
+              отличается от GET» оставляет только успешные POST-запросы. Запятая
+              между matcher означает логическое И.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>2 ряда</span></figcaption>
+              <pre>
+orders_http_requests_total{status=~"2..", method!="GET"}</pre
+              >
+            </figure>
+            <figure class="scene">
+              <svg
+                viewBox="0 0 760 250"
+                role="img"
+                aria-label="Два последовательных фильтра оставляют два ряда"
+              >
+                <text class="tb tc" x="105" y="30">8 рядов</text>
+                <text class="tb tc" x="380" y="30">6 со статусом 2xx</text>
+                <text class="tb tc" x="655" y="30">2 с методом POST</text>
+                <rect
+                  class="sc-box"
+                  x="25"
+                  y="52"
+                  width="160"
+                  height="168"
+                  rx="8"
+                />
+                <text class="tm" x="45" y="82">202 POST · a</text>
+                <text class="tm" x="45" y="104">202 POST · b</text>
+                <text class="tm" x="45" y="126">200 GET · a</text>
+                <text class="tm" x="45" y="148">200 GET · b</text>
+                <text class="tm" x="45" y="170">200 GET · a</text>
+                <text class="tm" x="45" y="192">200 GET · b</text>
+                <text class="tm" x="45" y="214">404 GET · a/b</text>
+                <path class="sc-arrow" d="M202 135 L278 135" />
+                <path class="sc-arrow" d="M270 131 L278 135 L270 139" />
+                <rect
+                  class="sc-acc"
+                  x="300"
+                  y="70"
+                  width="160"
+                  height="132"
+                  rx="8"
+                />
+                <text class="tm" x="320" y="100">202 POST · a</text>
+                <text class="tm" x="320" y="124">202 POST · b</text>
+                <text class="tm" x="320" y="148">200 GET · a</text>
+                <text class="tm" x="320" y="172">200 GET · b</text>
+                <text class="tm" x="320" y="196">200 GET · a/b</text>
+                <path class="sc-arrow" d="M477 135 L553 135" />
+                <path class="sc-arrow" d="M545 131 L553 135 L545 139" />
+                <rect
+                  class="sc-acc"
+                  x="575"
+                  y="101"
+                  width="160"
+                  height="70"
+                  rx="8"
+                />
+                <text class="tm" x="595" y="130">202 POST · api-a</text>
+                <text class="tm" x="595" y="154">202 POST · api-b</text>
+              </svg>
+              <figcaption>
+                Последовательное применение двух matcher к восьми HTTP-рядам.
+              </figcaption>
+            </figure>
+            <p>
+              Результат содержит две реплики одного маршрута. Следующий вопрос —
+              почему у каждой строки находится только одно число.
+            </p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Instant vector</h2>
+            <p class="about">
+              Instant vector содержит по одному отсчёту каждого выбранного ряда
+              на общее время вычисления.
+            </p>
+            <p>
+              Фотография турникета показывает одно значение счётчика в момент
+              съёмки. <span class="term">Instant vector</span> устроен похоже: у
+              каждого ряда остаётся один отсчёт. Все строки относятся к одному
+              времени вычисления запроса.
+            </p>
+            <p>
+              Prometheus берёт последний доступный отсчёт в пределах
+              lookback-периода. В ответе API тип называется <code>vector</code>.
+              В интерфейсе ему соответствует вкладка Table.
+            </p>
+            <figure class="shot-fig">
+              <img
+                src="assets/4-1-promql-selector-table.png"
+                alt="Prometheus: запрос orders_queue_depth для api-a вернул один ряд и значение 6"
+              />
+              <figcaption>
+                Instant query селектора одной реплики: один ряд и один отсчёт со
+                значением 6.
+              </figcaption>
+            </figure>
+            <p>
+              На кадре запрос содержит имя метрики и matcher. Строка результата
+              дополняется метками <code>job</code> и <code>instance</code>,
+              которые добавил Prometheus. Для нескольких отсчётов одного ряда к
+              селектору добавляют временной диапазон.
+            </p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Range vector</h2>
+            <p class="about">
+              Range vector содержит несколько отсчётов каждого выбранного ряда
+              за указанный промежуток.
+            </p>
+            <p>
+              Лента камер наблюдения отличается от одного кадра: у одной камеры
+              есть последовательность снимков.
+              <span class="term">Range vector</span> хранит такую
+              последовательность для каждого ряда. Диапазон записывается в
+              квадратных скобках после селектора.
+            </p>
+            <figure class="code">
+              <figcaption>
+                <span>PromQL</span><span>2 ряда × 5 отсчётов</span>
+              </figcaption>
+              <pre>orders_queue_depth[10s]</pre>
+            </figure>
+            <div
+              class="sample-stack"
+              role="img"
+              aria-label="Пять отсчётов ряда api-a за десять секунд"
+            >
+              <div>
+                <time>12:31:06</time><code>replica="api-a"</code
+                ><output>7</output>
+              </div>
+              <div>
+                <time>12:31:08</time><code>replica="api-a"</code
+                ><output>8</output>
+              </div>
+              <div>
+                <time>12:31:10</time><code>replica="api-a"</code
+                ><output>9</output>
+              </div>
+              <div>
+                <time>12:31:12</time><code>replica="api-a"</code
+                ><output>10</output>
+              </div>
+              <div class="selected">
+                <time>12:31:14</time><code>replica="api-a"</code
+                ><output>4</output>
+              </div>
+            </div>
+            <p>
+              Число точек определяется частотой scrape. На стенде опрос
+              выполнялся раз в две секунды, поэтому окно десять секунд вернуло
+              пять отсчётов. API называет такой результат <code>matrix</code>.
+              Range vector обычно передают функции, которая преобразует
+              историю в instant vector.
+            </p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Scalar и string</h2>
+            <p class="about">
+              Кроме двух видов векторов, выражение PromQL может вернуть число
+              или строку.
+            </p>
+            <p>
+              Цена товара без карточки и характеристик — одно число.
+              <span class="term">Scalar</span> также содержит одно число без
+              набора меток. Запрос <code>42</code> вернул значение
+              <code>42</code> и время вычисления.
+            </p>
+            <div class="type-strip">
+              <div>
+                <b>instant vector</b><span>ряды и один отсчёт у каждого</span>
+              </div>
+              <div>
+                <b>range vector</b
+                ><span>ряды и последовательность отсчётов</span>
+              </div>
+              <div><b>scalar</b><span>одно число без меток</span></div>
+              <div>
+                <b>string</b
+                ><span
+                  >строковое значение; сейчас не используется как рабочий
+                  результат запросов</span
+                >
+              </div>
+            </div>
+            <figure class="code code--out">
+              <figcaption><span>Ответ API</span><span>scalar</span></figcaption>
+              <pre>
+{
+  "status": "success",
+  "data": {
+    "resultType": "scalar",
+    "result": [1796733075.823, "42"]
+  }
+}</pre
+              >
+            </figure>
+            <p>
+              Тип результата описывает форму данных. Смысл числа задают
+              метрика, её HELP и операция, которая построила результат.
+            </p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Запрос в момент и на интервале</h2>
+            <p class="about">
+              Тип выражения и режим выполнения запроса — разные свойства.
+            </p>
+            <p>
+              Один билет можно проверить сейчас или на каждой остановке
+              маршрута. В обоих режимах используется одно выражение PromQL.
+              <span class="term">Instant query</span> вычисляет его один раз.
+              <span class="term">Range query</span> повторяет вычисление между
+              <code>start</code> и <code>end</code> через шаг <code>step</code>.
+            </p>
+            <figure class="shot-fig">
+              <img
+                src="assets/4-1-promql-selector-graph.png"
+                alt="Prometheus: график orders_queue_depth для двух реплик за пять минут"
+              />
+              <figcaption>
+                Range query одного instant-vector выражения: два ряда вычислены
+                много раз на интервале пяти минут.
+              </figcaption>
+            </figure>
+            <p>
+              На кадре селектор
+              <code>orders_queue_depth{queue="orders"}</code> сам по себе даёт
+              instant vector. Вкладка Graph отправляет range query и повторяет
+              это выражение для последовательности моментов. Range query
+              принимает на верхнем уровне scalar или instant vector. Требование
+              верхнего уровня исключает чистый range vector.
+            </p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Лаборатория селекторов</h2>
+            <p class="about">
+              Пять запросов показывают, как условия меняют число рядов и форму
+              ответа.
+            </p>
+            <p>
+              Перед нажатием на запрос можно предсказать три свойства: какие
+              ряды пройдут, сколько строк останется и какой тип вернётся.
+              Значения взяты из одного прогона стенда.
+            </p>
+            <div class="query-lab" id="query-lab-41">
+              <div class="query-lab__head">
+                <b>Снимок Prometheus · 08.12.2026</b>
+                <p>
+                  Выберите запрос. Таблица перестроится без обращения к серверу.
+                </p>
+              </div>
+              <div
+                class="query-lab__buttons"
+                role="group"
+                aria-label="Запросы PromQL"
+              >
+                <button type="button" data-query="all" aria-pressed="true">
+                  все HTTP-ряды</button
+                ><button
+                  type="button"
+                  data-query="notfound"
+                  aria-pressed="false"
+                >
+                  только 404</button
+                ><button
+                  type="button"
+                  data-query="success"
+                  aria-pressed="false"
+                >
+                  успешные POST</button
+                ><button
+                  type="button"
+                  data-query="channels"
+                  aria-pressed="false"
+                >
+                  web и mobile</button
+                ><button type="button" data-query="window" aria-pressed="false">
+                  окно 10s
+                </button>
+              </div>
+              <div class="query-lab__expr" data-role="expression"></div>
+              <dl class="query-lab__meta">
+                <div>
+                  <dt>Тип</dt>
+                  <dd data-role="type"></dd>
+                </div>
+                <div>
+                  <dt>Рядов</dt>
+                  <dd data-role="count"></dd>
+                </div>
+                <div>
+                  <dt>Отсчётов</dt>
+                  <dd data-role="samples"></dd>
+                </div>
+              </dl>
+              <div class="query-lab__result">
+                <table>
+                  <thead data-role="head"></thead>
+                  <tbody data-role="body"></tbody>
+                </table>
+              </div>
+              <p class="query-lab__note" data-role="note"></p>
+            </div>
+            <p>
+              Широкий селектор показывает восемь рядов. Точный matcher уменьшает
+              набор до двух. Range selector сохраняет те же два ряда очереди, но
+              возвращает по пять отсчётов. Значит, число рядов и число отсчётов
+              — разные величины.
+            </p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Ошибки чтения</h2>
+            <p class="about">
+              Большинство ошибок возникает при смешении имени метрики, набора
+              меток и режима запроса.
+            </p>
+            <div class="table-scroll errors-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Запись или вывод</th>
+                    <th>Что прочитано неверно</th>
+                    <th>Как проверить</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>orders_http_requests_total</code></td>
+                    <td>«Запрос вернёт одно число»</td>
+                    <td>
+                      Посчитать сочетания меток. На стенде получилось восемь
+                      рядов.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>{job=~".*"}</code></td>
+                    <td>«Любой regex допустим без имени метрики»</td>
+                    <td>
+                      Хотя бы один matcher должен исключать пустую строку.
+                      Подойдёт <code>{job=~".+"}</code>.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>status=~"2.."</code></td>
+                    <td>«Точка ищет символ точки»</td>
+                    <td>
+                      В RE2 точка соответствует одному любому символу. Для точки
+                      нужен escape.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Graph показывает много точек</td>
+                    <td>«Выражение стало range vector»</td>
+                    <td>
+                      Проверить выражение отдельно. Range query мог повторить
+                      instant-vector выражение.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>orders_queue_depth[10s]</code></td>
+                    <td>«В результате будет десять точек»</td>
+                    <td>
+                      Число точек зависит от scrape-интервала и пропусков. Стенд
+                      вернул пять.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Сначала определяют набор рядов. Затем определяют число отсчётов у
+              каждого ряда. После этого проверяют режим выполнения запроса.
+            </p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика</h2>
+            <p class="about">
+              Задания проверяют выбор рядов до выполнения запроса.
+            </p>
+            <h3>Задача 1</h3>
+            <p>
+              Сколько рядов вернёт
+              <code>orders_created_total{channel="partner"}</code> на стенде с
+              двумя репликами?
+            </p>
+            <details>
+              <summary>Проверка</summary>
+              <p>
+                Два ряда: по одному для <code>api-a</code> и <code>api-b</code>.
+                Matcher касается канала, поэтому обе реплики остаются.
+              </p>
+            </details>
+            <h3>Задача 2</h3>
+            <p>Как выбрать HTTP-ряды со статусом 200 или 202 и методом POST?</p>
+            <details>
+              <summary>Проверка</summary>
+              <p>
+                <code
+                  >orders_http_requests_total{status=~"200|202",
+                  method="POST"}</code
+                >. На данных стенда останутся два ряда со статусом 202.
+              </p>
+            </details>
+            <h3>Задача 3</h3>
+            <p>
+              Какой тип выражения у <code>orders_queue_depth[10s]</code>?
+              Сколько рядов и отсчётов вернул прогон?
+            </p>
+            <details>
+              <summary>Проверка</summary>
+              <p>
+                Range vector. Результат содержит два ряда и по пять отсчётов у
+                каждого.
+              </p>
+            </details>
+            <h3>Задача 4</h3>
+            <p>
+              Почему график селектора <code>orders_queue_depth</code> содержит
+              много точек, хотя селектор даёт instant vector?
+            </p>
+            <details>
+              <summary>Проверка</summary>
+              <p>
+                Вкладка Graph выполняет range query. Она повторяет
+                instant-vector выражение для нескольких моментов времени.
+              </p>
+            </details>
+            <p class="next">
+              После селектора можно разбирать длительность окна и границы range
+              vector.
+            </p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные правила первого запроса на PromQL.</p>
+            <div class="cheat">
+              <div>
+                <b>Имя</b><code>metric_name</code><code>все ряды метрики</code>
+              </div>
+              <div>
+                <b>Matcher</b><code>= != =~ !~</code
+                ><code>запятая означает И</code>
+              </div>
+              <div>
+                <b>Instant vector</b><code>по одному отсчёту</code
+                ><code>API: vector</code>
+              </div>
+              <div>
+                <b>Range vector</b><code>metric[10s]</code
+                ><code>API: matrix</code>
+              </div>
+              <div>
+                <b>Scalar</b><code>одно число</code
+                ><code>без набора меток</code>
+              </div>
+              <div>
+                <b>Режим</b><code>instant query</code
+                ><code>range query + step</code>
+              </div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li>
+                <a
+                  href="https://prometheus.io/docs/prometheus/latest/querying/basics/"
+                  >Prometheus. Querying basics</a
+                >
+                — типы выражений, селекторы, matcher, диапазоны и lookback
+              </li>
+              <li>
+                <a
+                  href="https://prometheus.io/docs/prometheus/latest/querying/api/"
+                  >Prometheus. HTTP API</a
+                >
+                — instant query, range query и форматы <code>vector</code>,
+                <code>matrix</code>, <code>scalar</code>
+              </li>
+              <li>
+                Запросы выполнены на Prometheus 3.5.0 и двух локальных endpoint
+                08.12.2026. Скриншоты сняты с того же стенда.
+              </li>
+            </ul>
+          </section>
+
+          <div class="pager">
+            <a href="3-12-monitoring-kubernetes.html"
+              >← 3.12 Мониторинг Kubernetes</a
+            ><a href="index.html">К содержанию справочника</a
+            ><span class="pager__soon">4.2 Range-векторы и окна →</span>
+          </div>
+          <div class="colophon">
+            <span>Лекция 4.1 · PromQL · Метрики и наблюдаемость</span
+            ><span class="author-line">Автор: Макаров Максим Николаевич</span>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("query-lab-41");
+        if (!root) return;
+        const http = [
+          ["api-a", "/orders", "POST", "202", "1284"],
+          ["api-b", "/orders", "POST", "202", "1368"],
+          ["api-a", "/orders/{id}", "GET", "200", "474"],
+          ["api-b", "/orders/{id}", "GET", "200", "510"],
+          ["api-a", "/orders/{id}", "GET", "404", "24"],
+          ["api-b", "/orders/{id}", "GET", "404", "30"],
+          ["api-a", "/health", "GET", "200", "144"],
+          ["api-b", "/health", "GET", "200", "168"],
+        ];
+        const created = [
+          ["api-a", "web", "828"],
+          ["api-b", "web", "876"],
+          ["api-a", "mobile", "540"],
+          ["api-b", "mobile", "570"],
+        ];
+        const windowRows = [
+          ["api-a", "7 → 8 → 9 → 10 → 4", "5"],
+          ["api-b", "8 → 9 → 10 → 4 → 5", "5"],
+        ];
+        const states = {
+          all: {
+            expr: "orders_http_requests_total",
+            type: "instant vector",
+            count: 8,
+            samples: 8,
+            head: ["replica", "route", "method", "status", "value"],
+            rows: http,
+            note: "Имя метрики оставляет все сочетания route, method, status и replica.",
+          },
+          notfound: {
+            expr: 'orders_http_requests_total{status="404"}',
+            type: "instant vector",
+            count: 2,
+            samples: 2,
+            head: ["replica", "route", "method", "status", "value"],
+            rows: http.filter((r) => r[3] === "404"),
+            note: "Точное равенство оставило по одному ряду 404 для каждой реплики.",
+          },
+          success: {
+            expr: 'orders_http_requests_total{status=~"2..", method!="GET"}',
+            type: "instant vector",
+            count: 2,
+            samples: 2,
+            head: ["replica", "route", "method", "status", "value"],
+            rows: http.filter((r) => r[3].startsWith("2") && r[2] !== "GET"),
+            note: "Оба matcher выполнились только для POST /orders со статусом 202.",
+          },
+          channels: {
+            expr: 'orders_created_total{channel=~"web|mobile"}',
+            type: "instant vector",
+            count: 4,
+            samples: 4,
+            head: ["replica", "channel", "value"],
+            rows: created,
+            note: "Два канала и две реплики дали четыре ряда.",
+          },
+          window: {
+            expr: "orders_queue_depth[10s]",
+            type: "range vector",
+            count: 2,
+            samples: 10,
+            head: ["replica", "values", "samples"],
+            rows: windowRows,
+            note: "Два ряда сохранились. У каждого появилось пять отсчётов за десять секунд.",
+          },
+        };
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        const expression = get("expression"),
+          type = get("type"),
+          count = get("count"),
+          samples = get("samples"),
+          head = get("head"),
+          body = get("body"),
+          note = get("note");
+        const escape = (value) =>
+          String(value).replace(
+            /[&<>"']/g,
+            (char) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[char],
+          );
+        function render(key) {
+          const state = states[key];
+          expression.textContent = state.expr;
+          type.textContent = state.type;
+          count.textContent = state.count;
+          samples.textContent = state.samples;
+          head.innerHTML =
+            "<tr>" +
+            state.head.map((cell) => "<th>" + escape(cell) + "</th>").join("") +
+            "</tr>";
+          body.innerHTML = state.rows
+            .map(
+              (row) =>
+                "<tr>" +
+                row.map((cell) => "<td>" + escape(cell) + "</td>").join("") +
+                "</tr>",
+            )
+            .join("");
+          note.textContent = state.note;
+          root
+            .querySelectorAll("button[data-query]")
+            .forEach((button) =>
+              button.setAttribute(
+                "aria-pressed",
+                String(button.dataset.query === key),
+              ),
+            );
+        }
+        root.addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-query]");
+          if (button) render(button.dataset.query);
+        });
+        render("all");
+      })();
+    </script>
+  </body>
+</html>
