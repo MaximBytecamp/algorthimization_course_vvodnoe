@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.2 Range-векторы и окна · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .eyebrow a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .window-lab {
+        margin: 22px 0;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .window-lab__head {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--tint);
+      }
+      .window-lab__head b {
+        display: block;
+        margin-bottom: 4px;
+        font: 600 10px/1.3 var(--pixel);
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: var(--blue);
+      }
+      .window-lab__head p {
+        margin: 0;
+        font-size: 15px;
+        color: var(--ink-soft);
+      }
+      .window-lab__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 14px 16px 0;
+      }
+      .window-lab button {
+        padding: 8px 12px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+        font: 600 13px/1.35 var(--mono);
+        cursor: pointer;
+      }
+      .window-lab button:hover,
+      .window-lab button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+      }
+      .window-lab__expr {
+        margin: 14px 16px 0;
+        padding: 12px 14px;
+        border: 2px solid var(--ink);
+        background: #0e1430;
+        color: #e8ecf8;
+        font: 500 14px/1.55 var(--mono);
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+      .window-lab__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 22px;
+        margin: 0;
+        padding: 12px 16px 0;
+      }
+      .window-lab__meta div {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .window-lab__meta dt {
+        font: 600 10px/1.3 var(--pixel);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .window-lab__meta dd {
+        margin: 0;
+        font: 700 14px/1.3 var(--mono);
+        color: var(--blue);
+      }
+      .timeline {
+        padding: 18px 16px 10px;
+        overflow: hidden;
+      }
+      .timeline__track {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        min-height: 122px;
+        padding: 10px 0 0;
+      }
+      .timeline__track::before {
+        content: "";
+        position: absolute;
+        top: 40px;
+        right: 0;
+        left: 0;
+        height: 2px;
+        background: var(--ink);
+      }
+      .timeline__sample {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-rows: 27px 28px 23px;
+        justify-items: center;
+        min-width: 0;
+        font-family: var(--mono);
+      }
+      .timeline__sample output {
+        font-weight: 700;
+        color: var(--ink-soft);
+      }
+      .timeline__sample i {
+        width: 18px;
+        height: 18px;
+        border: 3px solid var(--ink-soft);
+        border-radius: 50%;
+        background: #fff;
+      }
+      .timeline__sample small {
+        font-size: 10px;
+        color: var(--ink-soft);
+        white-space: nowrap;
+      }
+      .timeline__sample.is-selected output {
+        color: var(--blue);
+      }
+      .timeline__sample.is-selected i {
+        border-color: var(--blue);
+        background: var(--blue);
+      }
+      .timeline__sample.is-boundary i {
+        border-color: #b94a36;
+        background: #fff;
+      }
+      .timeline__sample.is-outside {
+        opacity: 0.3;
+      }
+      .timeline__brace {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 2px;
+        padding-top: 8px;
+        border-top: 4px solid var(--blue);
+        color: var(--ink-soft);
+        font-size: 13px;
+      }
+      .timeline__brace b {
+        color: var(--ink);
+      }
+      .window-lab__values {
+        margin: 0;
+        padding: 12px 16px 16px;
+        border-top: 1px solid var(--rule);
+        color: var(--ink-soft);
+        font-size: 14px;
+      }
+      .window-lab__values code {
+        overflow-wrap: anywhere;
+      }
+      .boundary-strip {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+        margin: 22px 0;
+      }
+      .boundary-strip div {
+        padding: 10px 8px;
+        border: 1px solid var(--rule);
+        background: #fff;
+        text-align: center;
+      }
+      .boundary-strip div:first-child {
+        border: 2px solid #b94a36;
+      }
+      .boundary-strip div:last-child {
+        border: 2px solid var(--blue);
+        background: var(--light);
+      }
+      .boundary-strip time,
+      .boundary-strip output {
+        display: block;
+        font: 600 12px/1.4 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .boundary-strip small {
+        display: block;
+        margin-top: 4px;
+        color: var(--ink-soft);
+        font-size: 11px;
+      }
+      .matrix {
+        margin: 22px 0;
+        padding: 16px;
+        border: 2px solid var(--ink);
+        background: #0e1430;
+        color: #e8ecf8;
+        font: 13px/1.6 var(--mono);
+        overflow-x: auto;
+      }
+      .matrix .json-key {
+        color: #8fc8ff;
+      }
+      .matrix .json-value {
+        color: #b9e59c;
+      }
+      .count-rail {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin: 22px 0;
+      }
+      .count-rail div {
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .count-rail b,
+      .count-rail code,
+      .count-rail span {
+        display: block;
+      }
+      .count-rail b {
+        margin-bottom: 6px;
+        color: var(--blue);
+        font: 700 24px/1 var(--mono);
+      }
+      .count-rail span {
+        margin-top: 5px;
+        color: var(--ink-soft);
+        font-size: 13px;
+      }
+      @media (max-width: 760px) {
+        .errors-table thead {
+          display: none;
+        }
+        .timeline__sample small {
+          font-size: 9px;
+          transform: rotate(-45deg);
+          transform-origin: center top;
+        }
+        .timeline__track {
+          min-height: 142px;
+        }
+        .boundary-strip {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 520px) {
+        .count-rail {
+          grid-template-columns: 1fr;
+        }
+        .timeline {
+          padding-right: 8px;
+          padding-left: 8px;
+        }
+        .timeline__sample output {
+          font-size: 11px;
+        }
+        .timeline__sample i {
+          width: 14px;
+          height: 14px;
+          border-width: 2px;
+        }
+        .timeline__brace {
+          display: block;
+        }
+        .timeline__brace span {
+          display: block;
+          margin-top: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow">
+              <a href="index.html">Метрики и наблюдаемость</a>
+              · часть 4 · PromQL
+            </p>
+            <p class="running__folio">Лекция 4.2</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.2</span>
+            <h1>Range-векторы и окна</h1>
+            <p class="lead">
+              В этой лекции разобрано, как диапазон в квадратных скобках
+              выбирает историю каждого ряда. Границы окна и число отсчётов
+              проверены на одном запуске Prometheus.
+            </p>
+          </header>
+          <dl class="passport">
+            <div>
+              <dt>Тема</dt>
+              <dd>Диапазон времени в селекторе</dd>
+            </div>
+            <div>
+              <dt>Стенд</dt>
+              <dd>Prometheus 3.5.0, scrape каждые 2 s</dd>
+            </div>
+            <div>
+              <dt>Данные</dt>
+              <dd>Глубина очереди двух реплик API</dd>
+            </div>
+            <div>
+              <dt>Результат</dt>
+              <dd>Определять границы и состав range vector</dd>
+            </div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>
+                Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки
+                ← → переключают разделы. Esc возвращает всю лекцию.
+              </p>
+            </div>
+            <div class="reader-start__btns">
+              <button type="button" data-reader-start="continue" hidden></button
+              ><button type="button" class="primary" data-reader-start="begin">
+                Читать по шагам
+              </button>
+            </div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li><a href="#s1"><span class="csec">§1</span>Зачем хранить окно</a></li>
+              <li><a href="#s2"><span class="csec">§2</span>Синтаксис диапазона</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Один ряд, несколько отсчётов</a></li>
+              <li><a href="#s4"><span class="csec">§4</span>Границы интервала</a></li>
+              <li><a href="#s5"><span class="csec">§5</span>Сдвиг окна</a></li>
+              <li><a href="#s6"><span class="csec">§6</span>Scrape и число точек</a></li>
+              <li><a href="#s7"><span class="csec">§7</span>Фильтр рядов</a></li>
+              <li><a href="#s8"><span class="csec">§8</span>Ответ API</a></li>
+              <li><a href="#s9"><span class="csec">§9</span>Table и Graph</a></li>
+              <li><a href="#s10"><span class="csec">§10</span>Лаборатория окна</a></li>
+              <li><a href="#s11"><span class="csec">§11</span>Ошибки чтения</a></li>
+              <li><a href="#s12"><span class="csec">§12</span>Практика</a></li>
+              <li><a href="#s13"><span class="csec">§13</span>Шпаргалка</a></li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>Зачем хранить окно</h2>
+            <p class="about">
+              Окно добавляет к запросу историю ряда перед временем вычисления.
+            </p>
+            <p>
+              По текущему значению очереди видно число ожидающих заданий.
+              Для анализа роста нужны предыдущие значения. Последовательность
+              замеров показывает направление изменения и краткие всплески.
+            </p>
+            <p>
+              <span class="term">Range vector</span> — набор временных рядов,
+              где у каждого ряда находится несколько отсчётов за указанный
+              промежуток. Промежуток называется <span class="term">окном</span>.
+              Он отсчитывается назад от времени вычисления запроса.
+            </p>
+            <figure class="scene">
+              <svg viewBox="0 0 760 220" role="img" aria-label="Instant vector содержит один отсчёт, range vector содержит пять отсчётов одного ряда">
+                <text class="tb" x="24" y="34">orders_queue_depth{replica="api-a"}</text>
+                <line x1="55" y1="86" x2="705" y2="86" stroke="var(--ink)" stroke-width="2" />
+                <circle cx="640" cy="86" r="11" fill="var(--blue)" />
+                <text class="ts tc" x="640" y="68">5</text>
+                <text class="tm" x="55" y="118">instant vector · один последний отсчёт</text>
+                <line x1="55" y1="162" x2="705" y2="162" stroke="var(--ink)" stroke-width="2" />
+                <g fill="var(--blue)">
+                  <circle cx="380" cy="162" r="9" /><circle cx="445" cy="162" r="9" /><circle cx="510" cy="162" r="9" /><circle cx="575" cy="162" r="9" /><circle cx="640" cy="162" r="9" />
+                </g>
+                <g class="ts tc"><text x="380" y="145">8</text><text x="445" y="145">9</text><text x="510" y="145">10</text><text x="575" y="145">4</text><text x="640" y="145">5</text></g>
+                <text class="tm" x="55" y="198">range vector · пять отсчётов за 10 секунд</text>
+              </svg>
+              <figcaption>Один ряд в двух формах результата на времени 16:31:49.987 MSK.</figcaption>
+            </figure>
+            <p>
+              Верхняя линия отвечает на вопрос о текущем состоянии. Нижняя
+              сохраняет пять значений того же ряда. Дальше нужно записать ширину
+              такого окна в PromQL.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Синтаксис диапазона</h2>
+            <p class="about">
+              Длительность окна записывается в квадратных скобках после селектора.
+            </p>
+            <p>
+              В журнале инцидента период задают парой времени: «последние десять
+              минут». В PromQL та же граница помещается сразу после имени метрики
+              и условий по меткам.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>окно 10 секунд</span></figcaption>
+              <pre>orders_queue_depth{replica="api-a"}[10s]</pre>
+            </figure>
+            <div class="walk">
+              <div><b>1</b><p><code>orders_queue_depth</code><span>имя метрики выбирает ряды глубины очереди</span></p></div>
+              <div><b>2</b><p><code>{replica="api-a"}</code><span>matcher оставляет одну реплику</span></p></div>
+              <div><b>3</b><p><code>[10s]</code><span>диапазон берёт отсчёты за последние десять секунд</span></p></div>
+            </div>
+            <p>
+              Единицы длительности: <code>ms</code>, <code>s</code>,
+              <code>m</code>, <code>h</code>, <code>d</code>, <code>w</code> и
+              <code>y</code>. Запись <code>[5m]</code> означает пять минут.
+              Диапазон относится к селектору слева от скобок.
+            </p>
+            <p class="next">
+              Синтаксис задаёт время. Форма результата показывает, как отсчёты
+              распределяются по рядам.
+            </p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Один ряд, несколько отсчётов</h2>
+            <p class="about">
+              Метки определяют ряд, а окно добавляет к нему последовательность значений.
+            </p>
+            <p>
+              Одна строка журнала относится к одному сервису, хотя внутри может
+              быть несколько событий. В range vector одна запись результата
+              относится к одному набору меток. Поле значений содержит все
+              попавшие в окно отсчёты этого ряда.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-2-promql-range-table.png" alt="Prometheus: запрос orders_queue_depth для api-a с окном 10 секунд вернул один ряд и пять отсчётов" />
+              <figcaption>Instant query в 16:40:00 MSK: один ряд и пять пар «значение — время».</figcaption>
+            </figure>
+            <p>
+              В левой части кадра записаны метки одного ряда. Справа идут пять
+              значений: <code>8, 9, 10, 4, 5</code>. У каждого значения свой Unix
+              timestamp. Поэтому число рядов равно одному, а число отсчётов равно
+              пяти.
+            </p>
+            <p class="next">
+              Состав последовательности зависит от двух границ окна.
+            </p>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Границы интервала</h2>
+            <p class="about">
+              Range-селектор использует открытое начало и закрытый конец интервала.
+            </p>
+            <p>
+              В расписании смен запись «после 16:31:39 и до 16:31:49 включительно»
+              исключает событие на первой границе. Такая же договорённость
+              действует в range-селекторе PromQL.
+            </p>
+            <div class="def">
+              <b>Интервал (T − 10 s, T]</b>
+              <p>
+                Левая круглая скобка исключает отсчёт на времени
+                <code>T − 10 s</code>. Правая квадратная скобка включает отсчёт
+                на времени <code>T</code>.
+              </p>
+            </div>
+            <p>
+              На стенде запрос вычислен в <code>16:31:49.987 MSK</code>. Ниже
+              показаны шесть соседних отсчётов. Первый совпал с левой границей.
+            </p>
+            <div class="boundary-strip" aria-label="Отсчёты на границах десятисекундного окна">
+              <div><time>16:31:39.987</time><output>7</output><small>исключён</small></div>
+              <div><time>16:31:41.987</time><output>8</output><small>в окне</small></div>
+              <div><time>16:31:43.987</time><output>9</output><small>в окне</small></div>
+              <div><time>16:31:45.987</time><output>10</output><small>в окне</small></div>
+              <div><time>16:31:47.987</time><output>4</output><small>в окне</small></div>
+              <div><time>16:31:49.987</time><output>5</output><small>включён</small></div>
+            </div>
+            <p>
+              В ответ вошли значения <code>8, 9, 10, 4, 5</code>. Значение
+              <code>7</code> стоит на левой границе и отсутствует в результате.
+              Так определяется состав диапазона при точном совпадении времени с границей.
+            </p>
+            <p class="next">
+              После определения границ можно проследить, как окно перемещается во времени.
+            </p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Сдвиг окна</h2>
+            <p class="about">
+              Время вычисления задаёт правую границу, поэтому при следующем вычислении окно сдвигается.
+            </p>
+            <p>
+              Скользящий отчёт за последние десять минут обновляет обе границы
+              вместе с текущим временем. Range-селектор работает тем же способом.
+              При вычислении в момент <code>T + 2 s</code> интервал сдвигается на
+              две секунды.
+            </p>
+            <figure class="scene">
+              <svg viewBox="0 0 760 250" role="img" aria-label="Два десятисекундных окна сдвинуты на две секунды">
+                <text class="tb" x="24" y="32">два вычисления одного селектора [10s]</text>
+                <line x1="80" y1="88" x2="690" y2="88" stroke="var(--ink)" stroke-width="2" />
+                <rect x="300" y="68" width="300" height="40" fill="var(--light)" stroke="var(--blue)" stroke-width="2" />
+                <text class="ts tc" x="450" y="93">(T − 10s, T]</text>
+                <line x1="80" y1="168" x2="690" y2="168" stroke="var(--ink)" stroke-width="2" />
+                <rect x="360" y="148" width="300" height="40" fill="var(--light)" stroke="var(--blue)" stroke-width="2" />
+                <text class="ts tc" x="510" y="173">(T − 8s, T + 2s]</text>
+                <path d="M600 118v20h60v-20" fill="none" stroke="var(--ink-soft)" stroke-width="2" />
+                <text class="tm tc" x="630" y="225">сдвиг на 2 s</text>
+              </svg>
+              <figcaption>Изменение правой границы переносит весь диапазон селектора.</figcaption>
+            </figure>
+            <p>
+              Старые отсчёты выходят через левую границу. Новые входят через
+              правую. Поэтому последовательности двух соседних вычислений обычно
+              пересекаются, но их состав отличается.
+            </p>
+            <p class="next">
+              Ширина окна ещё не определяет точное число отсчётов: нужен интервал опроса.
+            </p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Scrape и число точек</h2>
+            <p class="about">
+              Число отсчётов зависит от ширины окна, расписания scrape и пропусков сбора.
+            </p>
+            <p>
+              Видеокамера с частотой один кадр в две секунды запишет около пяти
+              кадров за десять секунд. Prometheus на стенде выполнял scrape каждые
+              две секунды. Поэтому полное окно обычно содержит отношение
+              <code>длительность / scrape_interval</code> отсчётов.
+            </p>
+            <div class="count-rail">
+              <div><b>3</b><code>[6s]</code><span>три отсчёта при интервале 2 s</span></div>
+              <div><b>5</b><code>[10s]</code><span>пять отсчётов при интервале 2 s</span></div>
+              <div><b>10</b><code>[20s]</code><span>десять отсчётов при интервале 2 s</span></div>
+            </div>
+            <p>
+              Эти числа получены в одном запуске на времени
+              <code>16:31:49.987 MSK</code>. Формула даёт ожидаемое количество.
+              Задержавшийся или неуспешный scrape оставит меньше точек. Начало
+              хранения ряда также сокращает последовательность.
+            </p>
+            <p class="next">
+              После выбора времени селектор меток определяет, для каких рядов собирается история.
+            </p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Фильтр рядов</h2>
+            <p class="about">
+              Matcher выбирает ряды, а диапазон выбирает отсчёты внутри каждого ряда.
+            </p>
+            <p>
+              Отчёт по одной команде сначала ограничивает список сотрудников, затем
+              строит историю их показателей. В PromQL условия в фигурных скобках
+              выполняют первый этап. Диапазон в квадратных скобках выполняет второй.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>одна реплика · пять отсчётов</span></figcaption>
+              <pre>orders_queue_depth{replica="api-a"}[10s]</pre>
+            </figure>
+            <figure class="code code--out">
+              <figcaption><span>Результат</span><span>1 ряд</span></figcaption>
+              <pre>{replica="api-a", queue="orders"}
+8 @ 16:31:41.987
+9 @ 16:31:43.987
+10 @ 16:31:45.987
+4 @ 16:31:47.987
+5 @ 16:31:49.987</pre>
+            </figure>
+            <p>
+              Если убрать matcher, сохранятся две реплики. У каждой будет своя
+              последовательность из пяти отсчётов. Скобки <code>[10s]</code> не
+              объединяют ряды с разными наборами меток.
+            </p>
+            <p class="next">
+              В HTTP API эта структура получает отдельное имя и формат.
+            </p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Ответ API</h2>
+            <p class="about">
+              Instant query возвращает range vector с типом результата <code>matrix</code>.
+            </p>
+            <p>
+              Табличный экспорт группирует измерения по объекту и хранит массив
+              строк внутри каждой группы. JSON-ответ Prometheus устроен сходно:
+              <code>metric</code> содержит метки ряда, а <code>values</code> —
+              массив пар «Unix timestamp — значение».
+            </p>
+            <div class="matrix" aria-label="Фрагмент JSON-ответа Prometheus">
+{
+  <span class="json-key">"resultType"</span>: <span class="json-value">"matrix"</span>,
+  <span class="json-key">"result"</span>: [{
+    <span class="json-key">"metric"</span>: { <span class="json-value">"replica": "api-a"</span>, ... },
+    <span class="json-key">"values"</span>: [
+      [1796736701.987, <span class="json-value">"8"</span>],
+      [1796736703.987, <span class="json-value">"9"</span>],
+      [1796736705.987, <span class="json-value">"10"</span>],
+      [1796736707.987, <span class="json-value">"4"</span>],
+      [1796736709.987, <span class="json-value">"5"</span>]
+    ]
+  }]
+}</div>
+            <p>
+              Запрос выполнен через <code>GET /api/v1/query</code> с параметром
+              <code>time=1796736709.987</code>. Это instant query: выражение
+              вычисляется один раз, а его корневой тип остаётся range vector.
+            </p>
+            <p class="next">
+              Интерфейс Prometheus использует разные режимы запросов во вкладках Table и Graph.
+            </p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Table и Graph</h2>
+            <p class="about">
+              Table выполняет instant query, а Graph выполняет range query для нескольких времён.
+            </p>
+            <p>
+              Один отчёт можно сформировать на заданный момент или повторять через
+              равный шаг на интервале. В Prometheus вкладка Table использует первый
+              режим. Поэтому range vector на верхнем уровне разрешён и виден списком отсчётов.
+            </p>
+            <p>
+              Вкладка Graph повторяет выражение между началом и концом диапазона.
+              Корневое выражение range query допускает scalar или instant vector.
+              Range vector на верхнем уровне приводит к диагностике типа выражения.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-2-promql-range-graph-error.png" alt="Prometheus: вкладка Graph сообщает, что range vector нельзя использовать как корневой тип range query" />
+              <figcaption>Graph: range query отклоняет выражение с корневым типом range vector.</figcaption>
+            </figure>
+            <p>
+              Текст ошибки на кадре называет полученный тип и два разрешённых типа.
+              Для построения линии диапазон используют внутри функции, которая
+              возвращает instant vector. Здесь достаточно зафиксировать границу
+              между типом выражения и режимом выполнения.
+            </p>
+            <p class="next">
+              Интерактивная шкала связывает синтаксис, границы и число отсчётов.
+            </p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Лаборатория окна</h2>
+            <p class="about">
+              Три длительности применяются к одной последовательности scrape.
+            </p>
+            <p>
+              Шкала содержит одиннадцать реальных отсчётов реплики
+              <code>api-a</code>. Время вычисления зафиксировано на
+              <code>16:31:49.987 MSK</code>. Выбор окна меняет левую границу и
+              состав результата.
+            </p>
+            <div class="window-lab" id="window-lab-42">
+              <div class="window-lab__head">
+                <b>Range selector lab</b>
+                <p>Синяя точка входит в окно. Красный контур отмечает исключённую левую границу.</p>
+              </div>
+              <div class="window-lab__buttons" aria-label="Длительность окна">
+                <button type="button" data-window="6">[6s]</button>
+                <button type="button" data-window="10" aria-pressed="true">[10s]</button>
+                <button type="button" data-window="20">[20s]</button>
+              </div>
+              <pre class="window-lab__expr" data-role="expression">orders_queue_depth{replica="api-a"}[10s]</pre>
+              <dl class="window-lab__meta">
+                <div><dt>Интервал</dt><dd data-role="interval">(−10s, 0s]</dd></div>
+                <div><dt>Рядов</dt><dd>1</dd></div>
+                <div><dt>Отсчётов</dt><dd data-role="count">5</dd></div>
+              </dl>
+              <div class="timeline">
+                <div class="timeline__track" data-role="track" role="img" aria-label="Временная шкала отсчётов"></div>
+                <div class="timeline__brace"><span><b data-role="left">16:31:39.987</b> · граница исключена</span><span><b>16:31:49.987</b> · граница включена</span></div>
+              </div>
+              <p class="window-lab__values">В ответе: <code data-role="values">8 → 9 → 10 → 4 → 5</code></p>
+            </div>
+            <p>
+              При расширении окна набор меток остаётся прежним. Меняется массив
+              <code>values</code>: три, пять или десять пар времени и значения.
+            </p>
+            <p class="next">
+              Перед практикой полезно отделить ошибки синтаксиса от ошибок подсчёта.
+            </p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Ошибки чтения</h2>
+            <p class="about">
+              Проверка запроса идёт в порядке «ряды → время → режим выполнения».
+            </p>
+            <div class="table-scroll errors-table">
+              <table>
+                <thead><tr><th>Ошибочное чтение</th><th>Что происходит</th><th>Как проверить</th></tr></thead>
+                <tbody>
+                  <tr><td>«<code>[10s]</code> вернёт десять точек»</td><td>Число зависит от scrape_interval и пропусков</td><td>Сопоставить 10 s с интервалом сбора</td></tr>
+                  <tr><td>«Обе границы входят»</td><td>Левая граница открыта</td><td>Записать интервал <code>(T − 10s, T]</code></td></tr>
+                  <tr><td>«Окно объединяет реплики»</td><td>Каждый набор меток остаётся отдельным рядом</td><td>Посчитать серии до отсчётов</td></tr>
+                  <tr><td>«Graph покажет range vector»</td><td>Range query отклоняет такой корневой тип</td><td>Сверить режим Table или Graph</td></tr>
+                  <tr><td>«<code>sum(metric)[10s]</code> — диапазон результата»</td><td>Range-селектор ставится сразу после vector selector</td><td>Проверить выражение слева от скобок</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Пятый случай относится к синтаксису. Квадратные скобки без двоеточия
+              продолжают vector selector. Подзапрос после выражения содержит
+              двоеточие в диапазоне: <code>[range:resolution]</code>.
+            </p>
+            <p class="next">
+              Теперь все части запроса можно применить к новым длительностям и рядам.
+            </p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика</h2>
+            <p class="about">
+              Задания проверяют границы окна, число рядов и ожидаемое число отсчётов.
+            </p>
+            <h3>Задача 1</h3>
+            <p>
+              Scrape выполняется каждые 5 секунд. Сколько отсчётов ожидается в
+              полном окне <code>[30s]</code>, если сборы прошли по расписанию?
+            </p>
+            <details><summary>Проверка</summary><p>Ожидается шесть отсчётов: <code>30 / 5 = 6</code>.</p></details>
+            <h3>Задача 2</h3>
+            <p>
+              Запрос вычисляется в <code>12:00:20</code>. Войдёт ли отсчёт ровно
+              на <code>12:00:10</code> в окно <code>[10s]</code>?
+            </p>
+            <details><summary>Проверка</summary><p>Не войдёт. Интервал равен <code>(12:00:10, 12:00:20]</code>.</p></details>
+            <h3>Задача 3</h3>
+            <p>
+              Селектор <code>orders_queue_depth[10s]</code> выбрал две реплики.
+              У каждой пять отсчётов. Назовите число рядов и общее число отсчётов.
+            </p>
+            <details><summary>Проверка</summary><p>Два ряда и десять отсчётов. Метки реплик сохраняют разделение рядов.</p></details>
+            <h3>Задача 4</h3>
+            <p>
+              Почему запрос <code>orders_queue_depth[10s]</code> работает во
+              вкладке Table и выдаёт ошибку во вкладке Graph?
+            </p>
+            <details><summary>Проверка</summary><p>Table выполняет instant query и допускает корневой range vector. Graph выполняет range query, где корневым выражением служит scalar или instant vector.</p></details>
+            <p class="next">
+              Шпаргалка собирает правила, которые нужны при чтении range-селектора.
+            </p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные правила range vector и временного окна.</p>
+            <div class="cheat">
+              <div><b>Синтаксис</b><code>metric{labels}[10s]</code><code>диапазон после селектора</code></div>
+              <div><b>Границы</b><code>(T − range, T]</code><code>слева открыто, справа закрыто</code></div>
+              <div><b>Структура</b><code>ряд → несколько отсчётов</code><code>метки ряда сохраняются</code></div>
+              <div><b>Количество</b><code>range / scrape_interval</code><code>ожидаемое число без пропусков</code></div>
+              <div><b>API</b><code>resultType: matrix</code><code>metric + values[]</code></div>
+              <div><b>Интерфейс</b><code>Table: допустимо</code><code>Graph: ошибка корневого типа</code></div>
+            </div>
+            <h3>Термины</h3>
+            <div class="glossary">
+              <div class="gl"><b>Range vector</b><p>Набор рядов с несколькими отсчётами у каждого. Пример: <code>queue_depth[10s]</code>.</p><code>api-a → 8, 9, 10, 4, 5</code></div>
+              <div class="gl"><b>Окно</b><p>Промежуток перед временем вычисления. Пример: десять секунд.</p><code>(T − 10s, T]</code></div>
+              <div class="gl"><b>Время вычисления</b><p>Момент, относительно которого выбираются отсчёты. Он задаёт правую границу.</p><code>T = 16:31:49.987</code></div>
+              <div class="gl"><b>Scrape interval</b><p>Период опроса цели. Он влияет на число точек внутри окна.</p><code>10s / 2s = 5</code></div>
+              <div class="gl"><b>Matrix</b><p>Имя range-vector результата в HTTP API Prometheus.</p><code>metric + values[]</code></div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">Prometheus. Querying basics</a> — range selectors, границы интервала, типы выражений и режимы запросов</li>
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/api/">Prometheus. HTTP API</a> — instant query и формат результата <code>matrix</code></li>
+              <li>Запросы выполнены на Prometheus 3.5.0 и двух локальных endpoint 08.12.2026. Скриншоты сняты с того же стенда.</li>
+            </ul>
+          </section>
+
+          <div class="pager">
+            <a href="4-1-selektory-i-tipy-rezultata.html">← 4.1 Селекторы и типы результата</a
+            ><a href="index.html">К содержанию справочника</a
+            ><span class="pager__soon">4.3 rate, irate, increase →</span>
+          </div>
+          <div class="colophon">
+            <span>Лекция 4.2 · PromQL · Метрики и наблюдаемость</span
+            ><span class="author-line">Автор: Макаров Максим Николаевич</span>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("window-lab-42");
+        if (!root) return;
+        const samples = [
+          { offset: -20, time: "16:31:29.987", value: 9 },
+          { offset: -18, time: "16:31:31.987", value: 10 },
+          { offset: -16, time: "16:31:33.987", value: 4 },
+          { offset: -14, time: "16:31:35.987", value: 5 },
+          { offset: -12, time: "16:31:37.987", value: 6 },
+          { offset: -10, time: "16:31:39.987", value: 7 },
+          { offset: -8, time: "16:31:41.987", value: 8 },
+          { offset: -6, time: "16:31:43.987", value: 9 },
+          { offset: -4, time: "16:31:45.987", value: 10 },
+          { offset: -2, time: "16:31:47.987", value: 4 },
+          { offset: 0, time: "16:31:49.987", value: 5 },
+        ];
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        const track = get("track");
+        const expression = get("expression");
+        const interval = get("interval");
+        const count = get("count");
+        const values = get("values");
+        const left = get("left");
+        function render(duration) {
+          const chosen = samples.filter((sample) => sample.offset > -duration && sample.offset <= 0);
+          const boundary = samples.find((sample) => sample.offset === -duration);
+          track.innerHTML = samples.map((sample) => {
+            const state = sample.offset === -duration ? "is-boundary" : sample.offset > -duration ? "is-selected" : "is-outside";
+            return '<span class="timeline__sample ' + state + '"><output>' + sample.value + '</output><i aria-hidden="true"></i><small>' + sample.offset + 's</small></span>';
+          }).join("");
+          expression.textContent = 'orders_queue_depth{replica="api-a"}[' + duration + 's]';
+          interval.textContent = "(−" + duration + "s, 0s]";
+          count.textContent = String(chosen.length);
+          values.textContent = chosen.map((sample) => sample.value).join(" → ");
+          left.textContent = boundary ? boundary.time : "граница";
+          track.setAttribute("aria-label", "Окно " + duration + " секунд содержит " + chosen.length + " отсчётов: " + chosen.map((sample) => sample.value).join(", "));
+          root.querySelectorAll("button[data-window]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.window) === duration)));
+        }
+        root.addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-window]");
+          if (button) render(Number(button.dataset.window));
+        });
+        render(10);
+      })();
+    </script>
+  </body>
+</html>
