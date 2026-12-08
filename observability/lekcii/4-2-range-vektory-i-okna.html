@@ -149,6 +149,10 @@
         border-color: #b94a36;
         background: #fff;
       }
+      .timeline__sample.is-nearest-outside i {
+        border-color: #b94a36;
+        background: #fff;
+      }
       .timeline__sample.is-outside {
         opacity: 0.3;
       }
@@ -247,6 +251,94 @@
         color: var(--ink-soft);
         font-size: 13px;
       }
+      .selection-flow {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 22px 0;
+        counter-reset: flow;
+      }
+      .selection-flow div {
+        position: relative;
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        counter-increment: flow;
+      }
+      .selection-flow div::before {
+        content: counter(flow);
+        display: inline-grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        margin-bottom: 9px;
+        background: var(--ink);
+        color: #fff;
+        font: 700 12px/1 var(--mono);
+      }
+      .selection-flow b,
+      .selection-flow code,
+      .selection-flow span {
+        display: block;
+      }
+      .selection-flow b {
+        margin-bottom: 6px;
+      }
+      .selection-flow code {
+        margin-bottom: 6px;
+        overflow-wrap: anywhere;
+      }
+      .selection-flow span {
+        color: var(--ink-soft);
+        font-size: 13px;
+      }
+      .shot-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin: 22px 0;
+      }
+      .shot-pair .shot-fig {
+        min-width: 0;
+        margin: 0;
+      }
+      .shift-runs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 22px 0;
+      }
+      .shift-run {
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .shift-run b,
+      .shift-run code,
+      .shift-run span {
+        display: block;
+      }
+      .shift-run b {
+        margin-bottom: 6px;
+        color: var(--blue);
+      }
+      .shift-run code {
+        margin: 8px 0;
+        overflow-wrap: anywhere;
+      }
+      .shift-run span {
+        color: var(--ink-soft);
+        font-size: 13px;
+      }
+      .api-call {
+        margin: 16px 0;
+        padding: 12px 14px;
+        border-left: 4px solid var(--blue);
+        background: var(--light);
+        font: 13px/1.6 var(--mono);
+        overflow-wrap: anywhere;
+      }
       @media (max-width: 760px) {
         .errors-table thead {
           display: none;
@@ -261,6 +353,9 @@
         }
         .boundary-strip {
           grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .selection-flow {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
       @media (max-width: 520px) {
@@ -286,6 +381,11 @@
           display: block;
           margin-top: 6px;
         }
+        .shot-pair,
+        .shift-runs,
+        .selection-flow {
+          grid-template-columns: 1fr;
+        }
       }
     </style>
   </head>
@@ -306,7 +406,8 @@
             <h1>Range-векторы и окна</h1>
             <p class="lead">
               В этой лекции разобрано, как диапазон в квадратных скобках
-              выбирает историю каждого ряда. Границы окна и число отсчётов
+              выбирает историю каждого ряда. Один запрос пройден от селектора
+              до JSON-ответа. Окна 6, 10 и 20 секунд, две реплики и ошибка Graph
               проверены на одном запуске Prometheus.
             </p>
           </header>
@@ -325,7 +426,7 @@
             </div>
             <div>
               <dt>Результат</dt>
-              <dd>Определять границы и состав range vector</dd>
+              <dd>Восстанавливать range vector по запросу и времени</dd>
             </div>
           </dl>
           <div class="reader-start">
@@ -348,7 +449,7 @@
             <ol>
               <li><a href="#s1"><span class="csec">§1</span>Зачем хранить окно</a></li>
               <li><a href="#s2"><span class="csec">§2</span>Синтаксис диапазона</a></li>
-              <li><a href="#s3"><span class="csec">§3</span>Один ряд, несколько отсчётов</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Как строится range vector</a></li>
               <li><a href="#s4"><span class="csec">§4</span>Границы интервала</a></li>
               <li><a href="#s5"><span class="csec">§5</span>Сдвиг окна</a></li>
               <li><a href="#s6"><span class="csec">§6</span>Scrape и число точек</a></li>
@@ -383,16 +484,16 @@
                 <text class="tb" x="24" y="34">orders_queue_depth{replica="api-a"}</text>
                 <line x1="55" y1="86" x2="705" y2="86" stroke="var(--ink)" stroke-width="2" />
                 <circle cx="640" cy="86" r="11" fill="var(--blue)" />
-                <text class="ts tc" x="640" y="68">5</text>
+                <text class="ts tc" x="640" y="68">6</text>
                 <text class="tm" x="55" y="118">instant vector · один последний отсчёт</text>
                 <line x1="55" y1="162" x2="705" y2="162" stroke="var(--ink)" stroke-width="2" />
                 <g fill="var(--blue)">
                   <circle cx="380" cy="162" r="9" /><circle cx="445" cy="162" r="9" /><circle cx="510" cy="162" r="9" /><circle cx="575" cy="162" r="9" /><circle cx="640" cy="162" r="9" />
                 </g>
-                <g class="ts tc"><text x="380" y="145">8</text><text x="445" y="145">9</text><text x="510" y="145">10</text><text x="575" y="145">4</text><text x="640" y="145">5</text></g>
+                <g class="ts tc"><text x="380" y="145">9</text><text x="445" y="145">10</text><text x="510" y="145">4</text><text x="575" y="145">5</text><text x="640" y="145">6</text></g>
                 <text class="tm" x="55" y="198">range vector · пять отсчётов за 10 секунд</text>
               </svg>
-              <figcaption>Один ряд в двух формах результата на времени 16:31:49.987 MSK.</figcaption>
+              <figcaption>Один ряд в двух формах результата на времени 17:00:31 MSK.</figcaption>
             </figure>
             <p>
               Верхняя линия отвечает на вопрос о текущем состоянии. Нижняя
@@ -424,7 +525,8 @@
               Единицы длительности: <code>ms</code>, <code>s</code>,
               <code>m</code>, <code>h</code>, <code>d</code>, <code>w</code> и
               <code>y</code>. Запись <code>[5m]</code> означает пять минут.
-              Диапазон относится к селектору слева от скобок.
+              <span class="term">Matcher</span> — условие по метке внутри
+              фигурных скобок. Диапазон относится к селектору слева от скобок.
             </p>
             <p class="next">
               Синтаксис задаёт время. Форма результата показывает, как отсчёты
@@ -433,28 +535,41 @@
           </section>
 
           <section class="part" id="s3">
-            <h2><span class="sec">§3</span>Один ряд, несколько отсчётов</h2>
+            <h2><span class="sec">§3</span>Как строится range vector</h2>
             <p class="about">
-              Метки определяют ряд, а окно добавляет к нему последовательность значений.
+              Результат получается за четыре шага: время, ряды, границы и отсчёты.
             </p>
             <p>
-              Одна строка журнала относится к одному сервису, хотя внутри может
-              быть несколько событий. В range vector одна запись результата
-              относится к одному набору меток. Поле значений содержит все
-              попавшие в окно отсчёты этого ряда.
+              Архив сначала открывают на нужную дату, затем выбирают папку и
+              оставляют документы за заданный период. Range-селектор выполняется
+              в таком же порядке. Время вычисления фиксирует правый край. Селектор
+              меток выбирает ряды. После этого для каждого ряда отбираются отсчёты.
+            </p>
+            <div class="selection-flow" aria-label="Четыре шага построения range vector">
+              <div><b>Зафиксировать T</b><code>17:00:31 MSK</code><span>от этого момента окно отсчитывается назад</span></div>
+              <div><b>Выбрать ряды</b><code>replica="api-a"</code><span>matcher оставляет один набор меток</span></div>
+              <div><b>Построить окно</b><code>(17:00:21, 17:00:31]</code><span>длительность равна десяти секундам</span></div>
+              <div><b>Собрать отсчёты</b><code>9, 10, 4, 5, 6</code><span>пять пар времени и значения</span></div>
+            </div>
+            <p>
+              На схеме каждый шаг использует результат предыдущего. Поэтому
+              число рядов задаёт matcher. Квадратные скобки задают временной
+              интервал для каждого выбранного ряда.
+              Ниже тот же расчёт показан в интерфейсе Prometheus.
             </p>
             <figure class="shot-fig">
               <img src="assets/4-2-promql-range-table.png" alt="Prometheus: запрос orders_queue_depth для api-a с окном 10 секунд вернул один ряд и пять отсчётов" />
-              <figcaption>Instant query в 16:40:00 MSK: один ряд и пять пар «значение — время».</figcaption>
+              <figcaption>Table на времени 14:00:31 UTC: один ряд и пять пар «значение — время».</figcaption>
             </figure>
             <p>
-              В левой части кадра записаны метки одного ряда. Справа идут пять
-              значений: <code>8, 9, 10, 4, 5</code>. У каждого значения свой Unix
-              timestamp. Поэтому число рядов равно одному, а число отсчётов равно
-              пяти.
+              Поле запроса содержит весь селектор, поэтому длительность и matcher
+              видны вместе. Над результатом указано <code>Result series: 1</code>.
+              В строке слева находятся метки <code>queue="orders"</code> и
+              <code>replica="api-a"</code>. Справа идут значения
+              <code>9, 10, 4, 5, 6</code> с отдельными Unix timestamp.
             </p>
             <p class="next">
-              Состав последовательности зависит от двух границ окна.
+              Следующий шаг — определить, почему первый отсчёт входит в окно и где остаётся соседний.
             </p>
           </section>
 
@@ -477,21 +592,24 @@
               </p>
             </div>
             <p>
-              На стенде запрос вычислен в <code>16:31:49.987 MSK</code>. Ниже
-              показаны шесть соседних отсчётов. Первый совпал с левой границей.
+              Для отдельной проверки границы время вычисления задано как
+              <code>17:00:31.180 MSK</code>. Левая граница приходится на
+              <code>17:00:21.180</code>. В этот момент на стенде есть отсчёт со
+              значением <code>9</code>, поэтому правило можно проверить без округления.
             </p>
             <div class="boundary-strip" aria-label="Отсчёты на границах десятисекундного окна">
-              <div><time>16:31:39.987</time><output>7</output><small>исключён</small></div>
-              <div><time>16:31:41.987</time><output>8</output><small>в окне</small></div>
-              <div><time>16:31:43.987</time><output>9</output><small>в окне</small></div>
-              <div><time>16:31:45.987</time><output>10</output><small>в окне</small></div>
-              <div><time>16:31:47.987</time><output>4</output><small>в окне</small></div>
-              <div><time>16:31:49.987</time><output>5</output><small>включён</small></div>
+              <div><time>17:00:21.180</time><output>9</output><small>левая граница: исключён</small></div>
+              <div><time>17:00:23.181</time><output>10</output><small>в окне</small></div>
+              <div><time>17:00:25.180</time><output>4</output><small>в окне</small></div>
+              <div><time>17:00:27.179</time><output>5</output><small>в окне</small></div>
+              <div><time>17:00:29.181</time><output>6</output><small>в окне</small></div>
+              <div><time>17:00:31.180</time><output>—</output><small>правая граница: включена</small></div>
             </div>
             <p>
-              В ответ вошли значения <code>8, 9, 10, 4, 5</code>. Значение
-              <code>7</code> стоит на левой границе и отсутствует в результате.
-              Так определяется состав диапазона при точном совпадении времени с границей.
+              В ответ вошли <code>10, 4, 5, 6</code>. Значение <code>9</code>
+              отсутствует, поскольку его timestamp совпал с открытой левой
+              границей. На правой границе отсчёта нет. Закрытая скобка означает,
+              что отсчёт с таким timestamp вошёл бы в результат.
             </p>
             <p class="next">
               После определения границ можно проследить, как окно перемещается во времени.
@@ -509,24 +627,19 @@
               При вычислении в момент <code>T + 2 s</code> интервал сдвигается на
               две секунды.
             </p>
-            <figure class="scene">
-              <svg viewBox="0 0 760 250" role="img" aria-label="Два десятисекундных окна сдвинуты на две секунды">
-                <text class="tb" x="24" y="32">два вычисления одного селектора [10s]</text>
-                <line x1="80" y1="88" x2="690" y2="88" stroke="var(--ink)" stroke-width="2" />
-                <rect x="300" y="68" width="300" height="40" fill="var(--light)" stroke="var(--blue)" stroke-width="2" />
-                <text class="ts tc" x="450" y="93">(T − 10s, T]</text>
-                <line x1="80" y1="168" x2="690" y2="168" stroke="var(--ink)" stroke-width="2" />
-                <rect x="360" y="148" width="300" height="40" fill="var(--light)" stroke="var(--blue)" stroke-width="2" />
-                <text class="ts tc" x="510" y="173">(T − 8s, T + 2s]</text>
-                <path d="M600 118v20h60v-20" fill="none" stroke="var(--ink-soft)" stroke-width="2" />
-                <text class="tm tc" x="630" y="225">сдвиг на 2 s</text>
-              </svg>
-              <figcaption>Изменение правой границы переносит весь диапазон селектора.</figcaption>
-            </figure>
             <p>
-              Старые отсчёты выходят через левую границу. Новые входят через
-              правую. Поэтому последовательности двух соседних вычислений обычно
-              пересекаются, но их состав отличается.
+              Ниже показаны два соседних вычисления из того же запуска. В первом
+              окне пять значений. Через две секунды значение <code>6</code>
+              вышло слева. Значение <code>4</code> вошло справа.
+            </p>
+            <div class="shift-runs" aria-label="Состав десятисекундного окна в двух соседних вычислениях">
+              <div class="shift-run"><b>T = 17:03:42</b><code>(17:03:32, 17:03:42]</code><code>6 → 7 → 8 → 9 → 10</code><span>пять отсчётов до сдвига</span></div>
+              <div class="shift-run"><b>T + 2 s = 17:03:44</b><code>(17:03:34, 17:03:44]</code><code>7 → 8 → 9 → 10 → 4</code><span>значение 6 вышло, значение 4 вошло</span></div>
+            </div>
+            <p>
+              Четыре средних отсчёта присутствуют в обоих результатах. Так
+              работает скользящее окно: его ширина сохраняется. Состав меняется
+              вместе со временем вычисления.
             </p>
             <p class="next">
               Ширина окна ещё не определяет точное число отсчётов: нужен интервал опроса.
@@ -551,9 +664,26 @@
             </div>
             <p>
               Эти числа получены в одном запуске на времени
-              <code>16:31:49.987 MSK</code>. Формула даёт ожидаемое количество.
-              Задержавшийся или неуспешный scrape оставит меньше точек. Начало
-              хранения ряда также сокращает последовательность.
+              <code>17:00:31 MSK</code>. На двух кадрах меняется только
+              длительность в квадратных скобках. Время вычисления, matcher и ряд
+              остаются одинаковыми.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig">
+                <img src="assets/4-2-promql-range-6s.png" alt="Prometheus: окно 6 секунд для api-a содержит три отсчёта 4, 5 и 6" />
+                <figcaption>Окно <code>[6s]</code>: три отсчёта одного ряда.</figcaption>
+              </figure>
+              <figure class="shot-fig">
+                <img src="assets/4-2-promql-range-20s.png" alt="Prometheus: окно 20 секунд для api-a содержит десять отсчётов" />
+                <figcaption>Окно <code>[20s]</code>: десять отсчётов того же ряда.</figcaption>
+              </figure>
+            </div>
+            <p>
+              Справа в первом кадре видны значения <code>4, 5, 6</code>. Во
+              втором к ним добавлены семь более ранних значений. Формула
+              <code>range / scrape_interval</code> даёт ожидаемое количество при
+              регулярном сборе. Неуспешный scrape или начало хранения ряда
+              сокращают последовательность.
             </p>
             <p class="next">
               После выбора времени селектор меток определяет, для каких рядов собирается история.
@@ -563,7 +693,7 @@
           <section class="part" id="s7">
             <h2><span class="sec">§7</span>Фильтр рядов</h2>
             <p class="about">
-              Matcher выбирает ряды, а диапазон выбирает отсчёты внутри каждого ряда.
+              Matcher выбирает ряды. Диапазон выбирает отсчёты внутри каждого ряда.
             </p>
             <p>
               Отчёт по одной команде сначала ограничивает список сотрудников, затем
@@ -571,22 +701,31 @@
               выполняют первый этап. Диапазон в квадратных скобках выполняет второй.
             </p>
             <figure class="code">
-              <figcaption><span>PromQL</span><span>одна реплика · пять отсчётов</span></figcaption>
-              <pre>orders_queue_depth{replica="api-a"}[10s]</pre>
-            </figure>
-            <figure class="code code--out">
-              <figcaption><span>Результат</span><span>1 ряд</span></figcaption>
-              <pre>{replica="api-a", queue="orders"}
-8 @ 16:31:41.987
-9 @ 16:31:43.987
-10 @ 16:31:45.987
-4 @ 16:31:47.987
-5 @ 16:31:49.987</pre>
+              <figcaption><span>PromQL</span><span>matcher реплики удалён</span></figcaption>
+              <pre>orders_queue_depth[10s]</pre>
             </figure>
             <p>
-              Если убрать matcher, сохранятся две реплики. У каждой будет своя
-              последовательность из пяти отсчётов. Скобки <code>[10s]</code> не
-              объединяют ряды с разными наборами меток.
+              После удаления matcher подходят две реплики. Окно вычисляется для
+              каждой отдельно. На кадре строка <code>Result series: 2</code>
+              подтверждает число рядов.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-2-promql-range-two-series.png" alt="Prometheus: запрос orders_queue_depth с окном 10 секунд вернул два ряда api-a и api-b по пять отсчётов" />
+              <figcaption>Две реплики в одном range vector: два ряда и десять отсчётов.</figcaption>
+            </figure>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Ряд</th><th>Значения в окне</th><th>Отсчётов</th></tr></thead>
+                <tbody>
+                  <tr><td><code>replica="api-a"</code></td><td><code>9, 10, 4, 5, 6</code></td><td>5</td></tr>
+                  <tr><td><code>replica="api-b"</code></td><td><code>10, 4, 5, 6, 7</code></td><td>5</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Метки <code>instance</code> и <code>replica</code> различаются,
+              поэтому строки остаются разными временными рядами. Общее число
+              отсчётов равно десяти: два ряда по пять значений.
             </p>
             <p class="next">
               В HTTP API эта структура получает отдельное имя и формат.
@@ -601,8 +740,14 @@
             <p>
               Табличный экспорт группирует измерения по объекту и хранит массив
               строк внутри каждой группы. JSON-ответ Prometheus устроен сходно:
-              <code>metric</code> содержит метки ряда, а <code>values</code> —
-              массив пар «Unix timestamp — значение».
+              <code>metric</code> содержит метки ряда. <code>values</code>
+              содержит массив пар «Unix timestamp — значение».
+            </p>
+            <div class="api-call">GET /api/v1/query?query=orders_queue_depth%7Breplica%3D%22api-a%22%7D%5B10s%5D&amp;time=1796738431</div>
+            <p>
+              Параметр <code>query</code> содержит PromQL-выражение. Параметр
+              <code>time</code> фиксирует тот же момент <code>17:00:31 MSK</code>,
+              который использован в кадрах Table.
             </p>
             <div class="matrix" aria-label="Фрагмент JSON-ответа Prometheus">
 {
@@ -610,18 +755,20 @@
   <span class="json-key">"result"</span>: [{
     <span class="json-key">"metric"</span>: { <span class="json-value">"replica": "api-a"</span>, ... },
     <span class="json-key">"values"</span>: [
-      [1796736701.987, <span class="json-value">"8"</span>],
-      [1796736703.987, <span class="json-value">"9"</span>],
-      [1796736705.987, <span class="json-value">"10"</span>],
-      [1796736707.987, <span class="json-value">"4"</span>],
-      [1796736709.987, <span class="json-value">"5"</span>]
+      [1796738421.18, <span class="json-value">"9"</span>],
+      [1796738423.181, <span class="json-value">"10"</span>],
+      [1796738425.18, <span class="json-value">"4"</span>],
+      [1796738427.179, <span class="json-value">"5"</span>],
+      [1796738429.181, <span class="json-value">"6"</span>]
     ]
   }]
 }</div>
             <p>
-              Запрос выполнен через <code>GET /api/v1/query</code> с параметром
-              <code>time=1796736709.987</code>. Это instant query: выражение
-              вычисляется один раз, а его корневой тип остаётся range vector.
+              <code>resultType</code> называет форму всего ответа.
+              <code>result[0].metric</code> описывает первый ряд.
+              <code>result[0].values</code> содержит его пять отсчётов. Значения
+              передаются строками. Timestamp записан числом секунд Unix. Это instant
+              query: выражение вычисляется один раз, хотя внутри результата есть история.
             </p>
             <p class="next">
               Интерфейс Prometheus использует разные режимы запросов во вкладках Table и Graph.
@@ -631,7 +778,7 @@
           <section class="part" id="s9">
             <h2><span class="sec">§9</span>Table и Graph</h2>
             <p class="about">
-              Table выполняет instant query, а Graph выполняет range query для нескольких времён.
+              Table выполняет instant query. Graph выполняет range query для нескольких времён.
             </p>
             <p>
               Один отчёт можно сформировать на заданный момент или повторять через
@@ -664,15 +811,15 @@
               Три длительности применяются к одной последовательности scrape.
             </p>
             <p>
-              Шкала содержит одиннадцать реальных отсчётов реплики
+              Шкала содержит одиннадцать соседних отсчётов реплики
               <code>api-a</code>. Время вычисления зафиксировано на
-              <code>16:31:49.987 MSK</code>. Выбор окна меняет левую границу и
-              состав результата.
+              <code>17:00:31 MSK</code>. Timestamp каждого отсчёта взят из ответа
+              API. Выбор окна меняет левую границу и состав результата.
             </p>
             <div class="window-lab" id="window-lab-42">
               <div class="window-lab__head">
                 <b>Range selector lab</b>
-                <p>Синяя точка входит в окно. Красный контур отмечает исключённую левую границу.</p>
+                <p>Синяя точка входит в окно. Красный контур отмечает ближайший отсчёт перед окном.</p>
               </div>
               <div class="window-lab__buttons" aria-label="Длительность окна">
                 <button type="button" data-window="6">[6s]</button>
@@ -687,9 +834,9 @@
               </dl>
               <div class="timeline">
                 <div class="timeline__track" data-role="track" role="img" aria-label="Временная шкала отсчётов"></div>
-                <div class="timeline__brace"><span><b data-role="left">16:31:39.987</b> · граница исключена</span><span><b>16:31:49.987</b> · граница включена</span></div>
+                <div class="timeline__brace"><span><b data-role="left">17:00:21.000</b> · левая граница</span><span><b>17:00:31.000</b> · правая граница</span></div>
               </div>
-              <p class="window-lab__values">В ответе: <code data-role="values">8 → 9 → 10 → 4 → 5</code></p>
+              <p class="window-lab__values">В ответе: <code data-role="values">9 → 10 → 4 → 5 → 6</code></p>
             </div>
             <p>
               При расширении окна набор меток остаётся прежним. Меняется массив
@@ -774,10 +921,14 @@
             </div>
             <h3>Термины</h3>
             <div class="glossary">
-              <div class="gl"><b>Range vector</b><p>Набор рядов с несколькими отсчётами у каждого. Пример: <code>queue_depth[10s]</code>.</p><code>api-a → 8, 9, 10, 4, 5</code></div>
+              <div class="gl"><b>Range vector</b><p>Набор рядов с несколькими отсчётами у каждого. Пример: <code>orders_queue_depth[10s]</code>.</p><code>api-a → 9, 10, 4, 5, 6</code></div>
               <div class="gl"><b>Окно</b><p>Промежуток перед временем вычисления. Пример: десять секунд.</p><code>(T − 10s, T]</code></div>
-              <div class="gl"><b>Время вычисления</b><p>Момент, относительно которого выбираются отсчёты. Он задаёт правую границу.</p><code>T = 16:31:49.987</code></div>
+              <div class="gl"><b>Время вычисления</b><p>Момент, относительно которого выбираются отсчёты. Он задаёт правую границу.</p><code>T = 17:00:31</code></div>
               <div class="gl"><b>Scrape interval</b><p>Период опроса цели. Он влияет на число точек внутри окна.</p><code>10s / 2s = 5</code></div>
+              <div class="gl"><b>Matcher</b><p>Условие по метке, которое оставляет подходящие ряды.</p><code>{replica="api-a"} → 1 ряд</code></div>
+              <div class="gl"><b>Unix timestamp</b><p>Время в секундах от начала эпохи Unix. Оно сопровождает каждый отсчёт.</p><code>1796738421.18 → 17:00:21.180 MSK</code></div>
+              <div class="gl"><b>Instant query</b><p>Одно вычисление выражения в заданный момент. Table использует этот режим.</p><code>T → matrix</code></div>
+              <div class="gl"><b>Range query</b><p>Повторные вычисления между началом и концом интервала. Graph использует этот режим.</p><code>start → step → end</code></div>
               <div class="gl"><b>Matrix</b><p>Имя range-vector результата в HTTP API Prometheus.</p><code>metric + values[]</code></div>
             </div>
             <h3>Источники и проверка</h3>
@@ -806,18 +957,23 @@
         const root = document.getElementById("window-lab-42");
         if (!root) return;
         const samples = [
-          { offset: -20, time: "16:31:29.987", value: 9 },
-          { offset: -18, time: "16:31:31.987", value: 10 },
-          { offset: -16, time: "16:31:33.987", value: 4 },
-          { offset: -14, time: "16:31:35.987", value: 5 },
-          { offset: -12, time: "16:31:37.987", value: 6 },
-          { offset: -10, time: "16:31:39.987", value: 7 },
-          { offset: -8, time: "16:31:41.987", value: 8 },
-          { offset: -6, time: "16:31:43.987", value: 9 },
-          { offset: -4, time: "16:31:45.987", value: 10 },
-          { offset: -2, time: "16:31:47.987", value: 4 },
-          { offset: 0, time: "16:31:49.987", value: 5 },
+          { offset: -21.820, time: "17:00:09.180", value: 10 },
+          { offset: -19.820, time: "17:00:11.180", value: 4 },
+          { offset: -17.819, time: "17:00:13.181", value: 5 },
+          { offset: -15.821, time: "17:00:15.179", value: 6 },
+          { offset: -13.820, time: "17:00:17.180", value: 7 },
+          { offset: -11.820, time: "17:00:19.180", value: 8 },
+          { offset: -9.820, time: "17:00:21.180", value: 9 },
+          { offset: -7.819, time: "17:00:23.181", value: 10 },
+          { offset: -5.820, time: "17:00:25.180", value: 4 },
+          { offset: -3.821, time: "17:00:27.179", value: 5 },
+          { offset: -1.819, time: "17:00:29.181", value: 6 },
         ];
+        const leftTimes = {
+          6: "17:00:25.000",
+          10: "17:00:21.000",
+          20: "17:00:11.000",
+        };
         const get = (role) => root.querySelector('[data-role="' + role + '"]');
         const track = get("track");
         const expression = get("expression");
@@ -827,16 +983,18 @@
         const left = get("left");
         function render(duration) {
           const chosen = samples.filter((sample) => sample.offset > -duration && sample.offset <= 0);
-          const boundary = samples.find((sample) => sample.offset === -duration);
+          const outside = samples.filter((sample) => sample.offset <= -duration);
+          const nearestOutside = outside[outside.length - 1];
           track.innerHTML = samples.map((sample) => {
-            const state = sample.offset === -duration ? "is-boundary" : sample.offset > -duration ? "is-selected" : "is-outside";
-            return '<span class="timeline__sample ' + state + '"><output>' + sample.value + '</output><i aria-hidden="true"></i><small>' + sample.offset + 's</small></span>';
+            let state = sample.offset > -duration ? "is-selected" : "is-outside";
+            if (sample === nearestOutside) state += " is-nearest-outside";
+            return '<span class="timeline__sample ' + state + '"><output>' + sample.value + '</output><i aria-hidden="true"></i><small>' + sample.offset.toFixed(2) + 's</small></span>';
           }).join("");
           expression.textContent = 'orders_queue_depth{replica="api-a"}[' + duration + 's]';
           interval.textContent = "(−" + duration + "s, 0s]";
           count.textContent = String(chosen.length);
           values.textContent = chosen.map((sample) => sample.value).join(" → ");
-          left.textContent = boundary ? boundary.time : "граница";
+          left.textContent = leftTimes[duration];
           track.setAttribute("aria-label", "Окно " + duration + " секунд содержит " + chosen.length + " отсчётов: " + chosen.map((sample) => sample.value).join(", "));
           root.querySelectorAll("button[data-window]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.window) === duration)));
         }
