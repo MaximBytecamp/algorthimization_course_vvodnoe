@@ -62,7 +62,7 @@
 
   function updateProgress() {
     const count = filled();
-    $('progress-text').textContent = `${count} из ${total} заданий заполнено`;
+    $('progress-text').textContent = `Заполнено ${count} из ${total}`;
     $('progress-bar').style.width = `${count / total * 100}%`;
     $('storage-status').textContent = canSave ? 'Ответы сохраняются в этом браузере.' : 'Автосохранение недоступно. Скачайте отчёт перед закрытием страницы.';
     for (const letter of letters) {
@@ -74,17 +74,17 @@
 
   function renderSidebar(letter) {
     $('case-nav').innerHTML = letters.map((item, index) =>
-      `<button type="button" data-view="${item.id}" aria-current="${state.view === item.id ? 'step' : 'false'}"><span class="nav-number">${index + 1}</span><span>${item.title}</span><span class="nav-state" id="count-${item.id}"></span></button>`
+      `<button type="button" class="letter-tab" data-view="${item.id}" aria-current="${state.view === item.id ? 'step' : 'false'}"><span class="mail-icon" aria-hidden="true"></span><span>${index + 1}. ${item.title}</span><span class="nav-state" id="count-${item.id}"></span></button>`
     ).join('') + (state.submitted ? `<button type="button" data-view="results" aria-current="${state.view === 'results' ? 'step' : 'false'}">Рецензия</button>` : '');
 
     $('brief-view').innerHTML = letter
-      ? `<section class="brief-card"><p class="section-label">${letter.from}</p><h3>Письмо из библиотеки</h3><p>${letter.brief}</p></section>
-         <details class="hint"><summary>Подсказка к письму</summary><p>${letter.hint}</p>
+      ? `<section class="brief-card"><h3>${letter.from}</h3><p>${letter.brief}</p></section>
+         <details class="hint"><summary>Подсказка</summary><p>${letter.hint}</p>
          ${letter.id === 'predict' ? `<p>После <code>book = Book("Git")</code> и <code>books = [book]</code> обе ссылки ведут к одной книге.</p>
            <dl class="reference-map"><dt><code>book</code></dt><dd>→ <code>Book("Git")</code></dd>
            <dt><code>books[0]</code></dt><dd>→ тот же экземпляр</dd></dl>` : ''}
          <a href="${letter.theory}" target="_blank" rel="noopener">Открыть главу справочника</a></details>`
-      : '<section class="brief-card"><h3>Рецензия готова</h3><p>Скачайте отчёт и передайте его преподавателю.</p></section>';
+      : '';
     updateProgress();
   }
 
@@ -113,11 +113,11 @@
     </article>`).join('');
     if (letter.id !== 'review') return groups;
     return `<dl class="contract" aria-label="Ожидаемые записи журнала в первом примере">
-      <div><dt>Ира</dt><dd>1 книга после выдачи</dd></div>
-      <div><dt>Мира</dt><dd>0 книг после выдачи Ире</dd></div>
+      <div><dt>Ира</dt><dd>1 книга</dd></div>
+      <div><dt>Мира</dt><dd>0 книг</dd></div>
     </dl>` + groups + `<section class="reflection">
       <label class="field-label" for="comment">Комментарий к ревью</label>
-      <p class="helper">Объясните, почему первую ошибку исправляют в <code>__init__</code>, а вторую в <code>borrow</code>. Комментарий попадёт в отчёт.</p>
+      <p class="helper">Коротко напишите, где создавался список в каждом примере и что нужно исправить.</p>
       <textarea id="comment" maxlength="1200" ${state.submitted ? 'readonly' : ''}>
 ${escape(state.comment)}</textarea>
     </section>`;
@@ -125,7 +125,7 @@ ${escape(state.comment)}</textarea>
 
   function checkMarkup(result) {
     if (!result) return '';
-    if (result.fatal) return `<p class="result-check">Запуск завершился с ошибкой</p><pre class="output">${escape(result.fatal)}</pre>`;
+    if (result.fatal) return `<p class="result-check">Ошибка запуска</p><pre class="output">${escape(result.fatal)}</pre>`;
     const rows = result.results ?? [];
     return `<p class="check-count">Пройдено ${rows.filter(([, ok]) => ok).length} из ${rows.length} проверок</p>
       <ul class="check-list">${rows.map(([, ok, title, detail]) =>
@@ -136,8 +136,8 @@ ${escape(state.comment)}</textarea>
 
   function methodMarkup() {
     return `<article class="task method-task">
-      <h3>${total}. Реализуйте <code>return_book</code></h3>
-      <p>Параметр <code>book</code> получает экземпляр <code>Book</code>. Проверьте, числится ли этот экземпляр у читателя.</p>
+      <h3>${total}. Напишите <code>return_book</code></h3>
+      <p>Метод получает книгу <code>book</code>. У двух экземпляров может быть одинаковое название. Найдите в списке переданный объект.</p>
       <dl class="contract">
         <div><dt>Книга есть в <code>self.books</code></dt><dd>Удалите эту книгу и верните <code>True</code>.</dd></div>
         <div><dt>Книги нет в <code>self.books</code></dt><dd>Сохраните список и верните <code>False</code>.</dd></div>
@@ -148,7 +148,7 @@ ${escape(state.comment)}</textarea>
         <textarea id="method-body" aria-describedby="method-help" spellcheck="false" autocapitalize="off" maxlength="4000" ${state.submitted ? 'readonly' : ''}>
 ${escape(state.body)}</textarea>
       </div>
-      <p id="method-help" class="helper">Введите строки внутри метода. Для вложенных блоков используйте четыре пробела. При первом запуске Python загружается из интернета.</p>
+      <p id="method-help" class="helper">Введите код под заголовком метода. Для отступа внутри <code>if</code> используйте четыре пробела.</p>
       ${state.submitted ? '' : '<button id="run-python" class="button button-secondary" type="button">Запустить проверки</button>'}
       <p id="run-status" class="helper" role="status"></p><div id="run-results">${checkMarkup(state.check?.result)}</div>
     </article>`;
@@ -172,18 +172,18 @@ ${escape(state.body)}</textarea>
       `<h3>${letter.title}</h3>` + letter.groups.map(group => `<article class="result-item">
         <h4>${group.title}</h4>
         ${group.tasks.map(task => `<div class="question-review">
-          <p><strong>${tasks.indexOf(task) + 1}. ${task.title}</strong> · <span class="${correct(task) ? 'result-ok' : 'result-check'}">${correct(task) ? 'Верно' : 'Нужно повторить'}</span></p>
+          <p><strong>${tasks.indexOf(task) + 1}. ${task.title}</strong> · <span class="${correct(task) ? 'result-ok' : 'result-check'}">${correct(task) ? 'Верно' : 'Неверно'}</span></p>
           <p class="student-answer">Ваш ответ: ${escape(state.answers[task.id] || 'нет ответа')}</p>
           <p>Верный ответ: <strong>${escape(task.answer)}</strong></p><p>${task.explain}</p>
         </div>`).join('')}
       </article>`).join('')
     ).join('');
-    return `<header class="case-header"><h2 tabindex="-1" id="case-heading">Рецензия</h2><p>Ответы зафиксированы. Ниже приведены результаты и решения.</p></header>
+    return `<header class="case-header"><h2 tabindex="-1" id="case-heading">Рецензия</h2></header>
       <div class="result-summary"><div><p class="score">${score} / ${total}</p><p class="score-label">баллов</p></div><ul>${perLetter}</ul></div>
       <section class="result-section">${review}
         <h3>Метод возврата</h3>
-        ${state.check ? checkMarkup(state.check.result) : '<p>Для сданного кода нет результата запуска.</p>'}
-        <p>В этом решении ветка отказа завершается до удаления. При успешном возврате <code>remove</code> убирает из списка переданный экземпляр.</p>
+        ${state.check ? checkMarkup(state.check.result) : '<p>Код сдан без проверки.</p>'}
+        <p>Если книги нет в списке, метод сразу возвращает <code>False</code>. Иначе <code>remove</code> удаляет книгу, после чего метод возвращает <code>True</code>.</p>
         <div class="code-wrap">${code(signature + '\n' + solution.split('\n').map(line => '    ' + line).join('\n'))}</div>
       </section>
       <div class="result-actions"><button id="export-report" class="button button-primary" type="button">Скачать отчёт .md</button><button id="retry-button" class="button button-secondary" type="button">Новая попытка</button></div>`;
@@ -264,7 +264,7 @@ ${escape(state.body)}</textarea>
     if (running || state.submitted || !state.body.trim()) return;
     const source = state.body;
     running = true;
-    runStatus = 'Запускаются проверки Python…';
+    runStatus = 'Запуск Python…';
     renderRunStatus();
     const result = await runInFrame(source);
     running = false;
@@ -273,7 +273,7 @@ ${escape(state.body)}</textarea>
       runStatus = '';
       save();
     } else {
-      runStatus = 'Код изменился. Запустите проверки для текущей версии.';
+      runStatus = 'Код изменился. Запустите проверку ещё раз.';
     }
     renderRunStatus();
   }
@@ -285,9 +285,9 @@ ${escape(state.body)}</textarea>
       return;
     }
     const missing = total - filled();
-    $('missing-summary').textContent = missing ? `Пропущено заданий: ${missing}.` : `Заполнены все ${total} заданий.`;
+    $('missing-summary').textContent = missing ? `Без ответа: ${missing} из ${total}.` : `Заполнены все ${total} заданий.`;
     $('check-summary').textContent = passed() ? 'Метод прошёл все проверки.'
-      : state.check ? 'Метод не прошёл все проверки.' : 'Для текущего кода нет результата запуска.';
+      : state.check ? 'Есть непройденные проверки.' : 'Проверка кода не запускалась.';
     $('submit-dialog').showModal();
   }
 
@@ -299,7 +299,7 @@ ${escape(state.body)}</textarea>
       for (const group of letter.groups) {
         lines.push(`### ${group.title}`, '');
         for (const task of group.tasks) {
-          lines.push(`- ${tasks.indexOf(task) + 1}. ${task.title}. Ответ: ${state.answers[task.id] || 'нет ответа'}. ${correct(task) ? 'Верно.' : 'Нужно повторить.'}`);
+          lines.push(`- ${tasks.indexOf(task) + 1}. ${task.title}. Ответ: ${state.answers[task.id] || 'нет ответа'}. ${correct(task) ? 'Верно.' : 'Неверно.'}`);
         }
         lines.push('');
       }
@@ -313,7 +313,7 @@ ${escape(state.body)}</textarea>
     if (result?.results) {
       for (const [, ok, title, detail] of result.results) lines.push(`- ${title}: ${ok ? 'пройдено' : detail}`);
     } else {
-      lines.push(result?.fatal || 'Для сданного кода нет результата запуска.');
+      lines.push(result?.fatal || 'Код сдан без проверки.');
     }
     return lines.join('\n') + '\n';
   }
@@ -332,6 +332,10 @@ ${escape(state.body)}</textarea>
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.dataset.open) {
+      state.started = true;
+      return go(button.dataset.open);
+    }
     if (button.dataset.view) return go(button.dataset.view);
     switch (button.id) {
       case 'start-button':
@@ -373,7 +377,7 @@ ${escape(state.body)}</textarea>
     } else if (input.id === 'method-body') {
       state.body = input.value;
       state.check = null;
-      runStatus = running ? 'Проверяется предыдущая версия кода…' : 'Запустите проверки для текущей версии.';
+      runStatus = running ? 'Проверяется предыдущая версия кода…' : '';
       renderRunStatus();
     } else return;
     save();
