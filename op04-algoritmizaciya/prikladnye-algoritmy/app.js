@@ -7,6 +7,7 @@
     ['catalog','Каталог товаров','Поиск похожих названий, очистка карточек и лидеры продаж.'],
     ['prices','Цены и скидки','Точное округление, распределение суммы и выбор ценового диапазона.'],
     ['payments','Платежи и операции','Проверка реквизитов, сверка и поиск повторных списаний.'],
+    ['finance','Финансы и риск','Проценты, кредитные графики, денежные потоки, доходность и оценка потерь.'],
     ['warehouse','Склад и остатки','Выбор партии, сроки годности и момент пополнения запасов.'],
     ['orders','Заказы и комплектация','Упаковка, приоритет обработки и объединение в партии.'],
     ['delivery','Доставка и расписания','Работа с интервалами и распределение задач между исполнителями.'],
@@ -24,9 +25,34 @@
     ['concurrency','Конкурентные обновления','Защита данных, объединение изменений и задержка частых событий.']
   ].map(([id,title,description]) => ({ id,title,description }));
 
+  const categoryProfiles = {
+    databases: profile(['СУБД','поисковые индексы','аналитические хранилища','ETL'], 'ключи, строки таблиц или отсортированные потоки', 'найденные записи, соединённые строки или упорядоченный результат'),
+    cache: profile(['backend-сервисы','CDN','мобильные приложения','вычислительные сервисы'], 'ключ запроса, сохранённое значение и время жизни', 'готовый ответ из кэша или решение о пересчёте'),
+    catalog: profile(['интернет-магазины','маркетплейсы','PIM-системы','поиск по товарам'], 'названия, артикулы, признаки и статистика продаж', 'нормализованные карточки, совпадения или рейтинг товаров'),
+    prices: profile(['биллинг','кассовые системы','тарифы','программы лояльности'], 'денежные значения, доли и ценовые границы', 'точная сумма, распределённая скидка или выбранный тариф'),
+    payments: profile(['эквайринг','банковские системы','финтех','бухгалтерская сверка'], 'реквизиты, суммы, идентификаторы и время операций', 'результат проверки, список расхождений или признак повтора'),
+    finance: profile(['банковские продукты','инвестиционные сервисы','казначейство','риск-аналитика'], 'денежные потоки, ставки, сроки, сделки и исторические доходности', 'график платежей, стоимость потока, доходность, прибыль или оценка риска'),
+    warehouse: profile(['WMS','розничные сети','производство','аптеки'], 'партии, остатки, даты поступления и сроки годности', 'выбранная партия или решение о пополнении'),
+    orders: profile(['OMS','фулфилмент','службы комплектации','производственные задания'], 'заказы, приоритеты, размеры и признаки группировки', 'очередь обработки, упаковка или набор партий'),
+    delivery: profile(['курьерские сервисы','календарные системы','диспетчеризация','службы поддержки'], 'временные интервалы, исполнители и заявки', 'расписание, объединённые интервалы или назначение исполнителя'),
+    analytics: profile(['BI','продуктовая аналитика','финансовые отчёты','эксперименты'], 'ряды чисел, события и измерения', 'сглаженная метрика, период, процентиль или агрегат'),
+    text: profile(['полнотекстовый поиск','модерация','редакторы','обработка документов'], 'строка, шаблон или набор текстовых признаков', 'позиции совпадений, ключи или оценка похожести'),
+    images: profile(['графические редакторы','печать','встроенная графика','обработка фотографий'], 'координаты, пиксели и значения яркости', 'линия, окружность или преобразованное изображение'),
+    security: profile(['авторизация','защита API','хранение паролей','контроль целостности'], 'секреты, сообщения, токены или поток запросов', 'результат проверки, подпись, хеш или решение о доступе'),
+    integration: profile(['обмен между сервисами','импорт данных','CRM','потоковая доставка'], 'события и записи из нескольких систем', 'одна обработка, найденные соответствия или выборка'),
+    recommendations: profile(['ленты контента','каталоги','реклама','персональные подборки'], 'признаки объектов, веса и история действий', 'оценка, порядок выдачи или случайная перестановка'),
+    api: profile(['backend API','мобильные клиенты','микросервисы','внешние интеграции'], 'HTTP-запросы, курсоры, версии ответа и ошибки', 'страница данных, пакет запросов или решение о повторе'),
+    jobs: profile(['воркеры','очереди сообщений','планировщики','обработка медиа'], 'задачи, приоритеты, сроки и число попыток', 'следующая задача, повтор или запись в очереди ошибок'),
+    streams: profile(['телеметрия','событийная аналитика','IoT','онлайн-агрегация'], 'непрерывный поток значений с временем', 'текущий агрегат без повторного чтения всей истории'),
+    files: profile(['хранилища файлов','резервное копирование','передача данных','форматы изображений'], 'байты, блоки или последовательности близких значений', 'сжатое представление, дельты или контрольные хеши'),
+    monitoring: profile(['APM','инфраструктурный мониторинг','алерты','контроль качества'], 'последовательность измерений и пороги', 'сглаженная метрика, состояние тревоги или найденный выброс'),
+    concurrency: profile(['совместное редактирование','транзакционные сервисы','интерфейсы','многопоточные программы'], 'несколько версий, событий или операций над одним состоянием', 'согласованное обновление, конфликт или один отложенный вызов')
+  };
+
   const step = (title, text) => ({ title, text });
   const visual = (type, items, note, cols) => ({ type, items, note, cols });
   const algorithm = (id, category, name, scenario, useful, complexity, steps, code, picture) => ({ id,category,name,scenario,useful,complexity,steps,code,picture });
+  function profile(areas, input, output) { return { areas, input, output }; }
 
   const algorithms = [
     algorithm('hash-lookup','databases','Хеш-таблица',
@@ -1004,7 +1030,353 @@ def update_record(record, expected_version, changes):
         if next_time is None or next_time - timestamp >= delay:
             result.append(timestamp + delay)
     return result`,
-      visual('timeline',['к','ка','кат','ката','запуск'],'Обработка начинается после паузы, а не после каждой клавиши.'))
+      visual('timeline',['к','ка','кат','ката','запуск'],'Обработка начинается после паузы, а не после каждой клавиши.')),
+
+    algorithm('nested-loop-join','databases','Соединение вложенными циклами',
+      'Добавление данных клиента к каждому заказу, когда одна из таблиц невелика.',
+      'Для каждой строки первого набора проверяются строки второго. Индекс по ключу сокращает внутренний поиск до одного обращения.',
+      'Без индекса — O(n·m), с индексом — около O(n log m) или O(n).',
+      [step('Взять заказ','Внешний цикл выбирает очередную строку заказов.'),step('Найти клиента','Внутренний поиск сравнивает customer_id или обращается к индексу.'),step('Собрать строку','Поля заказа и найденного клиента объединяются в результат.')],
+`def nested_loop_join(orders, customers):
+    result = []
+    for order in orders:
+        for customer in customers:
+            if order["customer_id"] == customer["id"]:
+                result.append({**order, "name": customer["name"]})
+                break
+    return result`,
+      visual('compare',['заказ 7 → клиент 2','заказ 8 → клиент 1','заказ 9 → клиент 2'],'Каждый заказ получает данные строки с совпавшим ключом.')),
+
+    algorithm('hash-join','databases','Хеш-соединение',
+      'Соединение большой таблицы заказов со справочником клиентов по идентификатору.',
+      'Меньший набор превращается в хеш-таблицу. Строки второго набора находят пару одним обращением по ключу.',
+      'В среднем — O(n + m), дополнительная память — O(min(n,m)).',
+      [step('Выбрать меньший набор','Справочник клиентов используется для построения таблицы.'),step('Построить хеш','Ключ customer_id указывает на строку клиента.'),step('Пройти второй набор','Каждый заказ получает совпавшую запись по ключу.')],
+`def hash_join(orders, customers):
+    by_id = {customer["id"]: customer for customer in customers}
+    return [
+        {**order, "name": by_id[order["customer_id"]]["name"]}
+        for order in orders
+        if order["customer_id"] in by_id
+    ]`,
+      visual('slots',['id 1','id 2','id 3','id 4'],'Хеш-таблица направляет заказ к клиенту по идентификатору.')),
+
+    algorithm('merge-join','databases','Соединение слиянием',
+      'Соединение двух уже отсортированных выгрузок по customer_id.',
+      'Два указателя движутся по наборам слева направо. Меньший ключ продвигается, а равные ключи образуют пару.',
+      'После сортировки проход занимает O(n + m), дополнительная память — O(1).',
+      [step('Поставить два указателя','Оба набора открываются на первых строках.'),step('Сравнить ключи','Указатель набора с меньшим ключом сдвигается вправо.'),step('Соединить равные','При равенстве ключей строки попадают в результат.')],
+`def merge_join(left, right):
+    result, i, j = [], 0, 0
+    while i < len(left) and j < len(right):
+        if left[i][0] < right[j][0]:
+            i += 1
+        elif left[i][0] > right[j][0]:
+            j += 1
+        else:
+            key = left[i][0]
+            left_group, right_group = [], []
+            while i < len(left) and left[i][0] == key:
+                left_group.append(left[i])
+                i += 1
+            while j < len(right) and right[j][0] == key:
+                right_group.append(right[j])
+                j += 1
+            result.extend((a, b) for a in left_group for b in right_group)
+    return result`,
+      visual('flow',['1 < 2','2 = 2','4 > 3','4 = 4'],'Указатели проходят отсортированные ключи один раз.')),
+
+    algorithm('circuit-breaker','api','Circuit Breaker',
+      'Временная остановка запросов к сервису, который подряд возвращает ошибки.',
+      'После порога ошибок цепь открывается и запросы завершаются сразу. Через паузу один пробный вызов проверяет восстановление.',
+      'Обработка результата запроса — O(1), память — O(1).',
+      [step('Считать ошибки','Последовательные сбои увеличивают счётчик.'),step('Открыть цепь','После порога новые вызовы временно не отправляются.'),step('Проверить восстановление','Пробный успешный запрос возвращает цепь в рабочее состояние.')],
+`class CircuitBreaker:
+    def __init__(self, limit=3, cooldown=30):
+        self.limit = limit
+        self.cooldown = cooldown
+        self.failures = 0
+        self.open = False
+        self.opened_at = None
+
+    def allow(self, now):
+        return not self.open or now - self.opened_at >= self.cooldown
+
+    def record(self, success, now):
+        if success:
+            self.failures, self.open, self.opened_at = 0, False, None
+        else:
+            self.failures += 1
+            if self.failures >= self.limit:
+                self.open, self.opened_at = True, now`,
+      visual('flow',['закрыт','ошибка 1','ошибка 2','открыт'],'После порога запросы перестают поступать в неисправный сервис.')),
+
+    algorithm('etag-validation','api','Условный запрос по ETag',
+      'Получение ответа только после изменения товара или документа на сервере.',
+      'Сервер выдаёт отпечаток версии. Клиент отправляет его в следующем запросе и получает данные только при несовпадении.',
+      'Сравнение отпечатка — O(1); вычисление зависит от способа формирования ETag.',
+      [step('Получить ETag','Ответ содержит идентификатор текущей версии ресурса.'),step('Отправить условие','Клиент передаёт сохранённый ETag в If-None-Match.'),step('Сравнить версии','Совпадение даёт 304, новая версия возвращается с телом ответа.')],
+`from hashlib import sha256
+
+def make_etag(content):
+    return sha256(content).hexdigest()[:16]
+
+def conditional_response(content, client_etag):
+    current = make_etag(content)
+    if current == client_etag:
+        return 304, current, b""
+    return 200, current, content`,
+      visual('compare',['ETag a7','If-None-Match a7','304','ETag b2 → 200'],'Тело ответа передаётся только после изменения версии.')),
+
+    algorithm('request-coalescing','api','Объединение одинаковых запросов',
+      'Один запрос к базе обслуживает несколько одновременных обращений за одним товаром.',
+      'Первый вызов запускает загрузку. Остальные подписываются на тот же ожидающий результат вместо создания новых загрузок.',
+      'Проверка активного ключа — в среднем O(1), память — O(k) активных ключей.',
+      [step('Построить ключ','Путь и параметры образуют идентификатор операции.'),step('Проверить активную загрузку','Совпавший ключ присоединяется к уже запущенной работе.'),step('Раздать результат','После завершения один ответ получают все ожидающие вызовы.')],
+`pending = {}
+
+def begin_request(key, subscriber):
+    if key in pending:
+        pending[key].append(subscriber)
+        return False
+    pending[key] = [subscriber]
+    return True
+
+def finish_request(key, value):
+    return [(subscriber, value) for subscriber in pending.pop(key, [])]`,
+      visual('flow',['клиент A','одна загрузка','клиент B','общий ответ'],'Одинаковые обращения разделяют один результат.')),
+
+    algorithm('delayed-job-queue','jobs','Очередь отложенных задач',
+      'Отправка напоминания в заданный момент без постоянного просмотра всех задач.',
+      'Куча упорядочивает задачи по времени запуска. Рабочий процесс извлекает вершину, когда её время наступило.',
+      'Добавление и извлечение — O(log n), просмотр ближайшей задачи — O(1).',
+      [step('Записать время','Каждая задача получает timestamp запуска.'),step('Добавить в heap','Самая ранняя задача поднимается на вершину.'),step('Извлечь готовые','Задачи снимаются с вершины, пока их время не позже текущего.')],
+`from heapq import heappush, heappop
+
+queue = []
+
+def schedule(run_at, task):
+    heappush(queue, (run_at, task))
+
+def ready(now):
+    result = []
+    while queue and queue[0][0] <= now:
+        result.append(heappop(queue)[1])
+    return result`,
+      visual('timeline',['10:00','10:05','10:20','11:00'],'Ближайшее время запуска находится на вершине очереди.')),
+
+    algorithm('work-stealing','jobs','Work Stealing',
+      'Свободный обработчик забирает задачу у перегруженного обработчика.',
+      'У каждого обработчика есть deque. Свои задачи берутся справа, а свободный обработчик забирает старую задачу слева у соседа.',
+      'Операции с концами deque — O(1), поиск донора зависит от числа обработчиков.',
+      [step('Работать со своей очередью','Обработчик берёт последнюю локальную задачу.'),step('Обнаружить простой','Пустая очередь запускает поиск загруженного соседа.'),step('Забрать старую задачу','Задача снимается с противоположного конца чужой очереди.')],
+`from collections import deque
+
+def take_task(own, others):
+    if own:
+        return own.pop()
+    for queue in others:
+        if queue:
+            return queue.popleft()
+    return None
+
+workers = [deque(["A", "B"]), deque(), deque(["C"])]`,
+      visual('compare',['worker 1: A B','worker 2: пусто','B → worker 2'],'Свободный обработчик забирает старую задачу из соседней очереди.')),
+
+    algorithm('monotonic-window-max','streams','Максимум окна через монотонный deque',
+      'Поиск максимальной нагрузки за последние 60 измерений после каждого нового значения.',
+      'Deque хранит индексы в порядке убывания значений. Меньшие элементы справа удаляются, устаревший индекс удаляется слева.',
+      'Каждый элемент добавляется и удаляется не более одного раза: O(n).',
+      [step('Удалить меньшие значения','Они уже не станут максимумом, пока новое значение находится в окне.'),step('Добавить индекс','Новый элемент встаёт справа.'),step('Сдвинуть границу','Слева удаляется индекс, который вышел из окна.')],
+`from collections import deque
+
+def window_max(values, size):
+    queue, result = deque(), []
+    for i, value in enumerate(values):
+        while queue and values[queue[-1]] <= value:
+            queue.pop()
+        queue.append(i)
+        if queue[0] <= i - size:
+            queue.popleft()
+        if i >= size - 1:
+            result.append(values[queue[0]])
+    return result`,
+      visual('queue',['12','9','7','5'],'Первый элемент deque остаётся максимумом текущего окна.')),
+
+    algorithm('count-min-sketch','streams','Count-Min Sketch',
+      'Приближённый подсчёт частоты миллионов ключей при ограниченной памяти.',
+      'Несколько хеш-функций выбирают счётчики в разных строках таблицы. Оценкой служит минимальный из выбранных счётчиков.',
+      'Обновление и запрос — O(d), память — O(d·w) для d строк и w столбцов.',
+      [step('Вычислить несколько позиций','Каждая хеш-функция выбирает столбец в своей строке.'),step('Увеличить счётчики','При появлении ключа выбранные клетки увеличиваются.'),step('Взять минимум','Минимальный счётчик ограничивает влияние коллизий.')],
+`class CountMinSketch:
+    def __init__(self, width=100, depth=4):
+        self.width = width
+        self.rows = [[0] * width for _ in range(depth)]
+
+    def positions(self, key):
+        return [hash((seed, key)) % self.width for seed in range(len(self.rows))]
+
+    def add(self, key):
+        for row, column in zip(self.rows, self.positions(key)):
+            row[column] += 1
+
+    def estimate(self, key):
+        return min(row[column] for row, column in zip(self.rows, self.positions(key)))`,
+      visual('grid',[1,0,3,0,0,2,0,4,1,0,2,0],'Несколько строк счётчиков уменьшают влияние коллизий.',4)),
+
+    algorithm('hmac-signature','security','HMAC',
+      'Проверка, что webhook пришёл от сервиса с общим секретом и не изменился в пути.',
+      'Отправитель вычисляет код из сообщения и секретного ключа. Получатель повторяет вычисление и сравнивает подписи.',
+      'Время — O(n) по длине сообщения, дополнительная память — O(1).',
+      [step('Взять сообщение и секрет','Секрет заранее известен обеим сторонам.'),step('Вычислить HMAC','Хеш-функция обрабатывает ключ и тело сообщения.'),step('Сравнить подписи','Равенство подтверждает целостность и знание секрета отправителем.')],
+`import hashlib
+import hmac
+
+def sign(secret, body):
+    return hmac.new(secret, body, hashlib.sha256).hexdigest()
+
+def verify(secret, body, signature):
+    expected = sign(secret, body)
+    return hmac.compare_digest(expected, signature)`,
+      visual('flow',['тело запроса','секрет + SHA-256','подпись','сравнение'],'Получатель вычисляет подпись для полученного тела.')),
+
+    algorithm('pbkdf2-password','security','PBKDF2 для паролей',
+      'Хранение проверяемого отпечатка пароля вместо исходной строки.',
+      'Соль делает одинаковые пароли различными, а множество итераций повышает стоимость массового перебора.',
+      'Стоимость одной проверки задаётся числом итераций; память — O(1).',
+      [step('Создать соль','Для каждого пароля генерируется отдельный случайный набор байтов.'),step('Выполнить итерации','PBKDF2 многократно применяет псевдослучайную функцию.'),step('Сохранить параметры','В базе остаются соль, число итераций и полученный ключ.')],
+`import hashlib
+import hmac
+import os
+
+def hash_password(password, iterations=200_000):
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    return salt, iterations, digest
+
+def verify_password(password, saved):
+    salt, iterations, expected = saved
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    return hmac.compare_digest(actual, expected)`,
+      visual('flow',['пароль','соль','200 000 итераций','отпечаток'],'Проверка повторяет вычисление с сохранёнными параметрами.')),
+
+    algorithm('compound-interest','finance','Начисление сложных процентов',
+      'Расчёт будущей суммы вклада с ежемесячной капитализацией процентов.',
+      'Проценты каждого периода добавляются к остатку. Следующее начисление применяется уже к увеличенной сумме.',
+      'Расчёт по формуле — O(1), построение таблицы по периодам — O(n).',
+      [step('Перевести ставку','Годовая ставка преобразуется в ставку одного периода.'),step('Начислить проценты','Остаток умножается на единицу плюс ставка периода.'),step('Повторить периоды','Капитализация включает прошлые проценты в новую базу.')],
+`from decimal import Decimal, ROUND_HALF_EVEN
+
+def compound(principal, annual_rate, months):
+    monthly = Decimal(annual_rate) / Decimal("12")
+    amount = Decimal(principal) * (Decimal("1") + monthly) ** months
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+
+print(compound("100000", "0.12", 12))`,
+      visual('bars',[50,57,65,74,85,100],'База для процентов увеличивается после каждого периода.')),
+
+    algorithm('annuity-schedule','finance','Аннуитетный платёж',
+      'Расчёт постоянного ежемесячного платежа и остатка долга по кредиту.',
+      'Платёж остаётся одинаковым. Доля процентов уменьшается вместе с долгом, а доля погашения основного долга растёт.',
+      'Расчёт платежа — O(1), полный график на n месяцев — O(n).',
+      [step('Найти платёж','Ставка, срок и сумма подставляются в аннуитетную формулу.'),step('Начислить проценты','Проценты месяца считаются от текущего остатка.'),step('Погасить долг','Разность платежа и процентов уменьшает основной долг.')],
+`from decimal import Decimal
+
+def annuity_payment(principal, annual_rate, months):
+    debt = Decimal(principal)
+    rate = Decimal(annual_rate) / Decimal("12")
+    factor = (Decimal("1") + rate) ** months
+    return debt * rate * factor / (factor - Decimal("1"))
+
+def schedule(principal, annual_rate, months):
+    debt = Decimal(principal)
+    rate = Decimal(annual_rate) / Decimal("12")
+    payment = annuity_payment(principal, annual_rate, months)
+    rows = []
+    for month in range(1, months + 1):
+        interest = debt * rate
+        principal_part = payment - interest
+        debt -= principal_part
+        rows.append((month, payment, interest, max(debt, Decimal("0"))))
+    return rows`,
+      visual('compare',['проценты 60%','тело 40%','проценты 25%','тело 75%'],'Внутри постоянного платежа меняются доли процентов и долга.')),
+
+    algorithm('net-present-value','finance','Чистая приведённая стоимость NPV',
+      'Сравнение проекта с вложением сегодня и денежными поступлениями в следующие годы.',
+      'Каждый будущий поток делится на коэффициент дисконтирования. Приведённые суммы складываются с начальным вложением.',
+      'Для n денежных потоков — O(n), дополнительная память — O(1).',
+      [step('Задать ставку','Ставка отражает требуемую доходность одного периода.'),step('Дисконтировать потоки','Чем позже поступление, тем меньше его текущая стоимость.'),step('Сложить значения','Положительный итог показывает превышение приведённых поступлений над затратами.')],
+`def npv(rate, cash_flows):
+    return sum(
+        cash_flow / ((1 + rate) ** period)
+        for period, cash_flow in enumerate(cash_flows)
+    )
+
+flows = [-100_000, 30_000, 45_000, 50_000]
+print(round(npv(0.12, flows), 2))`,
+      visual('bars',[100,72,61,52],'Будущие поступления приводятся к стоимости текущего момента.')),
+
+    algorithm('irr-bisection','finance','Доходность IRR двоичным поиском',
+      'Поиск ставки, при которой приведённая стоимость денежных потоков становится равной нулю.',
+      'На выбранном интервале ставка делится пополам. Знак NPV определяет, в какой половине продолжать поиск.',
+      'Для точности ε требуется O(n log(range/ε)) операций.',
+      [step('Задать границы ставки','На концах интервала NPV должна иметь разные знаки.'),step('Проверить середину','Для средней ставки вычисляется NPV всех потоков.'),step('Сузить интервал','Остаётся половина, в которой сохраняется переход через ноль.')],
+`def npv(rate, cash_flows):
+    return sum(value / ((1 + rate) ** period)
+               for period, value in enumerate(cash_flows))
+
+def irr(cash_flows, low=-0.9, high=10.0, steps=100):
+    if npv(low, cash_flows) * npv(high, cash_flows) > 0:
+        raise ValueError("На границах нужен переход NPV через ноль")
+    for _ in range(steps):
+        middle = (low + high) / 2
+        if npv(low, cash_flows) * npv(middle, cash_flows) <= 0:
+            high = middle
+        else:
+            low = middle
+    return (low + high) / 2`,
+      visual('gauge',[15,48,67,61],'Интервал ставки сужается вокруг точки NPV = 0.')),
+
+    algorithm('fifo-portfolio','finance','FIFO-учёт стоимости активов',
+      'Расчёт прибыли при продаже акций из нескольких покупок по разным ценам.',
+      'Продажа сначала списывает количество из самой ранней покупки. Прибыль считается отдельно для каждой затронутой партии.',
+      'Каждая партия добавляется и удаляется один раз: O(n) для последовательности сделок.',
+      [step('Хранить покупки','Каждая партия содержит количество и цену приобретения.'),step('Списывать слева','Продажа уменьшает самую раннюю доступную партию.'),step('Считать прибыль','Для списанного количества берётся разность цены продажи и покупки.')],
+`from collections import deque
+
+lots = deque()
+
+def buy(quantity, price):
+    lots.append([quantity, price])
+
+def sell(quantity, price):
+    profit = 0
+    while quantity:
+        available, cost = lots[0]
+        taken = min(quantity, available)
+        profit += taken * (price - cost)
+        lots[0][0] -= taken
+        quantity -= taken
+        if lots[0][0] == 0:
+            lots.popleft()
+    return profit`,
+      visual('queue',['100 × 90 ₽','50 × 105 ₽','продажа 120 × 130 ₽'],'Продажа использует раннюю партию и часть следующей.')),
+
+    algorithm('historical-var','finance','Исторический Value at Risk',
+      'Оценка порога дневного убытка по истории изменений стоимости портфеля.',
+      'Исторические убытки сортируются. Квантиль выбранного уровня показывает порог, который превышала заданная доля наблюдений.',
+      'Сортировка n наблюдений — O(n log n), выбор квантили после сортировки — O(1).',
+      [step('Получить убытки','Доходности переводятся в денежные изменения портфеля.'),step('Упорядочить историю','Убытки сортируются от меньшего к большему.'),step('Взять квантиль','Позиция уровня доверия задаёт исторический порог потерь.')],
+`from math import ceil
+
+def historical_var(losses, confidence=0.95):
+    ordered = sorted(losses)
+    index = max(0, ceil(confidence * len(ordered)) - 1)
+    return ordered[index]
+
+losses = [1200, 800, 4500, 900, 2100, 700, 1600]
+print(historical_var(losses, 0.95))`,
+      visual('bars',[12,18,22,28,35,48,100],'Квантиль выделяет порог в правой части распределения убытков.'))
   ];
 
   const categoryRoot = document.getElementById('category-root');
@@ -1018,6 +1390,14 @@ def update_record(record, expected_version, changes):
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   const categoryById = id => categories.find(item => item.id === id);
+  const algorithmCountLabel = count => {
+    const lastTwo = count % 100;
+    const last = count % 10;
+    if (lastTwo >= 11 && lastTwo <= 14) return `${count} алгоритмов`;
+    if (last === 1) return `${count} алгоритм`;
+    if (last >= 2 && last <= 4) return `${count} алгоритма`;
+    return `${count} алгоритмов`;
+  };
 
   function visualClass(item, index, active) {
     const classes = [];
@@ -1058,7 +1438,7 @@ def update_record(record, expected_version, changes):
       if (!items.length) return '';
       visibleCount += items.length;
       const cards = items.map(item => `<article class="algorithm-card"><button type="button" data-algorithm="${item.id}" aria-label="Открыть: ${escapeHtml(item.name)}"><div class="algorithm-card__visual">${renderVisual(item.picture)}</div><div class="algorithm-card__body"><small>${escapeHtml(category.title)}</small><strong>${escapeHtml(item.name)}</strong><p>${escapeHtml(item.scenario)}</p><em>Открыть разбор →</em></div></button></article>`).join('');
-      return `<section class="domain-section" data-domain="${category.id}"><header class="domain-head"><span class="domain-head__num">${String(index + 1).padStart(2,'0')}</span><div><h2>${escapeHtml(category.title)}</h2><p>${escapeHtml(category.description)}</p></div><span class="domain-head__count">${items.length} алгоритма</span></header><div class="algorithm-grid">${cards}</div></section>`;
+      return `<section class="domain-section" data-domain="${category.id}"><header class="domain-head"><span class="domain-head__num">${String(index + 1).padStart(2,'0')}</span><div><h2>${escapeHtml(category.title)}</h2><p>${escapeHtml(category.description)}</p></div><span class="domain-head__count">${algorithmCountLabel(items.length)}</span></header><div class="algorithm-grid">${cards}</div></section>`;
     }).join('');
     categoryRoot.innerHTML = sections || '<p class="empty-state">По этому запросу алгоритмы не найдены.</p>';
     status.textContent = `Показано: ${visibleCount} из ${algorithms.length}`;
@@ -1081,10 +1461,14 @@ def update_record(record, expected_version, changes):
     if (!openedAlgorithm) return;
     openedStep = 0;
     const category = categoryById(openedAlgorithm.category);
+    const profile = categoryProfiles[openedAlgorithm.category];
     document.getElementById('dialog-category').textContent = category.title;
     document.getElementById('dialog-title').textContent = openedAlgorithm.name;
     document.getElementById('dialog-scenario').textContent = openedAlgorithm.scenario;
     document.getElementById('dialog-useful').textContent = openedAlgorithm.useful;
+    document.getElementById('dialog-areas').innerHTML = profile.areas.map(area => `<span>${escapeHtml(area)}</span>`).join('');
+    document.getElementById('dialog-input').textContent = profile.input;
+    document.getElementById('dialog-output').textContent = profile.output;
     document.getElementById('dialog-complexity').textContent = openedAlgorithm.complexity;
     document.getElementById('dialog-code').textContent = openedAlgorithm.code;
     document.getElementById('copy-code').textContent = 'Копировать';
