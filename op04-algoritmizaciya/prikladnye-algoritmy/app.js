@@ -2073,17 +2073,16 @@ print(throttle([(0, "a"), (10, "b"), (20, "c"), (60, "d")], 50))`,
       visual('queue',['0 мс ✓','10 мс','20 мс','60 мс ✓'],'Из серии частых событий выполняется не больше одного за интервал.'))
   ];
 
+  window.AppliedAlgorithms = Object.freeze({ categories, categoryProfiles, algorithms });
+
   const categoryRoot = document.getElementById('category-root');
+  if (!categoryRoot) return;
   const filterRoot = document.getElementById('category-filters');
   const searchInput = document.getElementById('algorithm-search');
   const status = document.getElementById('catalog-status');
-  const dialog = document.getElementById('algorithm-dialog');
   let activeCategory = 'all';
-  let openedAlgorithm = null;
-  let openedStep = 0;
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
-  const categoryById = id => categories.find(item => item.id === id);
   const algorithmCountLabel = count => {
     const lastTwo = count % 100;
     const last = count % 10;
@@ -2131,43 +2130,11 @@ print(throttle([(0, "a"), (10, "b"), (20, "c"), (60, "d")], 50))`,
       const items = algorithms.filter(item => item.category === category.id && (!query || `${item.name} ${item.scenario} ${item.useful}`.toLocaleLowerCase('ru').includes(query)));
       if (!items.length) return '';
       visibleCount += items.length;
-      const cards = items.map(item => `<article class="algorithm-card"><button type="button" data-algorithm="${item.id}" aria-label="Открыть: ${escapeHtml(item.name)}"><div class="algorithm-card__visual">${renderVisual(item.picture)}</div><div class="algorithm-card__body"><small>${escapeHtml(category.title)}</small><strong>${escapeHtml(item.name)}</strong><p>${escapeHtml(item.scenario)}</p><em>Открыть разбор →</em></div></button></article>`).join('');
+      const cards = items.map(item => `<article class="algorithm-card"><a href="algorithm.html?id=${encodeURIComponent(item.id)}" aria-label="Открыть отдельную страницу: ${escapeHtml(item.name)}"><div class="algorithm-card__visual">${renderVisual(item.picture)}</div><div class="algorithm-card__body"><small>${escapeHtml(category.title)}</small><strong>${escapeHtml(item.name)}</strong><p>${escapeHtml(item.scenario)}</p><em>Читать разбор →</em></div></a></article>`).join('');
       return `<section class="domain-section" data-domain="${category.id}"><header class="domain-head"><span class="domain-head__num">${String(index + 1).padStart(2,'0')}</span><div><h2>${escapeHtml(category.title)}</h2><p>${escapeHtml(category.description)}</p></div><span class="domain-head__count">${algorithmCountLabel(items.length)}</span></header><div class="algorithm-grid">${cards}</div></section>`;
     }).join('');
     categoryRoot.innerHTML = sections || '<p class="empty-state">По этому запросу алгоритмы не найдены.</p>';
     status.textContent = `Показано: ${visibleCount} из ${algorithms.length}`;
-  }
-
-  function renderDialogStep() {
-    if (!openedAlgorithm) return;
-    const current = openedAlgorithm.steps[openedStep];
-    document.getElementById('dialog-visual').innerHTML = renderVisual(openedAlgorithm.picture, openedStep, true);
-    document.getElementById('step-number').textContent = `Шаг ${openedStep + 1} / ${openedAlgorithm.steps.length}`;
-    document.getElementById('step-title').textContent = current.title;
-    document.getElementById('step-text').textContent = current.text;
-    document.getElementById('step-prev').disabled = openedStep === 0;
-    document.getElementById('step-next').disabled = openedStep === openedAlgorithm.steps.length - 1;
-    document.getElementById('step-dots').innerHTML = openedAlgorithm.steps.map((_,index) => `<i class="${index === openedStep ? 'is-active' : ''}"></i>`).join('');
-  }
-
-  function openAlgorithm(id) {
-    openedAlgorithm = algorithms.find(item => item.id === id);
-    if (!openedAlgorithm) return;
-    openedStep = 0;
-    const category = categoryById(openedAlgorithm.category);
-    const profile = categoryProfiles[openedAlgorithm.category];
-    document.getElementById('dialog-category').textContent = category.title;
-    document.getElementById('dialog-title').textContent = openedAlgorithm.name;
-    document.getElementById('dialog-scenario').textContent = openedAlgorithm.scenario;
-    document.getElementById('dialog-useful').textContent = openedAlgorithm.useful;
-    document.getElementById('dialog-areas').innerHTML = profile.areas.map(area => `<span>${escapeHtml(area)}</span>`).join('');
-    document.getElementById('dialog-input').textContent = profile.input;
-    document.getElementById('dialog-output').textContent = profile.output;
-    document.getElementById('dialog-complexity').textContent = openedAlgorithm.complexity;
-    document.getElementById('dialog-code').textContent = openedAlgorithm.code;
-    document.getElementById('copy-code').textContent = 'Копировать';
-    renderDialogStep();
-    dialog.showModal();
   }
 
   filterRoot.addEventListener('click', event => {
@@ -2178,18 +2145,6 @@ print(throttle([(0, "a"), (10, "b"), (20, "c"), (60, "d")], 50))`,
     renderCatalog();
   });
   searchInput.addEventListener('input', renderCatalog);
-  categoryRoot.addEventListener('click', event => {
-    const button = event.target.closest('[data-algorithm]');
-    if (button) openAlgorithm(button.dataset.algorithm);
-  });
-  document.getElementById('step-prev').addEventListener('click', () => { if (openedStep > 0) { openedStep -= 1; renderDialogStep(); } });
-  document.getElementById('step-next').addEventListener('click', () => { if (openedAlgorithm && openedStep < openedAlgorithm.steps.length - 1) { openedStep += 1; renderDialogStep(); } });
-  document.getElementById('copy-code').addEventListener('click', async event => {
-    if (!openedAlgorithm) return;
-    try { await navigator.clipboard.writeText(openedAlgorithm.code); event.currentTarget.textContent = 'Скопировано'; }
-    catch { event.currentTarget.textContent = 'Выделите код вручную'; }
-  });
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 
   renderFilters();
   renderCatalog();
