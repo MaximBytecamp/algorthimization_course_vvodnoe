@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.4 Агрегации в PromQL · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .eyebrow a { color: inherit; text-decoration: none; }
+      .series-grid,
+      .rollup-flow,
+      .group-board,
+      .function-grid,
+      .label-matrix,
+      .rank-board,
+      .order-pipe {
+        display: grid;
+        gap: 10px;
+        margin: 22px 0;
+      }
+      .series-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .series-card,
+      .rollup-flow > div,
+      .group-board > div,
+      .function-grid > div,
+      .label-matrix > div,
+      .rank-board > div,
+      .order-pipe > div {
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .series-card b,
+      .rollup-flow b,
+      .group-board b,
+      .function-grid b,
+      .label-matrix b,
+      .rank-board b,
+      .order-pipe b {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--blue);
+      }
+      .series-card code,
+      .series-card span,
+      .rollup-flow code,
+      .rollup-flow span,
+      .group-board code,
+      .group-board span,
+      .function-grid code,
+      .function-grid span,
+      .label-matrix code,
+      .label-matrix span,
+      .rank-board code,
+      .rank-board span,
+      .order-pipe code,
+      .order-pipe span { display: block; }
+      .series-card output,
+      .group-board output,
+      .function-grid output,
+      .rank-board output {
+        display: block;
+        margin: 9px 0;
+        font: 700 24px/1 var(--mono);
+      }
+      .series-card span,
+      .rollup-flow span,
+      .group-board span,
+      .function-grid span,
+      .label-matrix span,
+      .rank-board span,
+      .order-pipe span { color: var(--ink-soft); font-size: 13px; }
+      .series-card[data-replica="b"] { border-color: var(--blue); background: var(--light); }
+      .rollup-flow { grid-template-columns: 1fr auto 1fr; align-items: stretch; }
+      .rollup-flow__op { display: grid; place-items: center; text-align: center; background: var(--tint) !important; }
+      .rollup-flow__op code { font-size: 18px; }
+      .group-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .group-board__math { font: 600 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+      .function-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .function-grid > div:nth-child(1) { border-color: var(--blue); background: var(--light); }
+      .label-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .label-matrix ul { margin: 10px 0 0; padding-left: 18px; }
+      .label-matrix li + li { margin-top: 6px; }
+      .rank-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rank-board > div { position: relative; padding-left: 54px; }
+      .rank-board > div::before {
+        position: absolute;
+        left: 14px;
+        top: 14px;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        background: var(--ink);
+        color: #fff;
+        font: 700 13px/1 var(--mono);
+      }
+      .rank-board > div:first-child::before { content: "1"; }
+      .rank-board > div:last-child::before { content: "2"; }
+      .graph-keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 16px 0 22px;
+      }
+      .graph-keys span {
+        padding: 7px 10px;
+        border: 1px solid var(--rule);
+        background: #fff;
+        font: 600 12px/1.3 var(--mono);
+      }
+      .graph-keys i { display: inline-block; width: 20px; height: 3px; margin-right: 7px; vertical-align: middle; background: var(--blue); }
+      .graph-keys span:nth-child(2) i { background: #5d8a52; }
+      .graph-keys span:nth-child(3) i { background: #b94a36; }
+      .order-pipe { grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
+      .order-pipe__arrow { display: grid; place-items: center; border: 0 !important; background: transparent !important; font: 700 24px/1 var(--mono); }
+      .order-pipe > div:first-child { border-color: #b94a36; background: #fff7f2; }
+      .order-pipe > div:last-child { border-color: var(--blue); background: var(--light); }
+      .agg-lab { margin: 22px 0; border: 2px solid var(--ink); background: #fff; }
+      .agg-lab__head { padding: 14px 16px; border-bottom: 1px solid var(--rule); background: var(--tint); }
+      .agg-lab__head b { display: block; margin-bottom: 4px; color: var(--blue); font: 600 10px/1.3 var(--pixel); letter-spacing: 1.2px; text-transform: uppercase; }
+      .agg-lab__head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+      .agg-lab__buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; }
+      .agg-lab button { padding: 8px 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 600 13px/1.35 var(--mono); cursor: pointer; }
+      .agg-lab button:hover,
+      .agg-lab button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .agg-lab__expr { margin: 14px 16px 0; padding: 12px 14px; border: 2px solid var(--ink); background: #0e1430; color: #e8ecf8; font: 500 14px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .agg-lab__body { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; padding: 16px; }
+      .agg-lab__body h3 { margin-top: 0; }
+      .agg-lab__input,
+      .agg-lab__output { min-width: 0; }
+      .agg-lab__rows { display: grid; gap: 6px; }
+      .agg-lab__row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--rule); }
+      .agg-lab__row code { overflow-wrap: anywhere; }
+      .agg-lab__row output { font: 700 14px/1 var(--mono); }
+      .agg-lab__bars { display: grid; gap: 10px; }
+      .agg-lab__bar { display: grid; grid-template-columns: minmax(74px, auto) 1fr auto; gap: 8px; align-items: center; }
+      .agg-lab__bar b { font-size: 13px; }
+      .agg-lab__track { height: 13px; background: var(--rule); }
+      .agg-lab__track i { display: block; height: 100%; background: var(--blue); transition: width .18s ease; }
+      .agg-lab__bar output { font: 700 14px/1 var(--mono); }
+      .agg-lab__note { margin: 12px 0 0; color: var(--ink-soft); font-size: 13px; }
+      .shot-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
+      .shot-pair .shot-fig { min-width: 0; margin: 0; }
+      .decision-table td:first-child { font-family: var(--mono); font-weight: 700; }
+      @media (max-width: 850px) {
+        .function-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .order-pipe { grid-template-columns: 1fr; }
+        .order-pipe__arrow { min-height: 34px; transform: rotate(90deg); }
+      }
+      @media (max-width: 650px) {
+        .series-grid,
+        .group-board,
+        .function-grid,
+        .label-matrix,
+        .rank-board,
+        .shot-pair,
+        .agg-lab__body { grid-template-columns: 1fr; }
+        .rollup-flow { grid-template-columns: 1fr; }
+        .rollup-flow__op { min-height: 74px; }
+        .agg-lab__bar { grid-template-columns: 72px 1fr auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+            <p class="running__folio">Лекция 4.4</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.4</span>
+            <h1>Агрегации в PromQL</h1>
+            <p class="lead">
+              В этой лекции разобрано, как шесть рядов скорости превращаются
+              в итог по сервису, каналу или реплике. Запросы <code>sum</code>,
+              <code>avg</code>, <code>min</code>, <code>max</code>, <code>count</code>
+              и <code>topk</code> проверены на Prometheus 3.5.0.
+            </p>
+          </header>
+          <dl class="passport">
+            <div><dt>Тема</dt><dd>Свёртка instant vector по меткам</dd></div>
+            <div><dt>Стенд</dt><dd>Две реплики API, три канала заказов</dd></div>
+            <div><dt>Данные</dt><dd>Шесть скоростей от 0.5 до 8 заказов/s</dd></div>
+            <div><dt>Результат</dt><dd>Выбирать оператор и сохраняемые метки</dd></div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки ← → переключают разделы. Esc возвращает всю лекцию.</p>
+            </div>
+            <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li><a href="#s1"><span class="csec">§1</span>От рядов к ответу</a></li>
+              <li><a href="#s2"><span class="csec">§2</span>Входной instant vector</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Сумма всех рядов</a></li>
+              <li><a href="#s4"><span class="csec">§4</span>Группировка по каналу</a></li>
+              <li><a href="#s5"><span class="csec">§5</span>Группировка по реплике</a></li>
+              <li><a href="#s6"><span class="csec">§6</span>Модификаторы by и without</a></li>
+              <li><a href="#s7"><span class="csec">§7</span>Среднее, границы и число рядов</a></li>
+              <li><a href="#s8"><span class="csec">§8</span>Ранжирование topk</a></li>
+              <li><a href="#s9"><span class="csec">§9</span>Агрегация на графике</a></li>
+              <li><a href="#s10"><span class="csec">§10</span>Порядок rate и sum</a></li>
+              <li><a href="#s11"><span class="csec">§11</span>Лаборатория группировки</a></li>
+              <li><a href="#s12"><span class="csec">§12</span>Практика и ошибки</a></li>
+              <li><a href="#s13"><span class="csec">§13</span>Шпаргалка</a></li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>От рядов к ответу</h2>
+            <p class="about">Один показатель сервиса часто представлен несколькими рядами.</p>
+            <p>
+              Отчёт по продажам содержит строки отдельных касс. Для общего оборота
+              значения складываются, а для отчёта по филиалам строки сначала делятся
+              на группы. В Prometheus такую роль выполняет агрегация. Она получает
+              instant vector и возвращает новый vector с меньшим числом элементов.
+            </p>
+            <p>
+              Метрика <code>orders_created_total</code> имеет метки
+              <code>channel</code> и <code>replica</code>. После <code>rate(...[20s])</code>
+              получаются шесть скоростей. Для панели сервиса нужны три разных ответа:
+              общий поток, поток каждого канала и нагрузка каждой реплики.
+            </p>
+            <p>Схема показывает три варианта свёртки одного набора рядов.</p>
+            <div class="group-board" role="img" aria-label="Три способа агрегировать шесть рядов скорости">
+              <div><b>Весь сервис</b><output>21/s</output><span>6 рядов → 1 итог</span></div>
+              <div><b>По каналу</b><output>12 · 7.5 · 1.5</output><span>6 рядов → 3 группы</span></div>
+              <div><b>По реплике</b><output>7 · 14</output><span>6 рядов → 2 группы</span></div>
+            </div>
+            <p>
+              Числа построены из тех же шести значений. Меняется только правило
+              группировки. Поэтому разбор начинается с входного instant vector,
+              который поступает в оператор агрегации.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Входной instant vector</h2>
+            <p class="about">Каждый элемент входа содержит набор меток и одно значение.</p>
+            <p>
+              В ведомости перед итоговой строкой проверяют исходные позиции. Здесь
+              такими позициями служат скорости каналов на двух репликах. Реплика
+              <code>api-b</code> обрабатывает вдвое больше событий. Значения округлены
+              до десятых, чтобы арифметика читалась без шума от миллисекунд scrape.
+            </p>
+            <p>Шесть карточек воспроизводят входной vector запроса.</p>
+            <div class="series-grid" role="img" aria-label="Шесть рядов скорости заказов по каналам и репликам">
+              <div class="series-card"><b>web · api-a</b><output>4.0/s</output><code>{channel="web", replica="api-a"}</code></div>
+              <div class="series-card"><b>mobile · api-a</b><output>2.5/s</output><code>{channel="mobile", replica="api-a"}</code></div>
+              <div class="series-card"><b>partner · api-a</b><output>0.5/s</output><code>{channel="partner", replica="api-a"}</code></div>
+              <div class="series-card" data-replica="b"><b>web · api-b</b><output>8.0/s</output><code>{channel="web", replica="api-b"}</code></div>
+              <div class="series-card" data-replica="b"><b>mobile · api-b</b><output>5.0/s</output><code>{channel="mobile", replica="api-b"}</code></div>
+              <div class="series-card" data-replica="b"><b>partner · api-b</b><output>1.0/s</output><code>{channel="partner", replica="api-b"}</code></div>
+            </div>
+            <p>
+              Сумма значений равна 21 заказу в секунду. Среднее равно 3.5,
+              потому что 21 делится на шесть рядов. Минимум равен 0.5, максимум — 8.
+              Все дальнейшие результаты можно пересчитать по этой сетке.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-input-six-series.png" alt="Prometheus Table с шестью рядами rate orders_created_total" loading="lazy" />
+              <figcaption>Table вернул шесть наборов меток: три канала на двух репликах.</figcaption>
+            </figure>
+            <p class="next">Первый запрос сворачивает все шесть элементов в один итог.</p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Сумма всех рядов</h2>
+            <p class="about"><code>sum</code> складывает значения внутри каждой группы.</p>
+            <p>
+              Итоговая строка ведомости складывает все позиции. Запись
+              <code>sum(vector)</code> делает то же для элементов instant vector.
+              Без модификатора группировки все шесть рядов входят в одну группу.
+              Результат содержит один элемент со значением около 21/s.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>общая скорость</span></figcaption>
+              <pre><code>sum(
+  rate(orders_created_total[20s])
+)</code></pre>
+            </figure>
+            <p>Путь значений к результату показан на схеме.</p>
+            <div class="rollup-flow" role="img" aria-label="Сложение шести значений в общий результат">
+              <div><b>Шесть элементов</b><code>4 + 2.5 + 0.5</code><code>8 + 5 + 1</code><span>значения двух реплик</span></div>
+              <div class="rollup-flow__op"><b>sum</b><code>Σ</code><span>одна группа</span></div>
+              <div><b>Один элемент</b><code>{} → 21/s</code><span>меток группировки нет</span></div>
+            </div>
+            <p>
+              Пустые фигурные скобки <code>{}</code> означают пустой набор меток.
+              Имя исходной метрики также удаляется. Такой результат описывает весь
+              выбранный сервис. Для разреза по каналам нужно сохранить одну метку.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-sum-all.png" alt="Prometheus Table с одним результатом sum rate orders_created_total" loading="lazy" />
+              <figcaption><code>sum(...)</code> вернул один ряд с пустым набором меток и скоростью около 21/s.</figcaption>
+            </figure>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Группировка по каналу</h2>
+            <p class="about"><code>by</code> задаёт метки, которые остаются в результате.</p>
+            <p>
+              В отчёте по филиалам строки с одинаковым филиалом складываются вместе.
+              Модификатор <code>by (channel)</code> создаёт группы по значению метки
+              <code>channel</code>. Метка <code>replica</code> перестаёт различать ряды,
+              поэтому значения <code>api-a</code> и <code>api-b</code> складываются.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>скорость каждого канала</span></figcaption>
+              <pre><code>sum by (channel) (
+  rate(
+    orders_created_total[20s]
+  )
+)</code></pre>
+            </figure>
+            <p>Для каждого канала выполняется отдельное сложение.</p>
+            <div class="group-board" role="img" aria-label="Сложение скоростей двух реплик по каждому каналу">
+              <div><b>web</b><output>12/s</output><code class="group-board__math">4 + 8 = 12</code><span>две реплики</span></div>
+              <div><b>mobile</b><output>7.5/s</output><code class="group-board__math">2.5 + 5 = 7.5</code><span>две реплики</span></div>
+              <div><b>partner</b><output>1.5/s</output><code class="group-board__math">0.5 + 1 = 1.5</code><span>две реплики</span></div>
+            </div>
+            <p>
+              Результат содержит три элемента. В каждом остаётся только метка
+              <code>channel</code>. Дробные отклонения на кадре возникают
+              из-за timestamps опросов. После округления видны 12, 7.5 и 1.5/s.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-sum-by-channel.png" alt="Prometheus Table с тремя результатами sum by channel" loading="lazy" />
+              <figcaption>Table: три группы <code>web</code>, <code>mobile</code> и <code>partner</code>.</figcaption>
+            </figure>
+            <p class="next">Тот же vector можно разделить по другому измерению.</p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Группировка по реплике</h2>
+            <p class="about">Список в <code>by</code> определяет смысл каждой выходной строки.</p>
+            <p>
+              Сводка нагрузки серверов объединяет операции одного процесса.
+              Запрос <code>sum by (replica)</code> собирает каналы внутри каждой
+              реплики. Теперь метка <code>channel</code> удаляется, а
+              <code>replica</code> остаётся идентификатором группы.
+            </p>
+            <div class="group-board" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="img" aria-label="Сумма скоростей трёх каналов по двум репликам">
+              <div><b>api-a</b><output>7/s</output><code class="group-board__math">4 + 2.5 + 0.5 = 7</code><span>три канала</span></div>
+              <div><b>api-b</b><output>14/s</output><code class="group-board__math">8 + 5 + 1 = 14</code><span>три канала</span></div>
+            </div>
+            <p>
+              Вторая реплика несёт две трети общей скорости: 14 из 21/s.
+              Это ожидаемо для стенда, где её счётчики растут вдвое быстрее.
+              При равномерном распределении значения были бы ближе друг к другу.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-sum-by-replica.png" alt="Prometheus Table с двумя результатами sum by replica" loading="lazy" />
+              <figcaption><code>sum by (replica)</code> сохранил две метки реплик и сложил каналы.</figcaption>
+            </figure>
+            <p class="next">Сохранение меток можно записать через обратное правило <code>without</code>.</p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Модификаторы <code>by</code> и <code>without</code></h2>
+            <p class="about">Оба модификатора создают группы, но описывают метки с разных сторон.</p>
+            <p>
+              В форме отчёта можно перечислить оставляемые столбцы или удаляемые
+              служебные столбцы. <code>by</code> сохраняет только указанные метки.
+              <code>without</code> удаляет указанные метки и сохраняет остальные.
+              Выбор зависит от того, какое правило легче проверить при изменении схемы меток.
+            </p>
+            <div class="label-matrix" role="img" aria-label="Сравнение сохранения меток в by и without">
+              <div><b><code>by (channel)</code></b><code>оставить: channel</code><ul><li><code>channel</code> сохранён</li><li><code>replica</code>, <code>instance</code>, <code>job</code> удалены</li></ul></div>
+              <div><b><code>without (instance, job, replica)</code></b><code>удалить: instance, job, replica</code><ul><li><code>channel</code> сохранён</li><li>новая деловая метка тоже сохранится</li></ul></div>
+            </div>
+            <p>
+              Для текущего набора оба запроса дают три канала. Различие проявится,
+              если появится новая метка, например <code>region</code>.
+              <code>by (channel)</code> отбросит её. Вариант <code>without</code>
+              сохранит <code>region</code> и создаст отдельные группы регионов.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-sum-without.png" alt="Prometheus Table с результатом sum without instance job replica" loading="lazy" />
+              <figcaption><code>without (instance, job, replica)</code> оставил метку <code>channel</code>.</figcaption>
+            </figure>
+            <p class="next">После выбора групп остаётся выбрать вычисление внутри группы.</p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Среднее, границы и число рядов</h2>
+            <p class="about">Операторы отвечают на разные вопросы по одному vector.</p>
+            <p>
+              Сводная таблица может содержать сумму, среднее, границы и число строк.
+              <code>avg</code> делит сумму на количество элементов.
+              <code>min</code> и <code>max</code> выбирают крайние значения.
+              <code>count</code> считает элементы vector в каждой группе.
+            </p>
+            <p>Все пять результатов рассчитаны по шести значениям из §2.</p>
+            <div class="function-grid" role="img" aria-label="Результаты пяти агрегирующих операторов">
+              <div><b>sum</b><output>21</output><code>общая скорость</code></div>
+              <div><b>avg</b><output>3.5</output><code>21 / 6</code></div>
+              <div><b>min</b><output>0.5</output><code>partner · api-a</code></div>
+              <div><b>max</b><output>8</output><code>web · api-b</code></div>
+              <div><b>count</b><output>6</output><code>число рядов</code></div>
+            </div>
+            <p>
+              <code>count</code> возвращает число рядов: шесть.
+              <code>avg</code> возвращает среднее по рядам, поэтому его нельзя читать
+              как общий поток сервиса. После <code>min</code> и <code>max</code>
+              остаются метки группы; метки исходного ряда-победителя не переносятся.
+            </p>
+            <div class="shot-pair">
+              <figure class="shot-fig"><img src="assets/4-4-avg.png" alt="Prometheus Table с результатом avg около 3.5" loading="lazy" /><figcaption><code>avg(...)</code>: около 3.5 заказа/s на один ряд.</figcaption></figure>
+              <figure class="shot-fig"><img src="assets/4-4-count.png" alt="Prometheus Table с результатом count равным 6" loading="lazy" /><figcaption><code>count(...)</code>: шесть элементов instant vector.</figcaption></figure>
+            </div>
+            <p class="next">Для поиска самых крупных рядов нужен оператор, который сохраняет их метки.</p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Ранжирование <code>topk</code></h2>
+            <p class="about"><code>topk</code> возвращает выбранные исходные элементы с их метками.</p>
+            <p>
+              Таблица лидеров сохраняет строки участников вместе с их названиями.
+              <code>topk(k, vector)</code> выбирает <code>k</code> наибольших значений.
+              В отличие от <code>max</code>, оператор возвращает исходные наборы меток.
+              Поэтому в результате видны канал, реплика, instance и job.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>два крупнейших ряда</span></figcaption>
+              <pre><code>topk(
+  2,
+  rate(
+    orders_created_total[20s]
+  )
+)</code></pre>
+            </figure>
+            <p>Рейтинг строится по значениям одного момента вычисления.</p>
+            <div class="rank-board" role="img" aria-label="Два крупнейших ряда по скорости">
+              <div><b>web · api-b</b><output>≈ 8/s</output><code>{channel="web", replica="api-b"}</code></div>
+              <div><b>mobile · api-b</b><output>≈ 5/s</output><code>{channel="mobile", replica="api-b"}</code></div>
+            </div>
+            <p>
+              Оба ряда принадлежат <code>api-b</code>, потому что на стенде она
+              работает с удвоенной скоростью. Модификатор <code>by</code> у
+              <code>topk</code> задаёт отдельные корзины отбора. Исходные метки
+              выбранных элементов всё равно остаются в ответе.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-topk.png" alt="Prometheus Table с двумя рядами topk" loading="lazy" />
+              <figcaption><code>topk(2, ...)</code> сохранил полные метки двух крупнейших рядов.</figcaption>
+            </figure>
+            <p class="next">Instant query даёт один рейтинг, а Graph повторяет агрегацию во времени.</p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Агрегация на графике</h2>
+            <p class="about">На каждом шаге Graph выражение пересчитывается заново.</p>
+            <p>
+              График отдела строится по одной линии на каждую группу отчёта.
+              Запрос <code>sum by (channel)</code> создаёт три ряда результата.
+              Prometheus вычисляет их для последовательности моментов времени.
+              Поэтому на Graph появляются три линии каналов.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-4-channel-graph.png" alt="Prometheus Graph с тремя линиями sum by channel" loading="lazy" />
+              <figcaption>Graph: три временных ряда после группировки по <code>channel</code>.</figcaption>
+            </figure>
+            <div class="graph-keys" aria-label="Значения трёх линий после выхода стенда на постоянную скорость">
+              <span><i></i>web ≈ 12/s</span><span><i></i>mobile ≈ 7.5/s</span><span><i></i>partner ≈ 1.5/s</span>
+            </div>
+            <p>
+              В начале диапазона линии растут, потому что окну <code>[20s]</code>
+              ещё не хватало истории после запуска стенда. Затем они выходят на
+              постоянные уровни. Каждая точка линии — отдельный результат
+              <code>sum by (channel)</code> для своего времени вычисления.
+            </p>
+            <p class="next">Корректность каждой точки зависит от порядка функций в выражении.</p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Порядок <code>rate</code> и <code>sum</code></h2>
+            <p class="about">Для counter сначала вычисляется скорость каждого ряда.</p>
+            <p>
+              В журнале каждой кассы перезапуск отмечается отдельно. Если сначала
+              объединить журналы, уменьшение одной кассы может скрыться ростом другой.
+              Для counter этот случай соответствует сбросу после перезапуска процесса.
+              <code>rate</code> должен получить историю каждого исходного ряда.
+            </p>
+            <p>Правильный конвейер содержит три последовательных типа данных.</p>
+            <div class="order-pipe" role="img" aria-label="Порядок range vector, rate и sum">
+              <div><b>Range vector</b><code>6 историй [20s]</code><span>сбросы разделены по рядам</span></div>
+              <div class="order-pipe__arrow">→</div>
+              <div><b><code>rate</code></b><code>6 скоростей</code><span>instant vector</span></div>
+              <div class="order-pipe__arrow">→</div>
+              <div><b><code>sum by (...)</code></b><code>1, 2 или 3 итога</code><span>группы панели</span></div>
+            </div>
+            <p>
+              Рабочая форма запроса: <code>sum(rate(counter[20s]))</code>.
+              Для групп добавляется <code>by</code> или <code>without</code>.
+              Документация Prometheus рекомендует применять <code>rate</code> перед
+              агрегацией, чтобы сбросы обнаруживались внутри каждого ряда.
+            </p>
+            <details class="more">
+              <summary>Почему подзапрос после sum меняет смысл</summary>
+              <p><code>rate(sum(counter)[20s:])</code> сначала строит историю суммы. В ней рост соседних рядов может перекрыть уменьшение перезапущенного процесса. Такой запрос описывает наклон общей суммы и теряет надёжное обнаружение сброса каждого источника.</p>
+            </details>
+            <p class="next">Теперь правило группировки можно проверить на тех же шести значениях.</p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Лаборатория группировки</h2>
+            <p class="about">Переключатель меняет только список меток после <code>sum</code>.</p>
+            <p>
+              В сводной таблице одна и та же сумма пересчитывается с разными
+              разрезами. Лаборатория сохраняет шесть входных значений и меняет
+              группировку. Поэтому можно проследить, какие строки складываются
+              и какие метки остаются в результате.
+            </p>
+            <div class="agg-lab" id="agg-lab-44">
+              <div class="agg-lab__head"><b>Интерактив</b><p>Выберите смысл выходной строки.</p></div>
+              <div class="agg-lab__buttons" role="group" aria-label="Группировка суммы">
+                <button type="button" data-group="all" aria-pressed="true">весь сервис</button>
+                <button type="button" data-group="channel" aria-pressed="false">по каналу</button>
+                <button type="button" data-group="replica" aria-pressed="false">по реплике</button>
+              </div>
+              <pre class="agg-lab__expr" data-role="expression"></pre>
+              <div class="agg-lab__body">
+                <div class="agg-lab__input"><h3>Вход: 6 рядов</h3><div class="agg-lab__rows" data-role="input"></div></div>
+                <div class="agg-lab__output"><h3 data-role="title">Результат</h3><div class="agg-lab__bars" data-role="output"></div><p class="agg-lab__note" data-role="note"></p></div>
+              </div>
+            </div>
+            <p>
+              В режиме «весь сервис» метки исчезают, а значение равно 21/s.
+              Группировка по каналу даёт три результата. Группировка по реплике
+              даёт два результата. Сумма выходных значений во всех режимах остаётся 21/s.
+            </p>
+            <p class="next">Осталось закрепить различие между значением, группой и числом рядов.</p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика и ошибки</h2>
+            <p class="about">Задания используют шесть рядов стенда и короткие выражения.</p>
+            <h3>Задача 1</h3>
+            <p>Запишите запрос общей скорости заказов. В результате нужен один элемент.</p>
+            <details><summary>Проверка</summary><p><code>sum(rate(orders_created_total[20s]))</code>. Результат близок к 21/s, набор меток пуст.</p></details>
+            <h3>Задача 2</h3>
+            <p>Запишите запрос скорости каждого канала. Реплики нужно объединить.</p>
+            <details><summary>Проверка</summary><p><code>sum by (channel) (rate(orders_created_total[20s]))</code>. Получатся 12, 7.5 и 1.5/s после округления.</p></details>
+            <h3>Задача 3</h3>
+            <p>Сколько вернёт <code>count(rate(orders_created_total[20s]))</code>?</p>
+            <details><summary>Проверка</summary><p>Шесть. Оператор считает элементы instant vector.</p></details>
+            <h3>Задача 4</h3>
+            <p>Какой ряд вернёт <code>max</code> и какие метки останутся без группировки?</p>
+            <details><summary>Проверка</summary><p>Значение будет около 8/s. Выходной набор меток пуст, поэтому канал и реплика источника в ответ не переносятся.</p></details>
+            <h3>Задача 5</h3>
+            <p>Нужно показать два крупнейших исходных ряда вместе с каналом и репликой. Выберите оператор.</p>
+            <details><summary>Проверка</summary><p><code>topk(2, rate(orders_created_total[20s]))</code>. Результат сохраняет метки выбранных рядов.</p></details>
+            <details class="more">
+              <summary>Частые ошибки запроса</summary>
+              <div class="table-scroll errors-table">
+                <table class="decision-table">
+                  <thead><tr><th>Запись или вывод</th><th>Причина</th><th>Исправление</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>count(...)=6 заказов</code></td><td>Посчитаны элементы vector</td><td>Для общего потока применить <code>sum</code></td></tr>
+                    <tr><td><code>avg(...)=3.5</code> как общий поток</td><td>Получено среднее на один ряд</td><td>Для нагрузки сервиса применить <code>sum</code></td></tr>
+                    <tr><td><code>sum by (instance)</code></td><td>Адрес scrape становится смыслом панели</td><td>Группировать по деловой метке <code>channel</code> или <code>replica</code></td></tr>
+                    <tr><td><code>rate(sum(counter)[20s:])</code></td><td>Сбросы исходных рядов смешаны</td><td>Сначала <code>rate</code>, затем <code>sum</code></td></tr>
+                    <tr><td>Ожидание меток победителя после <code>max</code></td><td>Оператор возвращает метки группы</td><td>Для исходных меток применить <code>topk(1, ...)</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p class="next">Шпаргалка связывает оператор, вопрос и форму результата.</p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные формы агрегирующих запросов.</p>
+            <div class="cheat">
+              <div><b>Общий итог</b><code>sum(vector)</code><code>один элемент</code></div>
+              <div><b>Сохранить метки</b><code>sum by (label) (vector)</code><code>группа на значение label</code></div>
+              <div><b>Удалить метки</b><code>sum without (label) (vector)</code><code>остальные метки сохранены</code></div>
+              <div><b>Среднее</b><code>avg(vector)</code><code>сумма / число рядов</code></div>
+              <div><b>Число рядов</b><code>count(vector)</code><code>число элементов vector</code></div>
+              <div><b>Лидеры</b><code>topk(k, vector)</code><code>исходные метки сохранены</code></div>
+              <div><b>Counter</b><code>rate → aggregation</code><code>сбросы проверяются по рядам</code></div>
+            </div>
+            <h3>Термины</h3>
+            <div class="glossary">
+              <div class="gl"><b>PromQL</b><p>Язык запросов Prometheus для выбора и вычисления рядов.</p><code>sum by (channel) (...)</code></div>
+              <div class="gl"><b>Time series</b><p>Последовательность отсчётов с одним набором меток.</p><code>web · api-a → 4/s</code></div>
+              <div class="gl"><b>Label</b><p>Пара «имя — значение», которая задаёт измерение ряда.</p><code>channel="web"</code></div>
+              <div class="gl"><b>Label set</b><p>Полный набор меток одного элемента vector.</p><code>{channel="web", replica="api-a"}</code></div>
+              <div class="gl"><b>Counter</b><p>Накопительная метрика событий, которая растёт до перезапуска.</p><code>orders_created_total</code></div>
+              <div class="gl"><b>Range vector</b><p>Набор рядов с несколькими отсчётами внутри окна.</p><code>orders_created_total[20s]</code></div>
+              <div class="gl"><b>Instant vector</b><p>Набор элементов с одним значением на ряд в момент вычисления.</p><code>6 рядов скорости</code></div>
+              <div class="gl"><b>Агрегация</b><p>Свёртка элементов instant vector по группам.</p><code>6 рядов → 3 канала</code></div>
+              <div class="gl"><b>Группа</b><p>Элементы с одинаковыми значениями сохраняемых меток.</p><code>web: api-a + api-b</code></div>
+              <div class="gl"><b><code>sum</code></b><p>Сумма значений внутри каждой группы.</p><code>4 + 8 = 12/s</code></div>
+              <div class="gl"><b><code>avg</code></b><p>Арифметическое среднее значений группы.</p><code>21 / 6 = 3.5/s</code></div>
+              <div class="gl"><b><code>min</code></b><p>Минимальное значение внутри группы.</p><code>min = 0.5/s</code></div>
+              <div class="gl"><b><code>max</code></b><p>Максимальное значение внутри группы.</p><code>max = 8/s</code></div>
+              <div class="gl"><b><code>count</code></b><p>Количество элементов vector внутри группы.</p><code>count = 6</code></div>
+              <div class="gl"><b><code>topk</code></b><p>Отбор k наибольших элементов с исходными метками.</p><code>topk(2, ...) → 8, 5</code></div>
+              <div class="gl"><b><code>by</code></b><p>Модификатор со списком меток, сохраняемых в группах.</p><code>by (channel)</code></div>
+              <div class="gl"><b><code>without</code></b><p>Модификатор со списком удаляемых меток.</p><code>without (instance, job, replica)</code></div>
+              <div class="gl"><b><code>rate</code></b><p>Средняя скорость прироста counter за секунду.</p><code>rate(counter[20s])</code></div>
+              <div class="gl"><b>Scrape interval</b><p>Период опроса цели, равный 2 s на стенде.</p><code>точка каждые 2 s</code></div>
+              <div class="gl"><b>Время вычисления</b><p>Момент, для которого PromQL возвращает instant vector.</p><code>T → 6 значений</code></div>
+              <div class="gl"><b>Table</b><p>Представление одного вычисления выражения.</p><code>3 строки channel</code></div>
+              <div class="gl"><b>Graph</b><p>Повторные вычисления выражения на временном диапазоне.</p><code>3 линии channel</code></div>
+              <div class="gl"><b>Сброс counter</b><p>Уменьшение значения после перезапуска процесса.</p><code>57 → 3</code></div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/operators/#aggregation-operators">Prometheus. Aggregation operators</a> — операторы, синтаксис <code>by</code>/<code>without</code> и метки результата</li>
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#rate">Prometheus. Query function rate</a> — порядок <code>rate</code> перед агрегацией</li>
+              <li>Запросы выполнены на Prometheus 3.5.0 и двух локальных endpoints 08.12.2026. Числа на схемах округлены до десятых.</li>
+            </ul>
+          </section>
+
+          <div class="pager"><a href="4-3-rate-irate-increase.html">← 4.3 rate, irate, increase</a><a href="index.html">К содержанию справочника</a><span class="pager__soon">4.5 Бинарные операторы →</span></div>
+          <div class="colophon"><span>Лекция 4.4 · PromQL · Метрики и наблюдаемость</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("agg-lab-44");
+        if (!root) return;
+        const input = [
+          { channel: "web", replica: "api-a", value: 4 },
+          { channel: "mobile", replica: "api-a", value: 2.5 },
+          { channel: "partner", replica: "api-a", value: 0.5 },
+          { channel: "web", replica: "api-b", value: 8 },
+          { channel: "mobile", replica: "api-b", value: 5 },
+          { channel: "partner", replica: "api-b", value: 1 },
+        ];
+        const states = {
+          all: { expression: "sum(rate(orders_created_total[20s]))", title: "Результат: 1 элемент", note: "Метки группировки отсутствуют.", groups: [{ label: "{}", value: 21 }] },
+          channel: { expression: "sum by (channel) (rate(orders_created_total[20s]))", title: "Результат: 3 канала", note: "Реплики сложены внутри каждого канала.", groups: [{ label: "web", value: 12 }, { label: "mobile", value: 7.5 }, { label: "partner", value: 1.5 }] },
+          replica: { expression: "sum by (replica) (rate(orders_created_total[20s]))", title: "Результат: 2 реплики", note: "Каналы сложены внутри каждой реплики.", groups: [{ label: "api-a", value: 7 }, { label: "api-b", value: 14 }] },
+        };
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        get("input").innerHTML = input.map((row) => '<div class="agg-lab__row"><code>' + row.channel + ' · ' + row.replica + '</code><output>' + row.value + '/s</output></div>').join("");
+        function render(name) {
+          const state = states[name];
+          get("expression").textContent = state.expression;
+          get("title").textContent = state.title;
+          get("note").textContent = state.note;
+          get("output").innerHTML = state.groups.map((group) => '<div class="agg-lab__bar"><b>' + group.label + '</b><span class="agg-lab__track"><i style="width:' + (group.value / 21 * 100) + '%"></i></span><output>' + group.value + '/s</output></div>').join("");
+          root.querySelectorAll("button[data-group]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.group === name)));
+        }
+        root.addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-group]");
+          if (button) render(button.dataset.group);
+        });
+        render("all");
+      })();
+    </script>
+  </body>
+</html>
