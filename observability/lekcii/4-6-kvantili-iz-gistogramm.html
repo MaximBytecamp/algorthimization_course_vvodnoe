@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F2F1E9" />
+    <title>4.6 Квантили из гистограмм · Метрики и наблюдаемость</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,600;0,7..72,700&family=Pixelify+Sans:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .eyebrow a { color: inherit; text-decoration: none; }
+      .metric-anatomy,
+      .bucket-board,
+      .quantile-grid,
+      .rank-board,
+      .interpolation,
+      .aggregate-board,
+      .compare-board,
+      .slo-board {
+        display: grid;
+        gap: 12px;
+        margin: 22px 0;
+      }
+      .metric-anatomy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .metric-anatomy > div,
+      .quantile-grid > div,
+      .rank-board > div,
+      .interpolation > div,
+      .aggregate-board > div,
+      .compare-board > div,
+      .slo-board > div {
+        min-width: 0;
+        padding: 14px;
+        border: 2px solid var(--ink);
+        background: #fff;
+      }
+      .metric-anatomy b,
+      .quantile-grid b,
+      .rank-board b,
+      .interpolation b,
+      .aggregate-board b,
+      .compare-board b,
+      .slo-board b {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--blue);
+      }
+      .metric-anatomy code,
+      .metric-anatomy span,
+      .quantile-grid code,
+      .quantile-grid span,
+      .rank-board code,
+      .rank-board span,
+      .interpolation code,
+      .interpolation span,
+      .aggregate-board code,
+      .aggregate-board span,
+      .compare-board code,
+      .compare-board span,
+      .slo-board code,
+      .slo-board span { display: block; overflow-wrap: anywhere; }
+      .metric-anatomy span,
+      .quantile-grid span,
+      .rank-board span,
+      .interpolation span,
+      .aggregate-board span,
+      .compare-board span,
+      .slo-board span { color: var(--ink-soft); font-size: 13px; }
+      .metric-anatomy output,
+      .quantile-grid output,
+      .rank-board output,
+      .interpolation output,
+      .aggregate-board output,
+      .compare-board output,
+      .slo-board output { display: block; margin: 8px 0; font: 700 22px/1 var(--mono); }
+      .bucket-board { grid-template-columns: minmax(170px, .7fr) 1.6fr; align-items: start; }
+      .bucket-board__labels { display: grid; gap: 7px; }
+      .bucket-board__labels > div { padding: 8px 10px; border: 1px solid var(--rule); background: #fff; }
+      .bucket-board__labels code { display: block; font-weight: 700; }
+      .bucket-board__labels span { color: var(--ink-soft); font-size: 13px; }
+      .bucket-bars { display: grid; gap: 8px; padding: 14px; border: 2px solid var(--ink); background: #fff; }
+      .bucket-bar { display: grid; grid-template-columns: 58px 1fr 54px; gap: 9px; align-items: center; }
+      .bucket-bar__track { height: 22px; background: var(--light); border: 1px solid var(--rule); }
+      .bucket-bar__fill { height: 100%; background: var(--blue); }
+      .bucket-bar output { text-align: right; font: 700 13px/1 var(--mono); }
+      .quantile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .rank-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .rank-board .target { background: var(--tint); }
+      .rank-strip { display: grid; grid-template-columns: repeat(22, minmax(8px, 1fr)); gap: 3px; margin: 20px 0 8px; }
+      .rank-strip span { min-height: 34px; border: 1px solid var(--rule); background: #fff; }
+      .rank-strip span:nth-child(-n+15) { background: #dce8f8; }
+      .rank-strip span:nth-child(n+16):nth-child(-n+19) { background: #f7ddae; }
+      .rank-strip span:nth-child(n+20) { background: #f4b39f; }
+      .rank-strip span:nth-child(21) { outline: 3px solid var(--ink); outline-offset: 1px; }
+      .strip-note { margin: 0; color: var(--ink-soft); font-size: 13px; }
+      .interpolation { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
+      .interpolation .op { display: grid; place-items: center; background: var(--tint); text-align: center; }
+      .interpolation .op code { font-size: 21px; }
+      .aggregate-board { grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
+      .aggregate-board .op { display: grid; place-items: center; background: var(--tint); text-align: center; }
+      .compare-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .compare-board .bad { border-color: #b94a36; background: #fff7f2; }
+      .compare-board .good { border-color: var(--blue); background: var(--light); }
+      .slo-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .shot-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
+      .shot-pair .shot-fig { min-width: 0; margin: 0; }
+      .quantile-lab { margin: 22px 0; border: 2px solid var(--ink); background: #fff; }
+      .quantile-lab__head { padding: 14px 16px; border-bottom: 1px solid var(--rule); background: var(--tint); }
+      .quantile-lab__head b { display: block; margin-bottom: 4px; color: var(--blue); font: 600 10px/1.3 var(--pixel); letter-spacing: 1.2px; text-transform: uppercase; }
+      .quantile-lab__head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+      .quantile-lab__buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; }
+      .quantile-lab button { padding: 8px 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 600 13px/1.35 var(--mono); cursor: pointer; }
+      .quantile-lab button:hover,
+      .quantile-lab button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+      .quantile-lab__body { display: grid; grid-template-columns: 1.25fr .75fr; gap: 16px; padding: 16px; }
+      .quantile-lab__chart { display: grid; gap: 8px; align-content: start; }
+      .quantile-lab__row { display: grid; grid-template-columns: 62px 1fr 58px; gap: 8px; align-items: center; }
+      .quantile-lab__track { position: relative; height: 25px; border: 1px solid var(--rule); background: var(--light); }
+      .quantile-lab__fill { height: 100%; background: var(--blue); transition: width .22s ease; }
+      .quantile-lab__row[data-active="true"] .quantile-lab__track { outline: 3px solid var(--ink); outline-offset: 1px; }
+      .quantile-lab__row output { text-align: right; font: 700 13px/1 var(--mono); }
+      .quantile-lab__result { min-width: 0; padding: 14px; border: 2px solid var(--ink); background: var(--light); }
+      .quantile-lab__result output { display: block; margin: 10px 0; font: 700 30px/1 var(--mono); }
+      .quantile-lab__result code { display: block; overflow-wrap: anywhere; }
+      .quantile-lab__result p { margin: 10px 0 0; }
+      .decision-table td:first-child { font-family: var(--mono); font-weight: 700; }
+      @media (prefers-reduced-motion: reduce) { .quantile-lab__fill { transition: none; } }
+      @media (max-width: 850px) {
+        .aggregate-board { grid-template-columns: 1fr; }
+        .aggregate-board .op { min-height: 48px; }
+        .interpolation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .interpolation .op { grid-column: 1 / -1; min-height: 46px; }
+      }
+      @media (max-width: 650px) {
+        .metric-anatomy,
+        .bucket-board,
+        .quantile-grid,
+        .rank-board,
+        .interpolation,
+        .compare-board,
+        .slo-board,
+        .shot-pair,
+        .quantile-lab__body { grid-template-columns: 1fr; }
+        .rank-strip { grid-template-columns: repeat(11, minmax(12px, 1fr)); }
+        .bucket-bar,
+        .quantile-lab__row { grid-template-columns: 54px 1fr 50px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div class="book__body">
+        <div class="spine"><span>Часть 4 · PromQL</span></div>
+        <main class="leaf">
+          <div class="running">
+            <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+            <p class="running__folio">Лекция 4.6</p>
+          </div>
+          <header class="chapter-head">
+            <span class="chapter-num">4.6</span>
+            <h1>Квантили из гистограмм</h1>
+            <p class="lead">
+              В этой лекции разобрано, как распределение длительности превращается
+              в p50, p90, p95 и p99. Все запросы выполнены на двух репликах Prometheus 3.5.0.
+              Расчёты показаны от исходных бакетов до общей оценки сервиса.
+            </p>
+          </header>
+          <dl class="passport">
+            <div><dt>Тема</dt><dd><code>histogram_quantile</code> для classic histogram</dd></div>
+            <div><dt>Стенд</dt><dd>Две реплики и три HTTP-маршрута</dd></div>
+            <div><dt>Данные</dt><dd>36 bucket series, <code>_sum</code> и <code>_count</code></dd></div>
+            <div><dt>Результат</dt><dd>Рассчитывать и проверять квантили</dd></div>
+          </dl>
+          <div class="reader-start">
+            <div>
+              <b>Режим чтения</b>
+              <p>Лекция открывается по одному разделу. Кнопка «Дальше» и стрелки ← → переключают разделы. Esc возвращает всю лекцию.</p>
+            </div>
+            <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+          </div>
+          <nav class="contents">
+            <b>В этой лекции</b>
+            <ol>
+              <li><a href="#s1"><span class="csec">§1</span>Среднее и хвост распределения</a></li>
+              <li><a href="#s2"><span class="csec">§2</span>Устройство classic histogram</a></li>
+              <li><a href="#s3"><span class="csec">§3</span>Скорости бакетов</a></li>
+              <li><a href="#s4"><span class="csec">§4</span>Смысл квантиля</a></li>
+              <li><a href="#s5"><span class="csec">§5</span>Первый histogram_quantile</a></li>
+              <li><a href="#s6"><span class="csec">§6</span>Интерполяция внутри бакета</a></li>
+              <li><a href="#s7"><span class="csec">§7</span>Общая квантиль двух реплик</a></li>
+              <li><a href="#s8"><span class="csec">§8</span>Группировка по маршруту</a></li>
+              <li><a href="#s9"><span class="csec">§9</span>Почему p95 нельзя усреднять</a></li>
+              <li><a href="#s10"><span class="csec">§10</span>Доля запросов в пороге SLO</a></li>
+              <li><a href="#s11"><span class="csec">§11</span>Лаборатория квантилей</a></li>
+              <li><a href="#s12"><span class="csec">§12</span>Практика и ошибки</a></li>
+              <li><a href="#s13"><span class="csec">§13</span>Шпаргалка</a></li>
+            </ol>
+          </nav>
+
+          <section class="part" id="s1">
+            <h2><span class="sec">§1</span>Среднее и хвост распределения</h2>
+            <p class="about">Одно среднее значение скрывает разницу между быстрыми и медленными запросами.</p>
+            <p>
+              В отчёте поддержки средний срок ответа может составлять четыре часа.
+              Этот показатель не сообщает, сколько заявок ждало сутки. Для HTTP-запросов
+              возникает тот же пробел: средняя длительность описывает центр распределения,
+              а редкие медленные ответы остаются внутри общей суммы.
+            </p>
+            <p>
+              На стенде реплика <code>api-a</code> обрабатывает 10 запросов в секунду.
+              Суммарная длительность растёт на 3,825 секунды за каждую секунду наблюдения.
+              Поэтому среднее равно <code>3.825 / 10 = 0.3825</code> секунды.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>средняя длительность по реплике</span></figcaption>
+              <pre><code>rate(orders_request_duration_seconds_sum{route="/orders"}[20s])
+/
+rate(orders_request_duration_seconds_count{route="/orders"}[20s])</code></pre>
+            </figure>
+            <figure class="shot-fig">
+              <img src="assets/4-6-mean.png" alt="Prometheus Table со средней длительностью 0,3825 и 0,74 секунды" loading="lazy" />
+              <figcaption>Table: среднее равно 0,3825 секунды на <code>api-a</code> и 0,74 секунды на <code>api-b</code>.</figcaption>
+            </figure>
+            <p>
+              На <code>api-a</code> оценка p95 равна одной секунде. Эти два числа отвечают
+              на разные вопросы. Среднее показывает расход времени на один запрос,
+              а p95 задаёт границу для 95% наблюдений. Для расчёта такой границы нужны бакеты гистограммы.
+            </p>
+          </section>
+
+          <section class="part" id="s2">
+            <h2><span class="sec">§2</span>Устройство classic histogram</h2>
+            <p class="about">Classic histogram хранит счётчики наблюдений в нескольких рядах.</p>
+            <p>
+              Отчёт по срокам заявок можно разбить на пороги: до часа, до четырёх часов
+              и до суток. В каждый следующий порог входят записи из предыдущих.
+              Поэтому числа растут слева направо. Так же устроены cumulative buckets
+              классической гистограммы Prometheus.
+            </p>
+            <div class="metric-anatomy" role="img" aria-label="Три части классической гистограммы">
+              <div><b>Бакеты</b><code>..._bucket{le="0.5"}</code><output>6568</output><span>наблюдения до верхней границы</span></div>
+              <div><b>Количество</b><code>..._count</code><output>7960</output><span>все зарегистрированные наблюдения</span></div>
+              <div><b>Сумма</b><code>..._sum</code><output>2762.20</output><span>сумма длительностей в секундах</span></div>
+            </div>
+            <p>
+              Метка <code>le</code> означает inclusive upper bound: верхняя граница входит
+              в бакет. Ряд с <code>le="0.5"</code> считает запросы длительностью до 0,5 секунды.
+              Бакет <code>+Inf</code> включает все наблюдения, поэтому совпадает с <code>_count</code>.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-6-raw-buckets.png" alt="Prometheus Table с шестью накопительными бакетами api-a" loading="lazy" />
+              <figcaption>Шесть bucket series одной реплики. Значения не уменьшаются при росте <code>le</code>.</figcaption>
+            </figure>
+            <details class="more">
+              <summary>Classic и native histogram</summary>
+              <p>
+                Здесь разобрана classic histogram: каждый бакет хранится в отдельном ряду.
+                Native histogram помещает count, sum и динамические бакеты в один histogram sample.
+                Текущая документация Prometheus рекомендует native histogram, когда её поддерживает
+                весь путь метрики. Формы запросов этой лекции относятся к classic histogram.
+              </p>
+            </details>
+            <p>
+              Сырые значения показывают весь срок жизни процесса. Квантиль за последние
+              минуты требует изменений этих счётчиков на выбранном окне.
+            </p>
+          </section>
+
+          <section class="part" id="s3">
+            <h2><span class="sec">§3</span>Скорости бакетов</h2>
+            <p class="about">Каждый bucket series является counter, поэтому сначала применяется <code>rate</code>.</p>
+            <p>
+              Итоговый счётчик обращений за месяц не подходит для отчёта за последние
+              двадцать секунд. Нужна скорость роста на этом отрезке. Для бакетов действует
+              то же правило: <code>rate</code> переводит накопленные значения в число наблюдений за секунду.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>скорости шести бакетов api-a</span></figcaption>
+              <pre><code>rate(
+  orders_request_duration_seconds_bucket{
+    route="/orders", replica="api-a"
+  }[20s]
+)</code></pre>
+            </figure>
+            <div class="bucket-board" role="img" aria-label="Накопительные скорости бакетов api-a">
+              <div class="bucket-board__labels">
+                <div><code>le="0.1"</code><span>до 100 мс</span></div>
+                <div><code>le="0.25"</code><span>до 250 мс</span></div>
+                <div><code>le="0.5"</code><span>до 500 мс</span></div>
+                <div><code>le="1"</code><span>до 1 секунды</span></div>
+                <div><code>le="2.5"</code><span>до 2,5 секунды</span></div>
+                <div><code>le="+Inf"</code><span>все запросы</span></div>
+              </div>
+              <div class="bucket-bars">
+                <div class="bucket-bar"><code>0.1</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:20%"></div></div><output>2/s</output></div>
+                <div class="bucket-bar"><code>0.25</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:50%"></div></div><output>5/s</output></div>
+                <div class="bucket-bar"><code>0.5</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:80%"></div></div><output>8/s</output></div>
+                <div class="bucket-bar"><code>1</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:95%"></div></div><output>9.5/s</output></div>
+                <div class="bucket-bar"><code>2.5</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:100%"></div></div><output>10/s</output></div>
+                <div class="bucket-bar"><code>+Inf</code><div class="bucket-bar__track"><div class="bucket-bar__fill" style="width:100%"></div></div><output>10/s</output></div>
+              </div>
+            </div>
+            <p>
+              Разность соседних строк даёт скорость внутри отдельного интервала.
+              Между 0,5 и 1 секундой находится <code>9.5 - 8 = 1.5</code> запроса в секунду.
+              Функция квантиля использует накопительные значения напрямую.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-6-bucket-rate.png" alt="Prometheus Table со скоростями шести накопительных бакетов" loading="lazy" />
+              <figcaption>Table: скорости бакетов <code>api-a</code> равны 2, 5, 8, 9,5, 10 и 10 запросам в секунду.</figcaption>
+            </figure>
+            <p class="next">После подготовки скоростей можно определить позицию нужного квантиля.</p>
+          </section>
+
+          <section class="part" id="s4">
+            <h2><span class="sec">§4</span>Смысл квантиля</h2>
+            <p class="about">Квантиль задаёт значение, ниже которого лежит выбранная доля наблюдений.</p>
+            <p>
+              В отчёте о сроках исполнения заявки сначала упорядочивают по длительности.
+              Медиана проходит через середину списка, а p95 находится около его правого края.
+              Обозначение <code>p95</code> соответствует квантилю <code>φ = 0.95</code>.
+            </p>
+            <div class="quantile-grid" role="img" aria-label="Позиции четырёх квантилей в распределении">
+              <div><b>p50</b><output>11-я</output><code>22 × 0.50</code><span>середина потока</span></div>
+              <div><b>p90</b><output>19,8-я</output><code>22 × 0.90</code><span>граница 90% наблюдений</span></div>
+              <div><b>p95</b><output>20,9-я</output><code>22 × 0.95</code><span>граница 95% наблюдений</span></div>
+              <div><b>p99</b><output>21,78-я</output><code>22 × 0.99</code><span>граница 99% наблюдений</span></div>
+            </div>
+            <p>
+              Общий поток двух реплик равен 22 запросам в секунду. Для p95 целевая позиция
+              равна <code>20.9</code>. До одной секунды укладывается 18,5 запроса в секунду,
+              а до 2,5 секунды — все 22. Значит, оценка лежит внутри этого бакета.
+            </p>
+            <div class="rank-strip" role="img" aria-label="Двадцать два запроса, где p95 находится внутри последнего интервала">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <p class="strip-note">Синие ячейки — до 0,5 с; жёлтые — до 1 с; красные — интервал от 1 до 2,5 с. Рамка отмечает позицию p95.</p>
+            <p>
+              p95 выражается в секундах. Процент 95 задаёт положение границы
+              в распределении. Следующий шаг переводит эту позицию в число секунд.
+            </p>
+          </section>
+
+          <section class="part" id="s5">
+            <h2><span class="sec">§5</span>Первый <code>histogram_quantile</code></h2>
+            <p class="about">Функция получает долю <code>φ</code> и набор накопительных бакетов.</p>
+            <p>
+              После сортировки заявок граница выбирается по номеру позиции. В гистограмме
+              исходные наблюдения уже не хранятся. Функция <code>histogram_quantile</code>
+              находит подходящий бакет по его накопительному счётчику и оценивает точку внутри.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>p50 общего потока /orders</span></figcaption>
+              <pre><code>histogram_quantile(
+  0.50,
+  sum by (le) (
+    rate(orders_request_duration_seconds_bucket{route="/orders"}[20s])
+  )
+)</code></pre>
+            </figure>
+            <div class="rank-board" role="img" aria-label="Расчёт медианы для общего потока">
+              <div><b>Всего</b><output>22/s</output><code>le="+Inf"</code><span>две реплики вместе</span></div>
+              <div class="target"><b>Целевая позиция</b><output>11</output><code>22 × 0.50</code><span>половина потока</span></div>
+              <div><b>Оценка p50</b><output>0.333 с</output><code>бакет 0.25…0.5</code><span>линейная интерполяция</span></div>
+            </div>
+            <figure class="shot-fig">
+              <img src="assets/4-6-p50-combined.png" alt="Prometheus Table с общей медианой около 0,333 секунды" loading="lazy" />
+              <figcaption>Table: p50 общего потока равен примерно 0,333 секунды.</figcaption>
+            </figure>
+            <p>
+              <code>sum by (le)</code> складывает одноимённые бакеты двух реплик.
+              Метка <code>le</code> остаётся в результате, потому что по ней функция восстанавливает границы.
+              Для p95 применяется та же форма с первым аргументом <code>0.95</code>.
+            </p>
+            <p class="next">Точное число между границами появляется из линейной интерполяции.</p>
+          </section>
+
+          <section class="part" id="s6">
+            <h2><span class="sec">§6</span>Интерполяция внутри бакета</h2>
+            <p class="about">Для classic histogram функция предполагает равномерное распределение внутри найденного бакета.</p>
+            <p>
+              В ежечасном отчёте известно, что шесть заявок завершились между четырьмя
+              и восемью часами. Точное время каждой заявки потеряно. Оценка позиции внутри
+              интервала строится как доля его ширины. Это линейная интерполяция.
+            </p>
+            <p>
+              Для общего p95 поток равен 22 запросам в секунду, поэтому целевая позиция
+              составляет 20,9. До одной секунды накоплено 18,5 запроса в секунду.
+              До 2,5 секунды накоплено 22. Внутри бакета нужно пройти
+              <code>(20.9 - 18.5) / (22 - 18.5)</code> его ширины.
+            </p>
+            <div class="interpolation" role="img" aria-label="Линейная интерполяция общего p95">
+              <div><b>Нижняя граница</b><output>1 с</output><code>L</code><span>предыдущий бакет</span></div>
+              <div><b>Доля бакета</b><output>2.4 / 3.5</output><code>(R − Cprev) / (C − Cprev)</code><span>положение цели</span></div>
+              <div class="op"><code>1 + (2.4 / 3.5) × 1.5</code></div>
+              <div><b>Ширина</b><output>1.5 с</output><code>2.5 − 1</code><span>интервал бакета</span></div>
+              <div><b>Оценка p95</b><output>2.029 с</output><code>histogram_quantile</code><span>результат функции</span></div>
+            </div>
+            <figure class="shot-fig">
+              <img src="assets/4-6-p95-combined.png" alt="Prometheus Table с общей оценкой p95 около 2,029 секунды" loading="lazy" />
+              <figcaption>Table: Prometheus возвращает 2,028571 секунды, что совпадает с ручным расчётом.</figcaption>
+            </figure>
+            <p>
+              Оценка зависит от ширины бакета. Интервал от 1 до 2,5 секунды широк,
+              поэтому реальное распределение внутри него может отличаться от равномерного.
+              Границы бакетов задают предел точности ещё на этапе инструментации.
+            </p>
+            <p class="next">Теперь тот же расчёт можно выполнить отдельно и вместе для двух реплик.</p>
+          </section>
+
+          <section class="part" id="s7">
+            <h2><span class="sec">§7</span>Общая квантиль двух реплик</h2>
+            <p class="about">Классические гистограммы объединяются сложением бакетов с одинаковым <code>le</code>.</p>
+            <p>
+              Для общего отчёта филиалов сначала складывают число заявок в одинаковых
+              временных интервалах. После этого границу ищут в объединённом распределении.
+              В PromQL <code>rate</code> рассчитывается для каждого counter до агрегации,
+              чтобы сброс одной реплики не потерялся внутри суммы.
+            </p>
+            <div class="aggregate-board" role="img" aria-label="Сложение бакетов двух реплик для общего p95">
+              <div><b>api-a</b><output>10/s</output><code>[2, 5, 8, 9.5, 10, 10]</code><span>накопительные скорости</span></div>
+              <div class="op"><code>+</code></div>
+              <div><b>api-b</b><output>12/s</output><code>[1, 4, 7, 9, 12, 12]</code><span>накопительные скорости</span></div>
+              <div class="op"><code>=</code></div>
+              <div><b>Сервис</b><output>22/s</output><code>[3, 9, 15, 18.5, 22, 22]</code><span>одна общая гистограмма</span></div>
+            </div>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>общий p95</span></figcaption>
+              <pre><code>histogram_quantile(
+  0.95,
+  sum by (le) (
+    rate(orders_request_duration_seconds_bucket{route="/orders"}[20s])
+  )
+)</code></pre>
+            </figure>
+            <figure class="shot-fig">
+              <img src="assets/4-6-bucket-graph.png" alt="Prometheus Graph с шестью накопительными скоростями бакетов" loading="lazy" />
+              <figcaption>Graph: каждая линия соответствует границе <code>le</code>; верхняя линия <code>+Inf</code> держится около 22/s.</figcaption>
+            </figure>
+            <p>
+              В <code>by</code> остаётся только <code>le</code>, поэтому метки <code>replica</code>
+              и <code>instance</code> исчезают. Результат представляет весь маршрут <code>/orders</code>.
+              Дополнительную размерность можно сохранить рядом с <code>le</code>.
+            </p>
+          </section>
+
+          <section class="part" id="s8">
+            <h2><span class="sec">§8</span>Группировка по маршруту</h2>
+            <p class="about">Метки рядом с <code>le</code> определяют число отдельных распределений.</p>
+            <p>
+              В отчёте по подразделениям интервалы сроков складывают внутри каждого отдела.
+              Название отдела сохраняют как колонку группировки. Для HTTP-сервиса такой
+              размерностью служит <code>route</code>. Тогда квантиль рассчитывается отдельно
+              для <code>/orders</code>, <code>/payments</code> и <code>/health</code>.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>p95 по маршрутам</span></figcaption>
+              <pre><code>histogram_quantile(
+  0.95,
+  sum by (le, route) (
+    rate(orders_request_duration_seconds_bucket[20s])
+  )
+)</code></pre>
+            </figure>
+            <figure class="shot-fig">
+              <img src="assets/4-6-p95-routes.png" alt="Prometheus Table с p95 для трёх HTTP-маршрутов" loading="lazy" />
+              <figcaption>Table: p95 равен 2,029 с для <code>/orders</code>, 2,25 с для <code>/payments</code> и 0,195 с для <code>/health</code>.</figcaption>
+            </figure>
+            <p>
+              Для разреза по репликам применяется <code>sum by (le, replica)</code>.
+              На стенде результат равен 1 секунде для <code>api-a</code> и 2,2 секунды
+              для <code>api-b</code>. На одном экране сразу заметно различие хвостов.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-6-p95-replicas.png" alt="Prometheus Table с p95, равным 1 и 2,2 секунды по репликам" loading="lazy" />
+              <figcaption>Table: группировка по <code>replica</code> сохраняет два отдельных распределения.</figcaption>
+            </figure>
+            <p class="next">Два готовых p95 выглядят пригодными для среднего, но такой расчёт меняет смысл распределения.</p>
+          </section>
+
+          <section class="part" id="s9">
+            <h2><span class="sec">§9</span>Почему p95 нельзя усреднять</h2>
+            <p class="about">Квантиль зависит от рангов всех наблюдений, поэтому среднее квантилей не восстанавливает общий ранг.</p>
+            <p>
+              Среднее двух итоговых сроков отдела ничего не сообщает о числе заявок
+              в каждом отделе и форме двух распределений. С квантилями теряется ещё больше:
+              после расчёта p95 неизвестны остальные 95% наблюдений. Поэтому готовые
+              квантили нельзя использовать как вход для общей квантили сервиса.
+            </p>
+            <div class="compare-board" role="img" aria-label="Сравнение среднего двух p95 и p95 объединённых бакетов">
+              <div class="bad"><b>Среднее двух p95</b><code>(1.0 + 2.2) / 2</code><output>1.6 с</output><span>распределения и объёмы потеряны</span></div>
+              <div class="good"><b>p95 объединённых бакетов</b><code>histogram_quantile(... sum by (le) ...)</code><output>2.029 с</output><span>использованы все bucket counts</span></div>
+            </div>
+            <p>
+              Разница составляет 0,429 секунды. Более медленная <code>api-b</code> принимает
+              12 запросов в секунду, а <code>api-a</code> — 10. Общая позиция p95 попадает
+              глубже в бакет от 1 до 2,5 секунды, чем предполагает среднее двух границ.
+            </p>
+            <figure class="shot-fig">
+              <img src="assets/4-6-count-rate.png" alt="Prometheus Table со скоростями 10 и 12 наблюдений в секунду" loading="lazy" />
+              <figcaption>Table: реплики дают разные объёмы — 10/s и 12/s. Среднее двух квантилей присвоило бы им одинаковый вес.</figcaption>
+            </figure>
+            <p>
+              Для summary с заранее рассчитанными квантилями общего p95 получить нельзя.
+              Classic histogram сохраняет bucket counts, поэтому допускает корректное сложение распределений.
+            </p>
+            <p class="next">Те же бакеты позволяют считать долю запросов относительно фиксированного порога.</p>
+          </section>
+
+          <section class="part" id="s10">
+            <h2><span class="sec">§10</span>Доля запросов в пороге SLO</h2>
+            <p class="about">Когда порог совпадает с границей бакета, доля считается без интерполяции.</p>
+            <p>
+              Соглашение об уровне сервиса часто задаёт фиксированную границу: например,
+              95% запросов должны завершаться не дольше 500 мс. Бакет <code>le="0.5"</code>
+              уже содержит числитель. Ряд <code>_count</code> даёт знаменатель.
+            </p>
+            <figure class="code">
+              <figcaption><span>PromQL</span><span>доля запросов не дольше 500 мс</span></figcaption>
+              <pre><code>sum by (replica) (
+  rate(orders_request_duration_seconds_bucket{
+    route="/orders", le="0.5"
+  }[20s])
+)
+/
+sum by (replica) (
+  rate(orders_request_duration_seconds_count{route="/orders"}[20s])
+)</code></pre>
+            </figure>
+            <div class="slo-board" role="img" aria-label="Доля запросов до 500 миллисекунд по репликам и сервису">
+              <div><b>api-a</b><output>80%</output><code>8 / 10</code><span>8 запросов из 10</span></div>
+              <div><b>api-b</b><output>58.33%</output><code>7 / 12</code><span>7 запросов из 12</span></div>
+              <div><b>Весь маршрут</b><output>68.18%</output><code>15 / 22</code><span>15 запросов из 22</span></div>
+            </div>
+            <figure class="shot-fig">
+              <img src="assets/4-6-slo-share.png" alt="Prometheus Table с долями 0,8 и 0,5833 по репликам" loading="lazy" />
+              <figcaption>Table: доля в пороге 500 мс равна 0,8 на <code>api-a</code> и 0,5833 на <code>api-b</code>.</figcaption>
+            </figure>
+            <p>
+              Граница бакета даёт точный накопительный count для этого порога.
+              Если порог лежит между границами, понадобится оценка. Тогда точность снова
+              зависит от ширины бакетов и формы распределения внутри интервала.
+            </p>
+            <p class="next">Интерактивная модель связывает ранг, выбранный бакет и итоговую оценку.</p>
+          </section>
+
+          <section class="part" id="s11">
+            <h2><span class="sec">§11</span>Лаборатория квантилей</h2>
+            <p class="about">Один набор бакетов даёт несколько квантилей без повторного сбора метрик.</p>
+            <p>
+              В отчёте по одному распределению можно менять контрольную позицию:
+              середину, девять десятых или правый хвост. Бакеты остаются прежними.
+              Кнопки ниже меняют <code>φ</code>, целевой ранг и бакет интерполяции.
+            </p>
+            <div class="quantile-lab" id="quantile-lab-46">
+              <div class="quantile-lab__head">
+                <b>Поток /orders · 22 запроса в секунду</b>
+                <p>Накопительные скорости: 3, 9, 15, 18,5, 22 и 22 запроса в секунду.</p>
+              </div>
+              <div class="quantile-lab__buttons" aria-label="Выбор квантиля">
+                <button type="button" data-phi="0.50" aria-pressed="false">p50</button>
+                <button type="button" data-phi="0.90" aria-pressed="false">p90</button>
+                <button type="button" data-phi="0.95" aria-pressed="true">p95</button>
+                <button type="button" data-phi="0.99" aria-pressed="false">p99</button>
+              </div>
+              <div class="quantile-lab__body">
+                <div class="quantile-lab__chart" data-role="rows" aria-label="Накопительные бакеты гистограммы"></div>
+                <div class="quantile-lab__result">
+                  <b data-role="label">p95 · φ = 0.95</b>
+                  <output data-role="value">2.029 с</output>
+                  <code data-role="rank">ранг: 20.9 из 22</code>
+                  <code data-role="bucket">бакет: 1…2.5 с</code>
+                  <p data-role="formula">1 + (2.4 / 3.5) × 1.5</p>
+                </div>
+              </div>
+            </div>
+            <p>
+              p50 попадает в интервал от 0,25 до 0,5 секунды. p90, p95 и p99 лежат
+              в широком бакете от 1 до 2,5 секунды. При приближении <code>φ</code> к единице
+              оценка движется к правой границе этого бакета.
+            </p>
+            <p class="next">Практика проверяет порядок операций и ошибки, которые меняют распределение.</p>
+          </section>
+
+          <section class="part" id="s12">
+            <h2><span class="sec">§12</span>Практика и ошибки</h2>
+            <p class="about">Задания используют две реплики, три маршрута и шесть границ бакетов.</p>
+            <h3>Задача 1</h3>
+            <p>Получите p90 маршрута <code>/orders</code> для всего сервиса.</p>
+            <details><summary>Проверка</summary><p>Используйте <code>histogram_quantile(0.90, sum by (le) (rate(orders_request_duration_seconds_bucket{route="/orders"}[20s])))</code>. Результат близок к 1,557 секунды.</p></details>
+            <h3>Задача 2</h3>
+            <p>Рассчитайте p95 отдельно для каждой реплики.</p>
+            <details><summary>Проверка</summary><p>Сохраните <code>replica</code> рядом с <code>le</code>: <code>sum by (le, replica)</code>. Получатся 1 и 2,2 секунды.</p></details>
+            <h3>Задача 3</h3>
+            <p>Получите p95 для трёх маршрутов одним выражением.</p>
+            <details><summary>Проверка</summary><p>Группировка <code>sum by (le, route)</code> вернёт три элемента: <code>/orders</code>, <code>/payments</code> и <code>/health</code>.</p></details>
+            <h3>Задача 4</h3>
+            <p>Рассчитайте процент запросов <code>/orders</code>, завершившихся не дольше 500 мс.</p>
+            <details><summary>Проверка</summary><p>Разделите скорость бакета <code>le="0.5"</code> на скорость <code>_count</code> и умножьте результат на 100. Для всего маршрута получится около 68,18%.</p></details>
+            <h3>Задача 5</h3>
+            <p>Сравните среднее и p95 по каждой реплике.</p>
+            <details><summary>Проверка</summary><p>Средние равны 0,3825 и 0,74 секунды. p95 равны 1 и 2,2 секунды. Хвост различается сильнее, чем среднее.</p></details>
+            <details class="more">
+              <summary>Частые ошибки запроса</summary>
+              <div class="table-scroll errors-table">
+                <table class="decision-table">
+                  <thead><tr><th>Запись или ожидание</th><th>Что происходит</th><th>Исправление</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>sum(rate(..._bucket[20s]))</code></td><td>Метка <code>le</code> исчезает, функция возвращает пустой vector</td><td>Использовать <code>sum by (le)</code></td></tr>
+                    <tr><td><code>rate(sum by (le) (..._bucket)[20s:])</code></td><td>Сброс отдельного counter теряется внутри суммы</td><td>Сначала <code>rate</code>, затем агрегация</td></tr>
+                    <tr><td><code>avg(p95 по репликам)</code></td><td>Объёмы и форма распределений уже потеряны</td><td>Сложить бакеты, потом рассчитать p95</td></tr>
+                    <tr><td><code>_sum / _count</code> как p95</td><td>Получается арифметическое среднее</td><td>Передать bucket series в <code>histogram_quantile</code></td></tr>
+                    <tr><td>Узкий SLO внутри широкого бакета</td><td>Оценка получает большую неопределённость</td><td>Добавить границу бакета рядом с рабочим порогом</td></tr>
+                    <tr><td>Нет бакета <code>+Inf</code></td><td>Classic histogram неполна, квантиль даёт <code>NaN</code></td><td>Экспортировать все бакеты гистограммы</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <figure class="shot-fig">
+              <img src="assets/4-6-missing-le.png" alt="Prometheus Table с пустым результатом после удаления метки le" loading="lazy" />
+              <figcaption>Пустой Table: после <code>sum</code> без <code>by (le)</code> функция не получает границы бакетов.</figcaption>
+            </figure>
+            <p class="next">Шпаргалка собирает готовые формы запросов и определения.</p>
+          </section>
+
+          <section class="part" id="s13">
+            <h2><span class="sec">§13</span>Шпаргалка</h2>
+            <p class="about">Опорные формы для classic histogram в PromQL.</p>
+            <div class="cheat">
+              <div><b>Среднее</b><code>rate(_sum[5m]) / rate(_count[5m])</code><code>арифметическое среднее</code></div>
+              <div><b>p95 одного набора</b><code>histogram_quantile(.95, rate(_bucket[5m]))</code><code>квантиль по каждой комбинации labels</code></div>
+              <div><b>p95 сервиса</b><code>histogram_quantile(.95, sum by (le) (rate(_bucket[5m])))</code><code>все реплики вместе</code></div>
+              <div><b>p95 по маршрутам</b><code>sum by (le, route) (rate(_bucket[5m]))</code><code>одно распределение на route</code></div>
+              <div><b>Доля до порога</b><code>rate(_bucket{le="0.5"}[5m]) / rate(_count[5m])</code><code>порог совпадает с границей</code></div>
+              <div><b>Порядок</b><code>rate → sum by (le, ...) → histogram_quantile</code><code>сбросы учитываются до суммы</code></div>
+            </div>
+            <h3>Термины</h3>
+            <div class="glossary">
+              <div class="gl"><b>Histogram</b><p>Метрика распределения наблюдений по бакетам.</p><code>request_duration_seconds</code></div>
+              <div class="gl"><b>Classic histogram</b><p>Набор отдельных bucket, sum и count series.</p><code>_bucket · _sum · _count</code></div>
+              <div class="gl"><b>Native histogram</b><p>Один histogram sample с count, sum и динамическими бакетами.</p><code>rate(request_duration[5m])</code></div>
+              <div class="gl"><b>Наблюдение</b><p>Одно измеренное значение, например длительность запроса.</p><code>0.42 s</code></div>
+              <div class="gl"><b>Bucket</b><p>Накопительный counter до заданной верхней границы.</p><code>le="0.5" → 8/s</code></div>
+              <div class="gl"><b><code>le</code></b><p>Inclusive upper bound бакета.</p><code>le="1"</code></div>
+              <div class="gl"><b><code>+Inf</code></b><p>Последний бакет, который включает все наблюдения.</p><code>le="+Inf" → 10/s</code></div>
+              <div class="gl"><b><code>_count</code></b><p>Counter всех наблюдений гистограммы.</p><code>10/s</code></div>
+              <div class="gl"><b><code>_sum</code></b><p>Counter суммы измеренных значений.</p><code>3.825 s/s</code></div>
+              <div class="gl"><b>Квантиль</b><p>Граница, ниже которой лежит доля наблюдений.</p><code>φ = 0.95</code></div>
+              <div class="gl"><b>p50</b><p>Медиана распределения.</p><code>0.333 s</code></div>
+              <div class="gl"><b>p95</b><p>Оценка границы для 95% наблюдений.</p><code>2.029 s</code></div>
+              <div class="gl"><b>Ранг</b><p>Целевая позиция внутри упорядоченного распределения.</p><code>22 × .95 = 20.9</code></div>
+              <div class="gl"><b>Интерполяция</b><p>Оценка позиции между границами бакета.</p><code>1 + 2.4/3.5 × 1.5</code></div>
+              <div class="gl"><b><code>histogram_quantile</code></b><p>Функция PromQL для оценки квантили по гистограмме.</p><code>histogram_quantile(.95, ...)</code></div>
+              <div class="gl"><b>SLO</b><p>Целевой уровень показателя сервиса.</p><code>95% ≤ 500 ms</code></div>
+              <div class="gl"><b>Хвост</b><p>Область редких больших значений распределения.</p><code>p95…p99</code></div>
+            </div>
+            <h3>Источники и проверка</h3>
+            <ul class="sources">
+              <li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#histogram_quantile">Prometheus. <code>histogram_quantile()</code></a> — аргументы, агрегация classic histogram и интерполяция</li>
+              <li><a href="https://prometheus.io/docs/practices/histograms/">Prometheus. Histograms and summaries</a> — устройство гистограмм, квантили и ограничения агрегации</li>
+              <li>Запросы выполнены на Prometheus 3.5.0 и двух локальных endpoints 08.12.2026. Числа схем рассчитаны из скоростей бакетов стенда.</li>
+            </ul>
+          </section>
+
+          <div class="pager"><a href="4-5-binarnye-operatory.html">← 4.5 Бинарные операторы</a><a href="index.html">К содержанию справочника</a><span class="pager__soon">4.7 offset и функции времени →</span></div>
+          <div class="colophon"><span>Лекция 4.6 · PromQL · Метрики и наблюдаемость</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+        </main>
+      </div>
+    </div>
+    <script src="reader.js"></script>
+    <script>
+      (() => {
+        const root = document.getElementById("quantile-lab-46");
+        if (!root) return;
+        const bounds = ["0.1", "0.25", "0.5", "1", "2.5", "+Inf"];
+        const counts = [3, 9, 15, 18.5, 22, 22];
+        const states = {
+          "0.50": { label: "p50 · φ = 0.50", value: "0.333 с", rank: "ранг: 11 из 22", bucket: "бакет: 0.25…0.5 с", formula: "0.25 + (2 / 6) × 0.25", active: 2 },
+          "0.90": { label: "p90 · φ = 0.90", value: "1.557 с", rank: "ранг: 19.8 из 22", bucket: "бакет: 1…2.5 с", formula: "1 + (1.3 / 3.5) × 1.5", active: 4 },
+          "0.95": { label: "p95 · φ = 0.95", value: "2.029 с", rank: "ранг: 20.9 из 22", bucket: "бакет: 1…2.5 с", formula: "1 + (2.4 / 3.5) × 1.5", active: 4 },
+          "0.99": { label: "p99 · φ = 0.99", value: "2.406 с", rank: "ранг: 21.78 из 22", bucket: "бакет: 1…2.5 с", formula: "1 + (3.28 / 3.5) × 1.5", active: 4 },
+        };
+        const get = (role) => root.querySelector('[data-role="' + role + '"]');
+        get("rows").innerHTML = bounds.map((bound, index) =>
+          '<div class="quantile-lab__row" data-index="' + index + '">' +
+          '<code>' + bound + '</code>' +
+          '<div class="quantile-lab__track"><div class="quantile-lab__fill" style="width:' + (counts[index] / 22 * 100) + '%"></div></div>' +
+          '<output>' + counts[index] + '/s</output></div>'
+        ).join("");
+        function render(phi) {
+          const state = states[phi];
+          get("label").textContent = state.label;
+          get("value").textContent = state.value;
+          get("rank").textContent = state.rank;
+          get("bucket").textContent = state.bucket;
+          get("formula").textContent = state.formula;
+          root.querySelectorAll("[data-index]").forEach((row) => row.dataset.active = String(Number(row.dataset.index) === state.active));
+          root.querySelectorAll("button[data-phi]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.phi === phi)));
+        }
+        root.querySelectorAll("button[data-phi]").forEach((button) => {
+          button.addEventListener("click", () => render(button.dataset.phi));
+        });
+        render("0.95");
+      })();
+    </script>
+  </body>
+</html>
