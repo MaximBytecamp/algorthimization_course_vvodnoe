@@ -137,6 +137,52 @@
     return `<div class="mini-viz viz-${picture.type}" style="--count:${picture.cols || items.length}" role="img" aria-label="${escapeHtml(picture.note)}">${cells}<b class="viz-caption">${escapeHtml(picture.note)}</b></div>`;
   }
 
+  function plainExplanation() {
+    const first = algorithm.steps[0];
+    const middle = algorithm.steps.slice(1, -1).map(item => item.text).join(' ');
+    const last = algorithm.steps[algorithm.steps.length - 1];
+    const values = algorithm.picture.items.map(item => String(item)).join(' → ');
+    return `Задача: ${algorithm.scenario} На схеме используются данные «${values}». Сначала ${first.text.charAt(0).toLowerCase() + first.text.slice(1)} ${middle} Последний шаг: ${last.text.charAt(0).toLowerCase() + last.text.slice(1)}`;
+  }
+
+  function complexityExplanation() {
+    const text = algorithm.complexity;
+    if (text.includes('O(1)')) return 'O(1) означает, что объём работы почти не меняется при росте данных: алгоритм обращается к уже известной позиции или хранит готовое состояние.';
+    if (text.includes('O(log n)')) return 'O(log n) означает, что на каждом шаге остаётся примерно половина вариантов. Даже большой набор сокращается за несколько сравнений.';
+    if (text.includes('O(n log n)')) return 'O(n log n) обычно появляется, когда данные нужно упорядочить, а затем пройти по ним. На больших наборах сортировка становится основной частью работы.';
+    if (text.includes('O(n + m)')) return 'O(n + m) означает отдельный проход по двум наборам. Каждый элемент рассматривается ограниченное число раз.';
+    if (text.includes('O(n)')) return 'O(n) означает один проход по данным: если записей станет вдвое больше, работы тоже станет примерно вдвое больше.';
+    if (text.includes('O(k)')) return 'Буква k обозначает небольшое число повторяемых проверок. Время зависит от их количества, а не от полного объёма хранилища.';
+    return 'Эта оценка показывает, как растут время и память при увеличении входных данных. В ней важен порядок роста, а не точное число миллисекунд.';
+  }
+
+  function stepState(stepIndex) {
+    const lastStep = Math.max(1, algorithm.steps.length - 1);
+    const lastItem = Math.max(0, algorithm.picture.items.length - 1);
+    const phase = Math.round(stepIndex / lastStep * lastItem);
+    const item = algorithm.picture.items[phase] ?? algorithm.picture.items[0] ?? 'данные';
+    return { phase, item };
+  }
+
+  function stepResult(stepIndex) {
+    if (stepIndex === 0) return `Алгоритм выделил исходные данные и подготовил их к обработке. Сейчас в фокусе: ${stepState(stepIndex).item}.`;
+    if (stepIndex === algorithm.steps.length - 1) return `Промежуточные значения превращаются в итог: ${profile.output}. На схеме отмечено состояние «${stepState(stepIndex).item}».`;
+    return `Предыдущий результат используется в следующем действии. На этом шаге меняется или проверяется значение «${stepState(stepIndex).item}».`;
+  }
+
+  function renderProcessWidget(activeStep = 0) {
+    const active = algorithm.steps[activeStep];
+    const state = stepState(activeStep);
+    return `<div class="process-widget" data-active-step="${activeStep}">
+      <div class="process-tabs" role="group" aria-label="Шаги алгоритма">${algorithm.steps.map((item,index) => `<button type="button" class="process-tab${index === activeStep ? ' is-active' : ''}" data-process-step="${index}" aria-pressed="${index === activeStep}"><span>${String(index + 1).padStart(2,'0')}</span>${escapeHtml(item.title)}</button>`).join('')}</div>
+      <div class="process-stage">
+        <div class="process-stage__visual">${renderVisual(algorithm.picture, state.phase)}</div>
+        <div class="process-stage__copy"><small>Шаг ${activeStep + 1} из ${algorithm.steps.length}</small><h3>${escapeHtml(active.title)}</h3><p>${escapeHtml(active.text)}</p><div class="process-change"><b>Что изменилось</b><span>${escapeHtml(stepResult(activeStep))}</span></div></div>
+      </div>
+      <div class="process-controls"><button type="button" data-process-move="-1" ${activeStep === 0 ? 'disabled' : ''}>← Назад</button><span>Переключайте шаги и следите за выделенным элементом</span><button type="button" data-process-move="1" ${activeStep === algorithm.steps.length - 1 ? 'disabled' : ''}>Дальше →</button></div>
+    </div>`;
+  }
+
   function explainLine(line) {
     const text = line.trim();
     if (/^(from|import) /.test(text)) return 'Подключает готовые инструменты стандартной библиотеки.';
@@ -170,12 +216,12 @@
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">01</span><h2>Откуда появился подход</h2></div>
-      <div class="detail-copy"><div class="origin-note"><strong>Происхождение метода</strong><p>${escapeHtml(history)}</p></div><p>${escapeHtml(category.description)} В этой задаче алгоритм получает ${escapeHtml(profile.input)}. Результат — ${escapeHtml(profile.output)}.</p></div>
+      <div class="detail-copy"><div class="origin-note"><strong>Происхождение метода</strong><p>${escapeHtml(history)}</p></div><div class="problem-definition"><h3>Какая задача решается</h3><p>${escapeHtml(algorithm.scenario)}</p><p><b>Основная идея.</b> ${escapeHtml(algorithm.useful)}</p><p>На вход поступают ${escapeHtml(profile.input)}. После обработки получаются ${escapeHtml(profile.output)}.</p></div></div>
     </section>
 
     <section class="detail-section widget">
       <div class="detail-section__label"><span class="detail-section__number">02</span><h2>Как работает</h2></div>
-      <div class="detail-copy"><p>${escapeHtml(algorithm.useful)}</p><div class="mechanism-steps">${algorithm.steps.map(item => `<article class="mechanism-step"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.text)}</p></article>`).join('')}</div><div class="io-strip"><div><b>На входе</b><p>${escapeHtml(profile.input)}</p></div><span>→</span><div><b>На выходе</b><p>${escapeHtml(profile.output)}</p></div></div></div>
+      <div class="detail-copy detail-copy--wide"><div class="plain-language"><strong>Разбор на примере</strong><p>${escapeHtml(plainExplanation())}</p></div><p>Ниже показано, как меняется небольшой набор данных. Нажимайте на шаги и следите за выделенным элементом.</p>${renderProcessWidget(0)}<div class="io-strip"><div><b>На входе</b><p>${escapeHtml(profile.input)}</p></div><span>→</span><div><b>На выходе</b><p>${escapeHtml(profile.output)}</p></div></div><div class="complexity-note"><b>Как читать оценку</b><p><strong>${escapeHtml(algorithm.complexity)}</strong> ${escapeHtml(complexityExplanation())}</p></div></div>
     </section>
 
     <section class="detail-section widget">
@@ -194,5 +240,21 @@
   document.getElementById('copy-detail-code').addEventListener('click', async event => {
     try { await navigator.clipboard.writeText(algorithm.code); event.currentTarget.textContent = 'Скопировано'; }
     catch { event.currentTarget.textContent = 'Выделите код вручную'; }
+  });
+
+  function updateProcess(activeStep) {
+    root.querySelector('.process-widget').outerHTML = renderProcessWidget(activeStep);
+  }
+  root.addEventListener('click', event => {
+    const stepButton = event.target.closest('[data-process-step]');
+    if (stepButton) {
+      updateProcess(Number(stepButton.dataset.processStep));
+      return;
+    }
+    const moveButton = event.target.closest('[data-process-move]');
+    if (!moveButton) return;
+    const current = Number(root.querySelector('.process-widget').dataset.activeStep);
+    const nextStep = Math.max(0, Math.min(algorithm.steps.length - 1, current + Number(moveButton.dataset.processMove)));
+    updateProcess(nextStep);
   });
 })();
