@@ -1,4 +1,4 @@
-/* Тест МДК.01.01 по теме 02. Одна попытка, время из QUIZ.minutes, разбор после отправки.
+/* Общий интерактивный движок тестов МДК.01.01. Одна попытка, время из QUIZ.minutes, разбор после отправки.
 
    Состояние живёт в localStorage этого браузера:
      QUIZ.id + ':state'  — идёт попытка (ФИО, порядок, ответы, дедлайн, уходы)
@@ -209,7 +209,8 @@ function questionHead(q, pos, extra = '') {
       <span class="q-kind">${KIND[q.type]}</span>${extra}
       <span class="q-topic">${esc(q.topic)}</span>
     </div>
-    <p class="q-text">${q.text}</p>`;
+    <div class="q-text">${q.text}</div>
+    ${q.task ? `<div class="q-task"><b>Что нужно сделать</b><p>${q.task}</p></div>` : ''}`;
 }
 
 /* ---------- перетаскивание ----------

@@ -43,7 +43,7 @@ document.getElementById('pw').addEventListener('keydown', e => {
 });
 try { if (sessionStorage.getItem(PW_FLAG) === '1') unlock(); } catch (e) {}
 
-/* Проверка кодов: контрольная сумма и пересчёт баллов по ответам из кода. */
+/* Общая проверка кодов: контрольная сумма и пересчёт баллов по ответам из кода. */
 
 function esc(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -59,7 +59,7 @@ const KIND_SHORT = { single: 'выбор', multi: 'несколько', order: '
 
 async function verify(code) {
   const parts = code.trim().split('.');
-  if (parts.length !== 3 || parts[0] !== QUIZ.prefix) return { fatal: `Это не код результата теста по теме 02 (ожидается ${QUIZ.prefix}.…).` };
+  if (parts.length !== 3 || parts[0] !== QUIZ.prefix) return { fatal: `Это не код результата «${QUIZ.title}» (ожидается ${QUIZ.prefix}.…).` };
   const [, body, sum] = parts;
   const sumOk = (await shortHash(QUIZ.salt + '|code|' + body)).slice(0, 10) === sum;
 
