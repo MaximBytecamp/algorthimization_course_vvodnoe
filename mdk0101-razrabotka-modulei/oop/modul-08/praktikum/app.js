@@ -5,17 +5,18 @@
   const tasks = letters.flatMap(letterTasks);
   const taskById = Object.fromEntries(tasks.map(task => [task.id, task]));
   const total = tasks.length;
-  const key = 'mdk0101-oop08-praktikum-v3';
+  const key = 'mdk0101-oop08-praktikum-v4';
+  const assemblies = letters.find(letter => letter.id === 'assemble').groups;
+  const assemblyById = Object.fromEntries(assemblies.map(item => [item.tasks[0].id, item]));
+  const assemblyRuns = new Map();
+  const slotPattern = /^( *)\[(\d+)\]$/;
   const $ = id => document.getElementById(id);
   const escape = value => String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[char]));
   const normalizeLine = value => value.trim().replace(/\s+/g, ' ');
-  const normalizeAnswer = (value, mode) => mode === 'patch'
-    ? (value.replace(/#[^\n]*$/, '').trim().match(/[A-Za-z_]\w*|\d+|>=|<=|==|!=|[^\s]/g) || []).join(' ')
-    : value.trim().split('\n').map(normalizeLine).join('\n');
   const blank = () => ({
-    view: 'review', pages: {}, answers: {}, comment: '', drafts: {}, submitted: false, started: false
+    view: 'predict', pages: {}, answers: {}, drafts: {}, submitted: false, started: false
   });
   let canSave = true;
   let frame;
@@ -26,15 +27,16 @@
 
   function load() {
     try {
-      const saved = JSON.parse(localStorage.getItem(key));
+      const current = JSON.parse(localStorage.getItem(key));
+      const previous = current ? null : JSON.parse(localStorage.getItem('mdk0101-oop08-praktikum-v3'));
+      const saved = current || (previous?.submitted === false ? previous : null);
       if (!saved) return blank();
       const restored = {
         started: saved.started === true,
         submitted: saved.submitted === true,
-        view: letters.some(letter => letter.id === saved.view) ? saved.view : 'results',
+        view: letters.some(letter => letter.id === saved.view) ? saved.view : saved.submitted ? 'results' : 'predict',
         pages: {},
         answers: {},
-        comment: typeof saved.comment === 'string' ? saved.comment.slice(0, 1200) : '',
         drafts: {}
       };
       for (const letter of letters) {
@@ -43,7 +45,9 @@
       }
       for (const task of tasks) {
         const answer = saved.answers?.[task.id];
-        if (!task.tests && typeof answer === 'string') restored.answers[task.id] = answer.slice(0, 240);
+        if (!task.tests && typeof answer === 'string' && (!task.options || task.options.includes(answer))) {
+          restored.answers[task.id] = answer.slice(0, 240);
+        }
       }
       for (const method of methods) {
         const entry = saved.drafts?.[method.id];
@@ -71,9 +75,7 @@
   const draft = method => state.drafts[method.id] ?? { body: '', check: null };
   function answered(task) {
     if (task.tests) return Boolean(draft(task).body.trim());
-    const answer = state.answers[task.id] || '';
-    if (task.parts) return task.parts.every((_, index) => answer.split('\n')[index]?.trim());
-    return Boolean(answer.trim());
+    return Boolean(state.answers[task.id]?.trim());
   }
   function correct(task) {
     if (task.tests) {
@@ -82,12 +84,11 @@
       return Array.isArray(checks) && checks.length === expected && checks.every(([, ok]) => ok === true);
     }
     const raw = state.answers[task.id] || '';
-    const answer = normalizeAnswer(task.prefix?.endsWith(': ') ? raw.replace(/\s*,\s*/g, ' ') : raw, task.mode);
-    return [task.answer, ...(task.alternatives || [])].some(value => normalizeAnswer(value, task.mode) === answer);
+    const answer = !task.options && task.answer.includes(': ') ? raw.replace(/\s*,\s*/g, ' ') : raw;
+    return normalizeLine(answer) === task.answer;
   }
   const filled = () => tasks.filter(answered).length;
-  const code = text => `<pre class="code"><code>${text.trimEnd().split('\n').map(line => line.includes('# FIXME')
-    ? `<mark class="fix-line">${escape(line)}</mark>` : escape(line)).join('\n')}</code></pre>`;
+  const code = text => `<pre class="code"><code>${escape(text.trimEnd())}</code></pre>`;
 
   function updateProgress() {
     const count = filled();
@@ -114,87 +115,67 @@
     updateProgress();
   }
 
-  function answerControl({ id, data, value, options, placeholder, numeric }) {
-    const attributes = `class="short-answer" id="${id}" ${data}`;
-    if (options) {
-      const entries = [...options];
-      if (value && !entries.some(([key]) => key === value)) entries.push([value, value]);
-      return `<select ${attributes} ${state.submitted ? 'disabled' : ''}>
-        <option value="">Выберите</option>
-        ${entries.map(([key, label]) => `<option value="${escape(key)}" ${key === value ? 'selected' : ''}>${escape(label)}</option>`).join('')}
-      </select>`;
-    }
-    return `<input ${attributes} value="${escape(value)}" placeholder="${escape(placeholder || '')}" ${numeric ? 'inputmode="numeric"' : ''}
-      maxlength="240" spellcheck="false" autocomplete="off" ${state.submitted ? 'readonly' : ''}>`;
-  }
-
-  function reviewMarkup(group, showComment) {
-    const [log, patch] = group.tasks;
-    const lines = (state.answers[log.id] || '').split('\n');
-    const snippet = group.code.slice(support.length).replace(/^\n+/, '');
-    const target = snippet.split('\n').find(line => line.includes('# FIXME'))?.trim() || '';
-    const placeholder = target.startsWith('if ') ? 'if …:' : target.startsWith('return ') ? 'return …' : 'Одна строка Python';
+  function predictionMarkup(group) {
     return `<article class="task">
       <p class="task-instruction">${group.intro}</p>
-      <div class="code-wrap" aria-label="Фрагмент класса и вызовы для проверки">${code(snippet)}</div>
-      <details class="base-code"><summary>Полная программа</summary><div class="code-wrap">${code(group.code)}</div></details>
-      <fieldset class="review-fields">
-        <legend>${tasks.indexOf(log) + 1}. ${log.title}</legend>
-        <div class="response-pair">${log.parts.map((part, index) => {
-          const id = `${log.id}-${index}`;
-          const control = answerControl({ ...part, id, data: `data-part="${log.id}"`, value: lines[index] || '' });
-          return `<label class="response-field" for="${id}"><span>${part.label}</span>${control}</label>`;
-        }).join('')}</div>
-      </fieldset>
-      <label class="field-label" for="${patch.id}">${tasks.indexOf(patch) + 1}. ${patch.title}</label>
-      <p id="help-${patch.id}" class="helper">${patch.ask}</p>
-      ${answerControl({
-        id: patch.id, data: `data-answer="${patch.id}" aria-describedby="help-${patch.id}"`,
-        value: state.answers[patch.id] || '', placeholder
-      })}
-    </article>${showComment ? `<details class="base-code"><summary>Комментарий к ревью · по желанию</summary>
-      <label class="field-label" for="comment">Как повторить одну из ошибок</label>
-      <textarea id="comment" maxlength="1200" ${state.submitted ? 'readonly' : ''}>
-${escape(state.comment)}</textarea>
-    </details>` : ''}`;
-  }
-
-  const eventOptions = {
-    receive: [['принята', 'принята'], ['нет места', 'нет места']],
-    'hand-out': [['выдана', 'выдана'], ['не найдена', 'не найдена']]
-  };
-
-  function journalValue(task) {
-    let value = normalizeLine(state.answers[task.id] || '');
-    if (task.prefix && value.startsWith(task.prefix)) value = value.slice(task.prefix.length);
-    if (task.suffix && value.endsWith(task.suffix)) value = value.slice(0, -task.suffix.length);
-    return value;
-  }
-
-  function journalMarkup(group) {
-    return `<article class="task">
-      <p class="task-instruction">${group.intro}</p>
-      <div class="code-wrap">${code(group.code)}</div>
-      <details class="base-code"><summary>Как работают операции</summary>
-        <p><code>receive</code> кладёт посылку на полку, если есть место. <code>hand_out</code> убирает посылку по номеру. <code>label()</code> печатает остаток.</p>
+      <details class="base-code"><summary>Код классов Parcel и PickupPoint</summary>
         <div class="code-wrap">${code(pickup)}</div>
       </details>
-      <table class="trace-table">
-        <caption>Дополните журнал</caption>
-        <thead><tr><th scope="col">Операция</th><th scope="col">Запись</th></tr></thead>
-        <tbody>${group.tasks.map(task => `<tr>
-          <th scope="row"><label for="${task.id}">${tasks.indexOf(task) + 1}. ${task.title}</label></th>
-          <td><div class="journal-entry">
-            ${task.prefix ? `<code id="prefix-${task.id}">${escape(task.prefix.trim())}</code>` : ''}
-            ${answerControl({
-              id: task.id, data: `data-journal="${task.id}"${task.prefix ? ` aria-describedby="prefix-${task.id}"` : ''}`, value: journalValue(task),
-              options: eventOptions[task.event], placeholder: task.suffix ? 'Номер посылки' : 'Номера через пробел'
-            })}
-            ${task.suffix ? `<code>${escape(task.suffix.trim())}</code>` : ''}
-          </div></td>
-        </tr>`).join('')}</tbody>
-      </table>
+      <div class="code-wrap">${code(group.code)}</div>
+      <fieldset class="prediction-fields">
+        <legend>Что выведет программа?</legend>
+        <p class="helper">Впишите каждую строку целиком, в порядке вывода.</p>
+        ${group.tasks.map((task, index) => `<label class="prediction-line" for="${task.id}">
+          <span>Строка ${index + 1}</span>
+          <input class="short-answer" id="${task.id}" data-answer="${task.id}" value="${escape(state.answers[task.id] || '')}"
+            maxlength="240" spellcheck="false" autocomplete="off" ${state.submitted ? 'readonly' : ''}>
+        </label>`).join('')}
+      </fieldset>
     </article>`;
+  }
+
+  function assembledSource(group) {
+    if (!group.tasks.every(answered)) return '';
+    return group.code.split('\n').map(line => {
+      const match = slotPattern.exec(line);
+      if (!match) return line;
+      return match[1] + state.answers[group.tasks[Number(match[2]) - 1].id];
+    }).join('\n');
+  }
+
+  function assemblyMarkup(group) {
+    const id = group.tasks[0].id;
+    const snippet = group.code.slice(support.length).replace(/^\n+/, '');
+    const source = snippet.split('\n').map(line => {
+      const match = slotPattern.exec(line);
+      if (!match) return `<div class="assembly-line">${escape(line) || '&#32;'}</div>`;
+      const task = group.tasks[Number(match[2]) - 1];
+      const saved = state.answers[task.id];
+      return `<div class="assembly-gap" style="--indent:${match[1].length}ch">
+        <label class="assembly-label" for="${task.id}">${match[2]}</label>
+        <select id="${task.id}" data-answer="${task.id}" data-assembly="${id}" aria-label="Фрагмент ${match[2]}: ${escape(task.title)}" ${state.submitted ? 'disabled' : ''}>
+          <option value="">Выберите строку кода</option>
+          ${task.options.map(option => `<option value="${escape(option)}" ${saved === option ? 'selected' : ''}>${escape(option)}</option>`).join('')}
+        </select>
+      </div><div class="assembly-preview" id="preview-${task.id}" aria-hidden="true">${escape(saved || '')}</div>`;
+    }).join('');
+    return `<article class="task">
+      <p class="task-instruction">${group.intro}</p>
+      <figure class="expected-output"><figcaption>Нужный вывод</figcaption>${code(group.expected)}</figure>
+      <p class="helper">Заполните два пропуска с номерами 1 и 2.</p>
+      <details class="base-code"><summary>Определения классов</summary><div class="code-wrap">${code(support)}</div></details>
+      <div class="assembly-code" aria-label="Код с пропусками">${source}</div>
+      ${state.submitted ? '' : `<button id="run-${id}" data-assemble="${id}" class="button button-primary assembly-run" type="button">Запустить программу</button>`}
+      <p id="status-${id}" class="helper" role="status"></p><div id="results-${id}"></div>
+    </article>`;
+  }
+
+  function assemblyResultMarkup(group, result) {
+    if (!result) return '';
+    if (result.fatal) return `<p class="result-check">Ошибка запуска</p><pre class="output">${escape(result.fatal)}</pre>`;
+    const matches = result.out.trim() === group.expected;
+    return `<p class="${matches ? 'result-ok' : 'result-check'}">${matches ? 'Вывод совпал' : 'Проверьте фрагменты. Вывод отличается.'}</p>
+      <p>Получилось</p>${code(result.out || '(пустой вывод)')}`;
   }
 
   function checkMarkup(result) {
@@ -236,6 +217,14 @@ ${escape(draft(method).body)}</textarea>
   }
 
   function renderRunStatus() {
+    for (const [id, group] of Object.entries(assemblyById)) {
+      const button = $(`run-${id}`);
+      const status = $(`status-${id}`);
+      const results = $(`results-${id}`);
+      if (button) button.disabled = Boolean(running) || !group.tasks.every(answered);
+      if (status) status.textContent = statusMethod === id ? runStatus : '';
+      if (results) results.innerHTML = assemblyResultMarkup(group, assemblyRuns.get(id));
+    }
     for (const method of methods) {
       const { id } = method;
       const button = $(`run-${id}`);
@@ -299,15 +288,15 @@ ${escape(draft(method).body)}</textarea>
     const item = pages[pageIndex];
     const last = pageIndex === pages.length - 1;
     const title = item.title || item.signature.slice(4, item.signature.indexOf('('));
-    const body = letter.id === 'review' ? reviewMarkup(item, last)
-      : letter.id === 'predict' ? journalMarkup(item) : methodMarkup(item);
+    const body = letter.id === 'predict' ? predictionMarkup(item)
+      : letter.id === 'assemble' ? assemblyMarkup(item) : methodMarkup(item);
     $('case-view').innerHTML = `<header class="case-header">
       <p class="section-label">${letter.title} · ${letter.groups ? 'Случай' : 'Метод'} ${pageIndex + 1} из ${pages.length}</p>
       <h2 tabindex="-1" id="case-heading">${escape(title)}</h2></header>
       ${body}
       <div class="answer-actions">
         ${pageIndex ? `<button class="button button-secondary" type="button" data-case="${pageIndex - 1}">Назад</button>` : ''}
-        ${!last ? `<button class="button button-primary" type="button" data-case="${pageIndex + 1}">${letter.groups ? 'Следующий случай' : 'Следующий метод'}</button>`
+        ${!last ? `<button class="button button-primary" type="button" data-case="${pageIndex + 1}">${letter.groups ? 'Следующая программа' : 'Следующий метод'}</button>`
           : next ? `<button class="button button-primary" type="button" data-view="${next.id}">Следующее письмо</button>`
           : !state.submitted ? '<button id="open-submit" class="button button-primary" type="button">Перейти к сдаче</button>' : ''}
         ${state.submitted ? '<button class="button button-secondary" type="button" data-view="results">Открыть рецензию</button>' : ''}
@@ -328,7 +317,7 @@ ${escape(draft(method).body)}</textarea>
     }
   }
 
-  function runInFrame(method, source) {
+  function runInFrame(payload) {
     return new Promise(resolve => {
       const id = ++checkId;
       const receive = event => {
@@ -350,9 +339,7 @@ ${escape(draft(method).body)}</textarea>
         finish({ fatal: 'Python не ответил. Проверьте подключение к интернету и повторите запуск.' });
       }, 60000);
       window.addEventListener('message', receive);
-      const send = () => frame.contentWindow.postMessage({
-        type: 'practice-run', id, base: workshop, signature: method.signature, body: source, tests: method.tests
-      }, '*');
+      const send = () => frame.contentWindow.postMessage({ ...payload, id }, '*');
       if (frame) {
         send();
         return;
@@ -362,9 +349,29 @@ ${escape(draft(method).body)}</textarea>
       frame.title = 'Выполнение Python';
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.addEventListener('load', send, { once: true });
-      frame.src = 'runner.html?v=workshop';
+      frame.src = 'runner.html?v=output';
       document.body.append(frame);
     });
+  }
+
+  async function runAssembly(id) {
+    const group = assemblyById[id];
+    const program = assembledSource(group);
+    if (running || state.submitted || !program) return;
+    running = id;
+    statusMethod = id;
+    runStatus = 'Запуск Python…';
+    assemblyRuns.delete(id);
+    renderRunStatus();
+    const result = await runInFrame({ type: 'practice-program', program });
+    running = null;
+    if (assembledSource(group) === program) {
+      assemblyRuns.set(id, result);
+      runStatus = '';
+    } else {
+      runStatus = 'Фрагменты изменились. Запустите программу ещё раз.';
+    }
+    renderRunStatus();
   }
 
   async function runMethod(method) {
@@ -374,7 +381,9 @@ ${escape(draft(method).body)}</textarea>
     statusMethod = method.id;
     runStatus = 'Запуск Python…';
     renderRunStatus();
-    const result = await runInFrame(method, source);
+    const result = await runInFrame({
+      type: 'practice-run', base: workshop, signature: method.signature, body: source, tests: method.tests
+    });
     running = null;
     if (draft(method).body === source) {
       state.drafts[method.id].check = { source, result };
@@ -406,12 +415,12 @@ ${escape(draft(method).body)}</textarea>
       for (const group of letter.groups) {
         lines.push(`### ${group.title}`, '');
         for (const task of group.tasks) {
-          lines.push(`### ${tasks.indexOf(task) + 1}. ${task.title}`, '', correct(task) ? 'Верно.' : 'Неверно.', '', ...reportCode(state.answers[task.id] || 'Нет ответа.', task.mode === 'patch' ? 'python' : 'text'));
+          lines.push(`### ${tasks.indexOf(task) + 1}. ${task.title}`, '', correct(task) ? 'Верно.' : 'Неверно.', '', ...reportCode(state.answers[task.id] || 'Нет ответа.', task.options ? 'python' : 'text'));
         }
         lines.push('');
       }
     }
-    lines.push('## Комментарий к ревью', '', state.comment.trim() || 'Комментарий не заполнен.', '', '## Брони мастерской', '');
+    lines.push('## Брони мастерской', '');
     for (const method of methods) {
       const { body, check } = draft(method);
       lines.push(`### ${method.signature}`, '');
@@ -456,6 +465,7 @@ ${escape(draft(method).body)}</textarea>
       return go(state.view, true);
     }
     if (button.dataset.run) return runMethod(taskById[button.dataset.run]);
+    if (button.dataset.assemble) return runAssembly(button.dataset.assemble);
     if (button.dataset.starter && !state.submitted) {
       const method = taskById[button.dataset.starter];
       if (draft(method).body.trim()) return;
@@ -470,7 +480,7 @@ ${escape(draft(method).body)}</textarea>
     switch (button.id) {
       case 'start-button':
         state.started = true;
-        go('review');
+        go('predict');
         break;
       case 'open-submit':
         openSubmitDialog();
@@ -487,10 +497,11 @@ ${escape(draft(method).body)}</textarea>
         break;
       case 'confirm-retry':
         state = blank();
+        assemblyRuns.clear();
         state.started = true;
         statusMethod = null;
         runStatus = '';
-        go('review');
+        go('predict');
         break;
     }
   });
@@ -498,17 +509,15 @@ ${escape(draft(method).body)}</textarea>
   document.addEventListener('input', event => {
     if (state.submitted) return;
     const input = event.target;
-    if (input.dataset.part) {
-      const task = taskById[input.dataset.part];
-      state.answers[task.id] = task.parts.map((_, index) => $(`${task.id}-${index}`).value).join('\n');
-    } else if (input.dataset.journal) {
-      const task = taskById[input.dataset.journal];
-      const value = input.value.trim();
-      state.answers[task.id] = value ? (task.prefix || '') + value + (task.suffix || '') : '';
-    } else if (input.dataset.answer && taskById[input.dataset.answer]) {
+    if (input.dataset.answer && taskById[input.dataset.answer]) {
       state.answers[input.dataset.answer] = input.value;
-    } else if (input.id === 'comment') {
-      state.comment = input.value;
+      if (input.dataset.assembly) {
+        const id = input.dataset.assembly;
+        $(`preview-${input.dataset.answer}`).textContent = input.value;
+        assemblyRuns.delete(id);
+        if (statusMethod === id) runStatus = running === id ? 'Выполняется предыдущая сборка…' : '';
+        renderRunStatus();
+      }
     } else if (input.dataset.method) {
       const id = input.dataset.method;
       state.drafts[id] = { body: input.value, check: null };
