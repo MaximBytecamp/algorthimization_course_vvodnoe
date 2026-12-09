@@ -1,40 +1,51 @@
 (() => {
-  const { letters, library, signature, solution, tests } = LibraryPractice;
-  const tasks = letters.flatMap(letter => letter.groups?.flatMap(group => group.tasks) ?? []);
+  const { letters, pickup, workshop, methods } = OopPractice;
+  const letterTasks = letter => letter.groups?.flatMap(group => group.tasks) ?? methods;
+  const tasks = letters.flatMap(letterTasks);
   const taskById = Object.fromEntries(tasks.map(task => [task.id, task]));
-  const total = tasks.length + 1;
-  const key = 'mdk0101-oop08-praktikum-v2';
+  const total = tasks.length;
+  const key = 'mdk0101-oop08-praktikum-v3';
   const $ = id => document.getElementById(id);
   const escape = value => String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[char]));
-  const normalize = value => value.trim().replace(/\s+/g, ' ');
+  const normalizeLine = value => value.trim().replace(/\s+/g, ' ');
+  const normalizeAnswer = (value, mode) => mode === 'patch'
+    ? (value.replace(/#[^\n]*$/, '').trim().match(/[A-Za-z_]\w*|\d+|>=|<=|==|!=|[^\s]/g) || []).join(' ')
+    : value.trim().split('\n').map(normalizeLine).join('\n');
   const blank = () => ({
-    view: 'review', answers: {}, comment: '', body: '', check: null, submitted: false, started: false
+    view: 'review', answers: {}, comment: '', drafts: {}, submitted: false, started: false
   });
   let canSave = true;
   let frame;
   let checkId = 0;
-  let running = false;
+  let running = null;
+  let statusMethod = null;
   let runStatus = '';
 
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(key));
       if (!saved) return blank();
-      const answers = Object.fromEntries(tasks
-        .filter(task => typeof saved.answers?.[task.id] === 'string')
-        .map(task => [task.id, saved.answers[task.id].slice(0, 100)]));
-      const body = typeof saved.body === 'string' ? saved.body.slice(0, 4000) : '';
-      return {
+      const restored = {
         started: saved.started === true,
         submitted: saved.submitted === true,
         view: letters.some(letter => letter.id === saved.view) ? saved.view : 'results',
-        answers,
+        answers: {},
         comment: typeof saved.comment === 'string' ? saved.comment.slice(0, 1200) : '',
-        body,
-        check: saved.check?.source === body ? saved.check : null
+        drafts: {}
       };
+      for (const task of tasks) {
+        const answer = saved.answers?.[task.id];
+        if (!task.tests && typeof answer === 'string') restored.answers[task.id] = answer.slice(0, 240);
+      }
+      for (const method of methods) {
+        const entry = saved.drafts?.[method.id];
+        if (typeof entry?.body !== 'string') continue;
+        const body = entry.body.slice(0, 4000);
+        restored.drafts[method.id] = { body, check: entry.check?.source === body ? entry.check : null };
+      }
+      return restored;
     } catch {
       return blank();
     }
@@ -51,13 +62,18 @@
     }
   }
 
-  const answered = task => Boolean(state.answers[task.id]?.trim());
-  const correct = task => normalize(state.answers[task.id] || '') === task.answer;
-  const passed = () => {
-    const checks = state.check?.result?.results;
-    return Array.isArray(checks) && checks.length === 5 && checks.every(([, ok]) => ok === true);
-  };
-  const filled = () => tasks.filter(answered).length + Number(Boolean(state.body.trim()));
+  const draft = method => state.drafts[method.id] ?? { body: '', check: null };
+  const answered = task => Boolean((task.tests ? draft(task).body : state.answers[task.id])?.trim());
+  function correct(task) {
+    if (task.tests) {
+      const checks = draft(task).check?.result?.results;
+      const expected = [...task.tests.matchAll(/^def test_/gm)].length;
+      return Array.isArray(checks) && checks.length === expected && checks.every(([, ok]) => ok === true);
+    }
+    const answer = normalizeAnswer(state.answers[task.id] || '', task.mode);
+    return [task.answer, ...(task.alternatives || [])].some(value => normalizeAnswer(value, task.mode) === answer);
+  }
+  const filled = () => tasks.filter(answered).length;
   const code = text => `<pre class="code"><code>${escape(text.trimEnd())}</code></pre>`;
 
   function updateProgress() {
@@ -66,9 +82,9 @@
     $('progress-bar').style.width = `${count / total * 100}%`;
     $('storage-status').textContent = canSave ? 'Ответы сохраняются в этом браузере.' : 'Автосохранение недоступно. Скачайте отчёт перед закрытием страницы.';
     for (const letter of letters) {
-      const groupTasks = letter.groups?.flatMap(group => group.tasks);
-      const count = groupTasks ? groupTasks.filter(answered).length : Number(Boolean(state.body.trim()));
-      $(`count-${letter.id}`).textContent = `${count}/${groupTasks?.length ?? 1}`;
+      const groupTasks = letterTasks(letter);
+      const count = groupTasks.filter(answered).length;
+      $(`count-${letter.id}`).textContent = `${count}/${groupTasks.length}`;
     }
   }
 
@@ -80,9 +96,6 @@
     $('brief-view').innerHTML = letter
       ? `<section class="brief-card"><h3>${letter.from}</h3><p>${letter.brief}</p></section>
          <details class="hint"><summary>Подсказка</summary><p>${letter.hint}</p>
-         ${letter.id === 'predict' ? `<p>После <code>book = Book("Git")</code> и <code>books = [book]</code> обе ссылки ведут к одной книге.</p>
-           <dl class="reference-map"><dt><code>book</code></dt><dd>→ <code>Book("Git")</code></dd>
-           <dt><code>books[0]</code></dt><dd>→ тот же экземпляр</dd></dl>` : ''}
          <a href="${letter.theory}" target="_blank" rel="noopener">Открыть главу справочника</a></details>`
       : '';
     updateProgress();
@@ -91,33 +104,37 @@
   function taskMarkup(task) {
     const index = tasks.indexOf(task) + 1;
     const answer = state.answers[task.id] || '';
-    const disabled = state.submitted ? 'disabled' : '';
-    if (task.options) {
-      return `<fieldset class="question" ${disabled}>
-        <legend>${index}. ${task.title}</legend><p>${task.ask}</p>
-        <div class="options">${task.options.map(option => `<label class="option">
-          <input type="radio" name="${task.id}" data-answer="${task.id}" value="${escape(option)}" ${answer === option ? 'checked' : ''}>
-          <span>${escape(option)}</span>
-        </label>`).join('')}</div>
-      </fieldset>`;
-    }
+    const readonly = state.submitted ? 'readonly' : '';
+    const attributes = `id="${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false" ${readonly}`;
+    const control = task.mode === 'log'
+      ? `<textarea class="short-answer log-answer" rows="2" ${attributes}>
+${escape(answer)}</textarea>`
+      : `<input class="short-answer" ${attributes} value="${escape(answer)}" autocomplete="off">`;
     return `<div class="question"><label class="field-label" for="${task.id}">${index}. ${task.title}</label>
-      <p id="${task.id}-help">${task.ask}</p>
-      <input class="short-answer" id="${task.id}" aria-describedby="${task.id}-help" data-answer="${task.id}" maxlength="100" value="${escape(answer)}" autocomplete="off" ${disabled}></div>`;
+      ${task.ask ? `<p>${task.ask}</p>` : ''}${control}</div>`;
   }
 
   function readingMarkup(letter) {
+    const journal = letter.id === 'predict';
     const groups = letter.groups.map(group => `<article class="task">
       <h3>${group.title}</h3><p class="task-instruction">${group.intro}</p>
-      <div class="code-wrap">${code(group.code)}</div>${group.tasks.map(taskMarkup).join('')}
+      <div class="code-wrap">${code(group.code)}</div>
+      ${journal ? `<table class="trace-table">
+        <caption>Журнал операций</caption>
+        <thead><tr><th scope="col">Запись</th><th scope="col">Строка вывода</th></tr></thead>
+        <tbody>${group.tasks.map(task => `<tr>
+          <th scope="row"><label for="${task.id}">${tasks.indexOf(task) + 1}. ${task.title}</label></th>
+          <td><input class="short-answer" id="${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false"
+            value="${escape(state.answers[task.id] || '')}" autocomplete="off" ${state.submitted ? 'readonly' : ''}></td>
+        </tr>`).join('')}</tbody></table>` : group.tasks.map(taskMarkup).join('')}
     </article>`).join('');
-    if (letter.id !== 'review') return groups;
-    return `<dl class="contract" aria-label="Ожидаемые записи журнала в первом примере">
-      <div><dt>Ира</dt><dd>1 книга</dd></div>
-      <div><dt>Мира</dt><dd>0 книг</dd></div>
-    </dl>` + groups + `<section class="reflection">
+    if (journal) {
+      return `<p>Впишите строки, которые попадут в журнал. В каждом примере выполняется один и тот же класс <code>PickupPoint</code>.</p>
+        <details class="base-code" open><summary>Код пункта выдачи</summary><div class="code-wrap">${code(pickup)}</div></details>` + groups;
+    }
+    return groups + `<section class="reflection">
       <label class="field-label" for="comment">Комментарий к ревью</label>
-      <p class="helper">Коротко напишите, где создавался список в каждом примере и что нужно исправить.</p>
+      <p class="helper">Выберите одну из ошибок. Коротко опишите, как её повторить и что изменится после правки.</p>
       <textarea id="comment" maxlength="1200" ${state.submitted ? 'readonly' : ''}>
 ${escape(state.comment)}</textarea>
     </section>`;
@@ -134,39 +151,47 @@ ${escape(state.comment)}</textarea>
       ).join('')}</ul>${result.out ? `<p>Вывод Python</p><pre class="output">${escape(result.out)}</pre>` : ''}`;
   }
 
-  function methodMarkup() {
+  function methodMarkup(method) {
+    const { id, signature, intro, example } = method;
     return `<article class="task method-task">
-      <h3>${total}. Напишите <code>return_book</code></h3>
-      <p>Метод получает книгу <code>book</code>. У двух экземпляров может быть одинаковое название. Найдите в списке переданный объект.</p>
+      <h3>${tasks.indexOf(method) + 1}. <code>${escape(signature.slice(4, signature.indexOf('(')))}</code></h3>
+      <p>${escape(intro)}</p>
       <dl class="contract">
-        <div><dt>Книга есть в <code>self.books</code></dt><dd>Удалите эту книгу и верните <code>True</code>.</dd></div>
-        <div><dt>Книги нет в <code>self.books</code></dt><dd>Сохраните список и верните <code>False</code>.</dd></div>
+        <div><dt>Пример</dt><dd>${escape(example)}</dd></div>
       </dl>
-      <details class="base-code"><summary>Код классов Book и Reader</summary><div class="code-wrap">${code(library)}</div></details>
-      <label class="field-label" for="method-body">Тело метода</label>
-      <div class="editor"><pre class="code"><code>${signature}</code></pre>
-        <textarea id="method-body" aria-describedby="method-help" spellcheck="false" autocapitalize="off" maxlength="4000" ${state.submitted ? 'readonly' : ''}>
-${escape(state.body)}</textarea>
+      <label class="field-label" for="body-${id}">Тело метода</label>
+      <div class="editor"><pre class="code"><code>${escape(signature)}</code></pre>
+        <textarea id="body-${id}" data-method="${id}" aria-describedby="method-help" spellcheck="false" autocapitalize="off" maxlength="4000" ${state.submitted ? 'readonly' : ''}>
+${escape(draft(method).body)}</textarea>
       </div>
-      <p id="method-help" class="helper">Введите код под заголовком метода. Для отступа внутри <code>if</code> используйте четыре пробела.</p>
-      ${state.submitted ? '' : '<button id="run-python" class="button button-secondary" type="button">Запустить проверки</button>'}
-      <p id="run-status" class="helper" role="status"></p><div id="run-results">${checkMarkup(state.check?.result)}</div>
+      ${state.submitted ? '' : `<button id="run-${id}" data-run="${id}" class="button button-secondary" type="button">Запустить проверки</button>`}
+      <p id="status-${id}" class="helper" role="status"></p><div id="results-${id}">${checkMarkup(draft(method).check?.result)}</div>
     </article>`;
   }
 
+  function writingMarkup() {
+    return `<p id="method-help">Допишите три метода класса <code>Workshop</code>. Каждый запускается отдельно с исходным классом. Для вложенных блоков используйте четыре пробела.</p>
+      <details class="base-code" open><summary>Код мастерской и брони</summary><div class="code-wrap">${code(workshop)}</div></details>
+      ${methods.map(methodMarkup).join('')}`;
+  }
+
   function renderRunStatus() {
-    const button = $('run-python');
-    if (button) button.disabled = running || !state.body.trim();
-    if ($('run-status')) $('run-status').textContent = runStatus;
-    if ($('run-results')) $('run-results').innerHTML = checkMarkup(state.check?.result);
+    for (const method of methods) {
+      const { id } = method;
+      const button = $(`run-${id}`);
+      const status = $(`status-${id}`);
+      const results = $(`results-${id}`);
+      if (button) button.disabled = Boolean(running) || !draft(method).body.trim();
+      if (status) status.textContent = statusMethod === id ? runStatus : '';
+      if (results) results.innerHTML = checkMarkup(draft(method).check?.result);
+    }
   }
 
   function resultsMarkup() {
-    const score = tasks.filter(correct).length + Number(passed());
+    const score = tasks.filter(correct).length;
     const perLetter = letters.map(letter => {
-      const groupTasks = letter.groups?.flatMap(group => group.tasks);
-      const points = groupTasks ? groupTasks.filter(correct).length : Number(passed());
-      return `<li>${letter.title} <strong>${points} / ${groupTasks?.length ?? 1}</strong></li>`;
+      const groupTasks = letterTasks(letter);
+      return `<li>${letter.title} <strong>${groupTasks.filter(correct).length} / ${groupTasks.length}</strong></li>`;
     }).join('');
     const review = letters.filter(letter => letter.groups).map(letter =>
       `<h3>${letter.title}</h3>` + letter.groups.map(group => `<article class="result-item">
@@ -174,17 +199,21 @@ ${escape(state.body)}</textarea>
         ${group.tasks.map(task => `<div class="question-review">
           <p><strong>${tasks.indexOf(task) + 1}. ${task.title}</strong> · <span class="${correct(task) ? 'result-ok' : 'result-check'}">${correct(task) ? 'Верно' : 'Неверно'}</span></p>
           <p class="student-answer">Ваш ответ: ${escape(state.answers[task.id] || 'нет ответа')}</p>
-          <p>Верный ответ: <strong>${escape(task.answer)}</strong></p><p>${task.explain}</p>
+          <p class="result-answer">Верный ответ: <strong>${escape(task.answer)}</strong></p><p>${task.explain}</p>
         </div>`).join('')}
       </article>`).join('')
     ).join('');
     return `<header class="case-header"><h2 tabindex="-1" id="case-heading">Рецензия</h2></header>
       <div class="result-summary"><div><p class="score">${score} / ${total}</p><p class="score-label">баллов</p></div><ul>${perLetter}</ul></div>
       <section class="result-section">${review}
-        <h3>Метод возврата</h3>
-        ${state.check ? checkMarkup(state.check.result) : '<p>Код сдан без проверки.</p>'}
-        <p>Если книги нет в списке, метод сразу возвращает <code>False</code>. Иначе <code>remove</code> удаляет книгу, после чего метод возвращает <code>True</code>.</p>
-        <div class="code-wrap">${code(signature + '\n' + solution.split('\n').map(line => '    ' + line).join('\n'))}</div>
+        <h3>Брони мастерской</h3>
+        ${methods.map(method => {
+          const checked = draft(method).check;
+          const implementation = method.signature + '\n' + method.solution.split('\n').map(line => '    ' + line).join('\n');
+          return `<article class="result-item"><h4>${tasks.indexOf(method) + 1}. <code>${escape(method.signature)}</code></h4>
+            ${checked ? checkMarkup(checked.result) : '<p>Код сдан без проверки.</p>'}
+            <p>${method.explanation}</p><div class="code-wrap">${code(implementation)}</div></article>`;
+        }).join('')}
       </section>
       <div class="result-actions"><button id="export-report" class="button button-primary" type="button">Скачать отчёт .md</button><button id="retry-button" class="button button-secondary" type="button">Новая попытка</button></div>`;
   }
@@ -205,7 +234,7 @@ ${escape(state.body)}</textarea>
     const next = letters[index + 1];
     $('case-view').innerHTML = `<header class="case-header"><p class="section-label">Письмо ${index + 1} из ${letters.length}</p>
       <h2 tabindex="-1" id="case-heading">${letter.title}</h2></header>
-      ${letter.groups ? readingMarkup(letter) : methodMarkup()}
+      ${letter.groups ? readingMarkup(letter) : writingMarkup()}
       <div class="answer-actions">
         ${next ? `<button class="button button-primary" type="button" data-view="${next.id}">Следующее письмо</button>` : ''}
         ${state.submitted ? '<button class="button button-secondary" type="button" data-view="results">Открыть рецензию</button>' : next ? '' : '<button id="open-submit" class="button button-primary" type="button">Перейти к сдаче</button>'}
@@ -221,7 +250,7 @@ ${escape(state.body)}</textarea>
     window.scrollTo({ top: 0 });
   }
 
-  function runInFrame(source) {
+  function runInFrame(method, source) {
     return new Promise(resolve => {
       const id = ++checkId;
       const receive = event => {
@@ -244,7 +273,7 @@ ${escape(state.body)}</textarea>
       }, 60000);
       window.addEventListener('message', receive);
       const send = () => frame.contentWindow.postMessage({
-        type: 'library-run', id, library, signature, body: source, tests
+        type: 'practice-run', id, base: workshop, signature: method.signature, body: source, tests: method.tests
       }, '*');
       if (frame) {
         send();
@@ -255,21 +284,22 @@ ${escape(state.body)}</textarea>
       frame.title = 'Выполнение Python';
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.addEventListener('load', send, { once: true });
-      frame.src = 'runner.html';
+      frame.src = 'runner.html?v=workshop';
       document.body.append(frame);
     });
   }
 
-  async function runMethod() {
-    if (running || state.submitted || !state.body.trim()) return;
-    const source = state.body;
-    running = true;
+  async function runMethod(method) {
+    const source = draft(method).body;
+    if (running || state.submitted || !source.trim()) return;
+    running = method.id;
+    statusMethod = method.id;
     runStatus = 'Запуск Python…';
     renderRunStatus();
-    const result = await runInFrame(source);
-    running = false;
-    if (state.body === source) {
-      state.check = { source, result };
+    const result = await runInFrame(method, source);
+    running = null;
+    if (draft(method).body === source) {
+      state.drafts[method.id].check = { source, result };
       runStatus = '';
       save();
     } else {
@@ -286,43 +316,49 @@ ${escape(state.body)}</textarea>
     }
     const missing = total - filled();
     $('missing-summary').textContent = missing ? `Без ответа: ${missing} из ${total}.` : `Заполнены все ${total} заданий.`;
-    $('check-summary').textContent = passed() ? 'Метод прошёл все проверки.'
-      : state.check ? 'Есть непройденные проверки.' : 'Проверка кода не запускалась.';
+    $('check-summary').textContent = `Все проверки прошли ${methods.filter(correct).length} из ${methods.length} методов.`;
     $('submit-dialog').showModal();
   }
 
   function reportText() {
-    const score = tasks.filter(correct).length + Number(passed());
-    const lines = ['# Практикум «Журнал выдачи библиотеки»', '', `Результат: ${score} из ${total}.`, ''];
+    const score = tasks.filter(correct).length;
+    const lines = ['# Практикум «Три декабрьские заявки»', '', `Результат: ${score} из ${total}.`, ''];
     for (const letter of letters.filter(item => item.groups)) {
       lines.push(`## ${letter.title}`, '');
       for (const group of letter.groups) {
         lines.push(`### ${group.title}`, '');
         for (const task of group.tasks) {
-          lines.push(`- ${tasks.indexOf(task) + 1}. ${task.title}. Ответ: ${state.answers[task.id] || 'нет ответа'}. ${correct(task) ? 'Верно.' : 'Неверно.'}`);
+          lines.push(`### ${tasks.indexOf(task) + 1}. ${task.title}`, '', correct(task) ? 'Верно.' : 'Неверно.', '', ...reportCode(state.answers[task.id] || 'Нет ответа.', task.mode === 'patch' ? 'python' : 'text'));
         }
         lines.push('');
       }
     }
-    lines.push('## Комментарий к ревью', '', state.comment.trim() || 'Комментарий не заполнен.', '', '## Тело метода return_book', '');
-    if (state.body.trim()) {
-      const fence = '`'.repeat(Math.max(3, ...[...state.body.matchAll(/`+/g)].map(match => match[0].length + 1)));
-      lines.push(fence + 'python', state.body, fence, '');
-    }
-    const result = state.check?.result;
-    if (result?.results) {
-      for (const [, ok, title, detail] of result.results) lines.push(`- ${title}: ${ok ? 'пройдено' : detail}`);
-    } else {
-      lines.push(result?.fatal || 'Код сдан без проверки.');
+    lines.push('## Комментарий к ревью', '', state.comment.trim() || 'Комментарий не заполнен.', '', '## Брони мастерской', '');
+    for (const method of methods) {
+      const { body, check } = draft(method);
+      lines.push(`### ${method.signature}`, '');
+      if (body.trim()) lines.push(...reportCode(body, 'python'));
+      const result = check?.result;
+      if (result?.results) {
+        for (const [, ok, title, detail] of result.results) lines.push(`- ${title}: ${ok ? 'пройдено' : detail || 'не пройдено'}`);
+      } else {
+        lines.push(result?.fatal || 'Код сдан без проверки.');
+      }
+      lines.push('');
     }
     return lines.join('\n') + '\n';
+  }
+
+  function reportCode(text, language) {
+    const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map(match => match[0].length + 1)));
+    return [fence + language, text, fence, ''];
   }
 
   function exportReport() {
     const url = URL.createObjectURL(new Blob([reportText()], { type: 'text/markdown;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'praktikum-biblioteka-modul-08.md';
+    link.download = 'praktikum-oop-dekabrskie-zayavki.md';
     document.body.append(link);
     link.click();
     link.remove();
@@ -337,13 +373,11 @@ ${escape(state.body)}</textarea>
       return go(button.dataset.open);
     }
     if (button.dataset.view) return go(button.dataset.view);
+    if (button.dataset.run) return runMethod(taskById[button.dataset.run]);
     switch (button.id) {
       case 'start-button':
         state.started = true;
         go('review');
-        break;
-      case 'run-python':
-        runMethod();
         break;
       case 'open-submit':
         openSubmitDialog();
@@ -361,6 +395,7 @@ ${escape(state.body)}</textarea>
       case 'confirm-retry':
         state = blank();
         state.started = true;
+        statusMethod = null;
         runStatus = '';
         go('review');
         break;
@@ -374,10 +409,10 @@ ${escape(state.body)}</textarea>
       state.answers[input.dataset.answer] = input.value;
     } else if (input.id === 'comment') {
       state.comment = input.value;
-    } else if (input.id === 'method-body') {
-      state.body = input.value;
-      state.check = null;
-      runStatus = running ? 'Проверяется предыдущая версия кода…' : '';
+    } else if (input.dataset.method) {
+      const id = input.dataset.method;
+      state.drafts[id] = { body: input.value, check: null };
+      if (statusMethod === id) runStatus = running === id ? 'Проверяется предыдущая версия кода…' : '';
       renderRunStatus();
     } else return;
     save();
@@ -386,7 +421,7 @@ ${escape(state.body)}</textarea>
 
   document.addEventListener('keydown', event => {
     const input = event.target;
-    if (event.key !== 'Enter' || event.isComposing || input.id !== 'method-body' || input.readOnly) return;
+    if (event.key !== 'Enter' || event.isComposing || !input.dataset.method || input.readOnly) return;
     const before = input.value.slice(0, input.selectionStart);
     const line = before.slice(before.lastIndexOf('\n') + 1);
     const indent = line.match(/^\s*/)[0] + (line.trimEnd().endsWith(':') ? '    ' : '');

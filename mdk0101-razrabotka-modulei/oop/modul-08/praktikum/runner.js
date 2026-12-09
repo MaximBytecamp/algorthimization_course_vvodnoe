@@ -1,18 +1,18 @@
 // The iframe has an opaque origin because it is sandboxed by the practice page.
 window.addEventListener('message', async event => {
-  if (self.origin !== 'null' || event.source !== window.parent || event.data?.type !== 'library-run') return;
+  if (self.origin !== 'null' || event.source !== window.parent || event.data?.type !== 'practice-run') return;
 
-  const { id, library, signature, body, tests } = event.data;
+  const { id, base, signature, body, tests } = event.data;
   const respond = payload => event.source.postMessage({ id, ...payload }, event.origin);
   const program = `import ast
 import textwrap
 
 body = textwrap.dedent(${JSON.stringify(body)})
 method = ${JSON.stringify(signature + '\n')} + textwrap.indent(body, "    ")
-parsed = ast.parse(method, filename="return_book.py")
+parsed = ast.parse(method, filename="method.py")
 if len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef):
-    raise SyntaxError("Введите тело одного метода return_book.")
-exec(${JSON.stringify(library + '\n\n')} + textwrap.indent(method, "    "))
+    raise SyntaxError("Введите тело одного метода.")
+exec(${JSON.stringify(base + '\n\n')} + textwrap.indent(method, "    "))
 `;
   try {
     const result = await PyRun.run(program, tests, 4000, status => respond({ status }));

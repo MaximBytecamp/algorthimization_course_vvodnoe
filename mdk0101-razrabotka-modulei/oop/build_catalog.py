@@ -63,7 +63,7 @@ def main():
             body += f'<p><a href="modul-{m:02d}/index.html">Оглавление модуля {m} →</a> · Готово: {len(completed)} из {len(selected)}</p>'
             modbody = f'<p>{intros[m]}</p><p>Готово {len(completed)} из {len(selected)} глав. Ссылки открывают завершённые темы; остальные перечислены как план следующих выпусков.</p>'
             if m == 8:
-                modbody += '<p class="source-note"><b>Отработка модуля.</b> В <a href="praktikum/index.html">практикуме «Журнал выдачи библиотеки»</a> найдите ошибки в классе Reader, предскажите вывод и напишите метод возврата. Свой метод можно запустить в браузере. После практикума доступен <a href="../../testy/modul-08/index.html">итоговый тест</a>.</p>'
+                modbody += '<p class="source-note"><b>Отработка модуля.</b> В <a href="praktikum/index.html">практикуме «Три декабрьские заявки»</a> проверьте очередь техподдержки, разберите журнал посылок и напишите методы бронирования рабочих мест. После практикума доступен <a href="../../testy/modul-08/index.html">итоговый тест</a>.</p>'
             modbody += listing(selected, prefix='../')
             modbody += f'<div class="pager"><a href="../index.html">← Все модули</a><a href="{completed[0]["path"].split("/", 1)[1]}">Начать с главы {completed[0]["number"]} →</a></div>'
             (ROOT / f'modul-{m:02d}' / 'index.html').write_text(document(title, str(m), 'Оглавление отдельных глав', modbody, prefix='../'), encoding='utf-8')
