@@ -61,8 +61,17 @@ class Workshop:
     {
       id: 'find-reservation',
       signature: 'def find_reservation(self, code):',
-      intro: 'По коду брони нужно получить объект Reservation. Верните None, если такой брони нет.',
-      example: 'После reserve("A-10", 2) поиск A-10 возвращает объект с place == 2.',
+      intro: 'Найдите бронь по коду. В метод приходит строка code, например "A-10". В self.reservations хранятся объекты Reservation с полями code и place.',
+      example: 'Если "A-10" закреплён за местом 2, find_reservation("A-10") возвращает объект этой брони. Для неизвестного кода результат None.',
+      steps: [
+        'В цикле сравните reservation.code с переданным code.',
+        'При совпадении верните сам объект reservation.',
+        'Поставьте return None после цикла, чтобы проверить весь список.'
+      ],
+      starter: `for reservation in self.reservations:
+    # Проверьте код текущей брони.
+    pass
+return None`,
       explanation: 'Пройдите по списку reservations. Если код совпал, верните найденный объект. Когда совпадений нет, верните None.',
       solution: `for reservation in self.reservations:
     if reservation.code == code:
@@ -92,8 +101,17 @@ def test_empty():
     {
       id: 'cancel',
       signature: 'def cancel(self, code):',
-      intro: 'Отмените бронь по её коду. Удалите подходящий объект из reservations и верните True. Если код не найден, оставьте список как был и верните False.',
-      example: 'После cancel("A-10") прежнее место снова можно забронировать вызовом reserve.',
+      intro: 'Отмените бронь по коду. Получите строку code и найдите в self.reservations объект с таким кодом.',
+      example: 'Если у места 2 есть бронь "A-10", первый cancel("A-10") вернёт True и освободит место. Повторный вызов вернёт False.',
+      steps: [
+        'Сравните коды в цикле, как при поиске брони. Здесь напишите свой цикл.',
+        'При совпадении удалите объект из self.reservations через remove и верните True.',
+        'Если цикл закончился без совпадения, верните False.'
+      ],
+      starter: `for reservation in self.reservations:
+    # При совпадении удалите бронь и сообщите об отмене.
+    pass
+return False`,
       explanation: 'Сравнивайте code с кодом каждой брони. После удаления верните True. Если цикл закончился без совпадения, верните False.',
       solution: `for reservation in self.reservations:
     if reservation.code == code:
@@ -133,8 +151,22 @@ def test_other_workshop():
     {
       id: 'free-places',
       signature: 'def free_places(self):',
-      intro: 'Верните новый список свободных мест. Порядок мест берите из self.places.',
-      example: 'Для мест [4, 1, 7] с бронью места 1 результат равен [4, 7].',
+      intro: 'Соберите свободные места в новый список. Все номера лежат в self.places, а номер каждого занятого места хранится в reservation.place.',
+      example: 'Если в мастерской места [4, 1, 7] и занято место 1, free_places() возвращает [4, 7]. Порядок берётся из self.places.',
+      steps: [
+        'Соберите номера занятых мест в список occupied. В заготовке этот цикл уже написан.',
+        'Пройдите по self.places. Если номера нет в occupied, добавьте его в список free.',
+        'Верните список free после цикла.'
+      ],
+      starter: `occupied = []
+for reservation in self.reservations:
+    occupied.append(reservation.place)
+
+free = []
+for place in self.places:
+    # Добавьте место, если оно свободно.
+    pass
+return free`,
       explanation: 'Соберите номера занятых мест из reservations. Затем добавьте в новый список места, которых нет среди занятых.',
       solution: `occupied = [reservation.place for reservation in self.reservations]
 return [place for place in self.places if place not in occupied]`,
@@ -188,9 +220,9 @@ queue.add(Ticket("T-10", "Принтер"))
 print(queue.add(Ticket("T-11", "Принтер")))
 print(" ".join(ticket.number for ticket in queue.pending))`,
           tasks: [
-            { id: 'duplicate-log', title: 'Воспроизведение', mode: 'log', ask: 'Запишите обе строки вывода.', answer: 'False\nT-10',
+            { id: 'duplicate-log', title: 'Что напечатает код', mode: 'log', ask: 'Первый print печатает результат второй попытки добавить заявку. Второй print печатает номера заявок, которые остались в очереди.', answer: 'False\nT-10',
               explain: 'Код сравнивает темы. T-11 отклоняется, поэтому в очереди остаётся T-10.' },
-            { id: 'duplicate-fix', title: 'Правка условия', mode: 'patch', ask: 'Перепишите строку с if, чтобы сравнить номера заявок.',
+            { id: 'duplicate-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку целиком. Возьмите номер из pending и номер из ticket. Оставьте if и двоеточие.',
               answer: 'if pending.number == ticket.number:', alternatives: ['if ticket.number == pending.number:'],
               explain: 'По теме могут совпасть разные заявки. Номер позволяет проверить повтор.' }
           ]
@@ -213,9 +245,9 @@ queue.add(Ticket("T-21", "Почта"))
 print(queue.add(Ticket("T-22", "Wi-Fi")))
 print(len(queue.pending))`,
           tasks: [
-            { id: 'limit-log', title: 'Третья заявка', mode: 'log', ask: 'Запишите результат add и размер очереди, каждый на своей строке.', answer: 'True\n3',
+            { id: 'limit-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите результат добавления T-22. Во вторую впишите количество заявок после этого вызова.', answer: 'True\n3',
               explain: 'До вызова в очереди две заявки. Условие 2 > 2 ложно, поэтому третья заявка добавляется.' },
-            { id: 'limit-fix', title: 'Условие отказа', mode: 'patch', ask: 'Перепишите строку if. Новую заявку надо отклонить при двух и более записях.',
+            { id: 'limit-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку if. Условие должно сработать уже при двух заявках в очереди.',
               answer: 'if len(self.pending) >= 2:', alternatives: ['if len(self.pending) > 1:', 'if 2 <= len(self.pending):'],
               explain: 'При двух записях очередь уже заполнена.' }
           ]
@@ -238,9 +270,9 @@ queue.pending = [Ticket("T-30", "VPN"), Ticket("T-31", "Почта")]
 print(queue.close("T-30"))
 print([ticket.number for ticket in queue.pending])`,
           tasks: [
-            { id: 'close-log', title: 'Записи после закрытия', mode: 'log', ask: 'Запишите результат close и список из второй строки вывода.', answer: 'True\n[]',
+            { id: 'close-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите то, что вернул close("T-30"). Во вторую впишите список оставшихся номеров, включая квадратные скобки.', answer: 'True\n[]',
               explain: 'Совпадение найдено. clear очищает всю очередь, после чего метод возвращает True.' },
-            { id: 'close-fix', title: 'Удаление из очереди', mode: 'patch', ask: 'Замените clear вызовом remove. Передайте найденный объект.',
+            { id: 'close-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку. Вызовите remove у списка self.pending и передайте переменную ticket.',
               answer: 'self.pending.remove(ticket)',
               explain: 'remove удаляет из списка найденную заявку. Сразу после этого close завершает работу.' }
           ]
@@ -261,9 +293,9 @@ queue.pending.append(Ticket("T-41", "Подключение"))
 print(len(handover))
 print(len(queue.pending))`,
           tasks: [
-            { id: 'handover-log', title: 'Два размера', mode: 'log', ask: 'Запишите, сколько заявок в отчёте и в текущей очереди. По одному числу на строку.', answer: '2\n2',
+            { id: 'handover-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите длину handover. Во вторую впишите длину queue.pending. Считайте оба списка после добавления T-41.', answer: '2\n2',
               explain: 'Список в handover и список в queue.pending являются одним объектом. Второе обращение появляется в обоих.' },
-            { id: 'handover-fix', title: 'Список на момент передачи', mode: 'patch', ask: 'Перепишите строку return, чтобы передать отдельный список тех же заявок.',
+            { id: 'handover-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенный return. Верните копию self.pending, например через метод copy.',
               answer: 'return self.pending.copy()', alternatives: ['return self.pending[:]', 'return list(self.pending)'],
               explain: 'Копия хранит те же заявки в отдельном списке. Следующий append меняет только рабочую очередь.' }
           ]
@@ -286,9 +318,9 @@ for number in ["K-10", "K-11", "K-12"]:
     print(f"{number} {status}")
 print(point.label())`,
           tasks: [
-            { id: 'scan-first', title: 'Первая строка', answer: 'K-10 принята', explain: 'На пустой полке есть место для K-10.' },
-            { id: 'scan-second', title: 'Вторая строка', answer: 'K-11 принята', explain: 'K-11 занимает второе место.' },
-            { id: 'scan-third', title: 'Третья строка', answer: 'K-12 нет места', explain: 'Лимит уже достигнут, K-12 не добавляется.' },
+            { id: 'scan-first', title: 'Сканирование K-10', answer: 'K-10 принята', explain: 'На пустой полке есть место для K-10.' },
+            { id: 'scan-second', title: 'Сканирование K-11', answer: 'K-11 принята', explain: 'K-11 занимает второе место.' },
+            { id: 'scan-third', title: 'Сканирование K-12', answer: 'K-12 нет места', explain: 'Лимит уже достигнут, K-12 не добавляется.' },
             { id: 'scan-shelf', title: 'Строка с остатком', answer: 'Север: K-10 K-11', explain: 'В списке остались две принятые посылки в порядке приёмки.' }
           ]
         },

@@ -74,7 +74,8 @@
     return [task.answer, ...(task.alternatives || [])].some(value => normalizeAnswer(value, task.mode) === answer);
   }
   const filled = () => tasks.filter(answered).length;
-  const code = text => `<pre class="code"><code>${escape(text.trimEnd())}</code></pre>`;
+  const code = text => `<pre class="code"><code>${text.trimEnd().split('\n').map(line => line.includes('# FIXME')
+    ? `<mark class="fix-line">${escape(line)}</mark>` : escape(line)).join('\n')}</code></pre>`;
 
   function updateProgress() {
     const count = filled();
@@ -105,13 +106,44 @@
     const index = tasks.indexOf(task) + 1;
     const answer = state.answers[task.id] || '';
     const readonly = state.submitted ? 'readonly' : '';
-    const attributes = `id="${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false" ${readonly}`;
-    const control = task.mode === 'log'
-      ? `<textarea class="short-answer log-answer" rows="2" ${attributes}>
+    const isLog = task.mode === 'log';
+    const attributes = `id="${task.id}" aria-describedby="help-${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false" ${readonly}`;
+    const control = isLog
+      ? `<textarea class="short-answer log-answer" rows="2" ${attributes} placeholder="Первая строка вывода&#10;Вторая строка вывода">
 ${escape(answer)}</textarea>`
-      : `<input class="short-answer" ${attributes} value="${escape(answer)}" autocomplete="off">`;
+      : `<input class="short-answer" ${attributes} value="${escape(answer)}" autocomplete="off" placeholder="Одна строка кода">`;
     return `<div class="question"><label class="field-label" for="${task.id}">${index}. ${task.title}</label>
-      ${task.ask ? `<p>${task.ask}</p>` : ''}${control}</div>`;
+      <p id="help-${task.id}">${escape(task.ask)} <span class="helper">${isLog ? 'Разделите ответы клавишей Enter.' : 'Пометку # FIXME переписывать не нужно.'}</span></p>${control}</div>`;
+  }
+
+  function readingGuide(journal) {
+    if (journal) {
+      return `<section class="task-guide">
+        <h3>Как заполнить журнал</h3>
+        <ol>
+          <li>Запишите, сколько мест у пункта и какие посылки лежат на полке. В начале список пуст.</li>
+          <li>После каждой операции обновите список. <code>receive</code> принимает посылку, <code>hand_out</code> выдаёт её по номеру.</li>
+          <li>Для каждого <code>print</code> впишите в таблицу всю строку вывода без внешних кавычек. <code>label()</code> даёт название пункта и номера посылок через пробел.</li>
+        </ol>
+        <p>Пример. У пункта «Центр» одно место. Первая посылка занимает полку, поэтому вторая не помещается.</p>
+        <table class="trace-table example-table">
+          <thead><tr><th scope="col">Запись</th><th scope="col">Что вписать</th></tr></thead>
+          <tbody><tr><th scope="row">Приёмка Z-90</th><td><code>Z-90 принята</code></td></tr>
+          <tr><th scope="row">Приёмка Z-91</th><td><code>Z-91 нет места</code></td></tr>
+          <tr><th scope="row">Остаток</th><td><code>Центр: Z-90</code></td></tr></tbody>
+        </table>
+      </section>`;
+    }
+    return `<section class="task-guide">
+      <h3>Что вводить в два поля</h3>
+      <ol>
+        <li>Прочитайте код с ошибкой. В первое поле запишите то, что напечатает этот код. На каждый <code>print</code> приходится одна строка ответа.</li>
+        <li>Во второе поле впишите строку, которой замените выделенный код. Вывод после исправления в этом поле не нужен.</li>
+      </ol>
+      <p>Пример записи вывода. Если код содержит <code>print(5)</code> и <code>print("готово")</code>, в первое поле нужно ввести:</p>
+      ${code('5\nготово')}
+      <p>Пример правки. Если вместо <code>status = "открыта"</code> должно быть «закрыта», во второе поле вводится <code>status = "закрыта"</code>.</p>
+    </section>`;
   }
 
   function readingMarkup(letter) {
@@ -124,16 +156,15 @@ ${escape(answer)}</textarea>`
         <thead><tr><th scope="col">Запись</th><th scope="col">Строка вывода</th></tr></thead>
         <tbody>${group.tasks.map(task => `<tr>
           <th scope="row"><label for="${task.id}">${tasks.indexOf(task) + 1}. ${task.title}</label></th>
-          <td><input class="short-answer" id="${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false"
+          <td><input class="short-answer" id="${task.id}" data-answer="${task.id}" maxlength="240" spellcheck="false" placeholder="Одна строка вывода"
             value="${escape(state.answers[task.id] || '')}" autocomplete="off" ${state.submitted ? 'readonly' : ''}></td>
         </tr>`).join('')}</tbody></table>` : group.tasks.map(taskMarkup).join('')}
     </article>`).join('');
     if (journal) {
-      return `<p>Впишите строки, которые попадут в журнал. В каждом примере выполняется один и тот же класс <code>PickupPoint</code>.</p>
-        <details class="base-code" open><summary>Код пункта выдачи</summary><div class="code-wrap">${code(pickup)}</div></details>` + groups;
+      return readingGuide(true) + `<details class="base-code"><summary>Код пункта выдачи для всех четырёх примеров</summary><div class="code-wrap">${code(pickup)}</div></details>` + groups;
     }
-    return groups + `<section class="reflection">
-      <label class="field-label" for="comment">Комментарий к ревью</label>
+    return readingGuide(false) + groups + `<section class="reflection">
+      <label class="field-label" for="comment">Комментарий к ревью · по желанию</label>
       <p class="helper">Выберите одну из ошибок. Коротко опишите, как её повторить и что изменится после правки.</p>
       <textarea id="comment" maxlength="1200" ${state.submitted ? 'readonly' : ''}>
 ${escape(state.comment)}</textarea>
@@ -157,21 +188,37 @@ ${escape(state.comment)}</textarea>
       <h3>${tasks.indexOf(method) + 1}. <code>${escape(signature.slice(4, signature.indexOf('(')))}</code></h3>
       <p>${escape(intro)}</p>
       <dl class="contract">
-        <div><dt>Пример</dt><dd>${escape(example)}</dd></div>
+        <div><dt>Что должен вернуть метод</dt><dd>${escape(example)}</dd></div>
       </dl>
-      <label class="field-label" for="body-${id}">Тело метода</label>
+      <details class="method-hint"><summary>Подсказка по шагам</summary>
+        <ol>${method.steps.map(step => `<li>${escape(step)}</li>`).join('')}</ol>
+      </details>
+      <label class="field-label" for="body-${id}">Код под строкой def</label>
       <div class="editor"><pre class="code"><code>${escape(signature)}</code></pre>
         <textarea id="body-${id}" data-method="${id}" aria-describedby="method-help" spellcheck="false" autocapitalize="off" maxlength="4000" ${state.submitted ? 'readonly' : ''}>
 ${escape(draft(method).body)}</textarea>
       </div>
-      ${state.submitted ? '' : `<button id="run-${id}" data-run="${id}" class="button button-secondary" type="button">Запустить проверки</button>`}
+      ${state.submitted ? '' : `<div class="method-buttons">
+        <button id="starter-${id}" data-starter="${id}" class="button button-secondary" type="button">Вставить заготовку</button>
+        <button id="run-${id}" data-run="${id}" class="button button-primary" type="button">Запустить проверки</button>
+      </div>`}
       <p id="status-${id}" class="helper" role="status"></p><div id="results-${id}">${checkMarkup(draft(method).check?.result)}</div>
     </article>`;
   }
 
   function writingMarkup() {
-    return `<p id="method-help">Допишите три метода класса <code>Workshop</code>. Каждый запускается отдельно с исходным классом. Для вложенных блоков используйте четыре пробела.</p>
-      <details class="base-code" open><summary>Код мастерской и брони</summary><div class="code-wrap">${code(workshop)}</div></details>
+    return `<section class="task-guide" id="method-help">
+        <h3>Как написать и проверить метод</h3>
+        <ol>
+          <li>Прочитайте, что приходит в метод и что он возвращает.</li>
+          <li>Введите только код внутри метода. Строка <code>def</code> уже есть над полем.</li>
+          <li>Если трудно начать, нажмите «Вставить заготовку». Замените <code>pass</code> рабочим кодом. Внутри <code>for</code> и <code>if</code> делайте отступ на четыре пробела.</li>
+          <li>Нажмите «Запустить проверки». При ошибке прочитайте сообщение под кнопкой, поправьте код и запустите ещё раз.</li>
+        </ol>
+        <p>Например, для метода <code>def reservation_count(self):</code> в поле была бы одна строка:</p>
+        ${code('return len(self.reservations)')}
+      </section>
+      <details class="base-code"><summary>Код мастерской и брони для всех трёх методов</summary><div class="code-wrap">${code(workshop)}</div></details>
       ${methods.map(methodMarkup).join('')}`;
   }
 
@@ -179,9 +226,11 @@ ${escape(draft(method).body)}</textarea>
     for (const method of methods) {
       const { id } = method;
       const button = $(`run-${id}`);
+      const starter = $(`starter-${id}`);
       const status = $(`status-${id}`);
       const results = $(`results-${id}`);
       if (button) button.disabled = Boolean(running) || !draft(method).body.trim();
+      if (starter) starter.disabled = Boolean(draft(method).body.trim());
       if (status) status.textContent = statusMethod === id ? runStatus : '';
       if (results) results.innerHTML = checkMarkup(draft(method).check?.result);
     }
@@ -374,6 +423,17 @@ ${escape(draft(method).body)}</textarea>
     }
     if (button.dataset.view) return go(button.dataset.view);
     if (button.dataset.run) return runMethod(taskById[button.dataset.run]);
+    if (button.dataset.starter && !state.submitted) {
+      const method = taskById[button.dataset.starter];
+      if (draft(method).body.trim()) return;
+      const input = $(`body-${method.id}`);
+      input.value = method.starter;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+      const start = input.value.indexOf('    pass');
+      input.setSelectionRange(start + 4, start + 8);
+      return;
+    }
     switch (button.id) {
       case 'start-button':
         state.started = true;
