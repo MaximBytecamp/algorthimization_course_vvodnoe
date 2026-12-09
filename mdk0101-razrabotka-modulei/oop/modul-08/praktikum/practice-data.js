@@ -61,8 +61,8 @@ class Workshop:
     {
       id: 'find-reservation',
       signature: 'def find_reservation(self, code):',
-      intro: 'Найдите бронь по коду. В метод приходит строка code, например "A-10". В self.reservations хранятся объекты Reservation с полями code и place.',
-      example: 'Если "A-10" закреплён за местом 2, find_reservation("A-10") возвращает объект этой брони. Для неизвестного кода результат None.',
+      intro: 'Найдите в self.reservations бронь с таким кодом. Верните объект брони или None, если код не найден.',
+      example: ['Для брони A-10 на месте 2', 'find_reservation("A-10")', 'Объект брони A-10 с place = 2'],
       steps: [
         'В цикле сравните reservation.code с переданным code.',
         'При совпадении верните сам объект reservation.',
@@ -101,8 +101,8 @@ def test_empty():
     {
       id: 'cancel',
       signature: 'def cancel(self, code):',
-      intro: 'Отмените бронь по коду. Получите строку code и найдите в self.reservations объект с таким кодом.',
-      example: 'Если у места 2 есть бронь "A-10", первый cancel("A-10") вернёт True и освободит место. Повторный вызов вернёт False.',
+      intro: 'Удалите из self.reservations бронь с таким кодом. Верните True при отмене и False, если брони нет.',
+      example: ['Для брони A-10 на месте 2', 'cancel("A-10")', 'True, место 2 свободно'],
       steps: [
         'Сравните коды в цикле, как при поиске брони. Здесь напишите свой цикл.',
         'При совпадении удалите объект из self.reservations через remove и верните True.',
@@ -151,8 +151,8 @@ def test_other_workshop():
     {
       id: 'free-places',
       signature: 'def free_places(self):',
-      intro: 'Соберите свободные места в новый список. Все номера лежат в self.places, а номер каждого занятого места хранится в reservation.place.',
-      example: 'Если в мастерской места [4, 1, 7] и занято место 1, free_places() возвращает [4, 7]. Порядок берётся из self.places.',
+      intro: 'Верните новый список свободных мест. Сохраните порядок из self.places.',
+      example: ['Места [4, 1, 7], занято место 1', 'free_places()', '[4, 7]'],
       steps: [
         'Соберите номера занятых мест в список occupied. В заготовке этот цикл уже написан.',
         'Пройдите по self.places. Если номера нет в occupied, добавьте его в список free.',
@@ -198,13 +198,13 @@ def test_new_list():
     {
       id: 'review', title: 'Техподдержка',
       from: 'От дежурного инженера',
-      brief: 'Перед выходными сверяю незакрытые заявки. Четыре ошибки уже удалось воспроизвести. Запишите, что происходит в каждом примере, и исправьте строку с пометкой FIXME.',
+      brief: 'Сверяю незакрытые заявки перед выходными. В четырёх случаях код даёт сбой.',
       hint: 'У разных заявок может быть одна тема. Заявку в очереди отличают по номеру.',
       theory: '../07-metody-ekzemplyara/index.html',
       groups: [
         {
           title: 'Два обращения о принтере',
-          intro: 'Пользователи создали заявки T-10 и T-11 с одинаковой темой. В очередь должны попасть обе. Повторную заявку с тем же номером нужно отклонить.',
+          intro: 'У заявок T-10 и T-11 одна тема, но разные номера. Обе должны попасть в очередь.',
           code: support + `
 
     def add(self, ticket):
@@ -220,9 +220,12 @@ queue.add(Ticket("T-10", "Принтер"))
 print(queue.add(Ticket("T-11", "Принтер")))
 print(" ".join(ticket.number for ticket in queue.pending))`,
           tasks: [
-            { id: 'duplicate-log', title: 'Что напечатает код', mode: 'log', ask: 'Первый print печатает результат второй попытки добавить заявку. Второй print печатает номера заявок, которые остались в очереди.', answer: 'False\nT-10',
+            { id: 'duplicate-log', title: 'Результат до правки', mode: 'log', parts: [
+              { label: 'Заявка T-11 добавилась?', options: [['True', 'Да'], ['False', 'Нет']] },
+              { label: 'Номера заявок', placeholder: 'Номера через пробел' }
+            ], answer: 'False\nT-10',
               explain: 'Код сравнивает темы. T-11 отклоняется, поэтому в очереди остаётся T-10.' },
-            { id: 'duplicate-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку целиком. Возьмите номер из pending и номер из ticket. Оставьте if и двоеточие.',
+            { id: 'duplicate-fix', title: 'Строка для замены', mode: 'patch', ask: 'Сравните номера заявок в условии if.',
               answer: 'if pending.number == ticket.number:', alternatives: ['if ticket.number == pending.number:'],
               explain: 'По теме могут совпасть разные заявки. Номер позволяет проверить повтор.' }
           ]
@@ -245,9 +248,12 @@ queue.add(Ticket("T-21", "Почта"))
 print(queue.add(Ticket("T-22", "Wi-Fi")))
 print(len(queue.pending))`,
           tasks: [
-            { id: 'limit-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите результат добавления T-22. Во вторую впишите количество заявок после этого вызова.', answer: 'True\n3',
+            { id: 'limit-log', title: 'Результат до правки', mode: 'log', parts: [
+              { label: 'Заявка T-22 добавилась?', options: [['True', 'Да'], ['False', 'Нет']] },
+              { label: 'Сколько заявок в очереди?', numeric: true }
+            ], answer: 'True\n3',
               explain: 'До вызова в очереди две заявки. Условие 2 > 2 ложно, поэтому третья заявка добавляется.' },
-            { id: 'limit-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку if. Условие должно сработать уже при двух заявках в очереди.',
+            { id: 'limit-fix', title: 'Строка для замены', mode: 'patch', ask: 'Отклоните новую заявку, если в очереди уже две.',
               answer: 'if len(self.pending) >= 2:', alternatives: ['if len(self.pending) > 1:', 'if 2 <= len(self.pending):'],
               explain: 'При двух записях очередь уже заполнена.' }
           ]
@@ -270,9 +276,12 @@ queue.pending = [Ticket("T-30", "VPN"), Ticket("T-31", "Почта")]
 print(queue.close("T-30"))
 print([ticket.number for ticket in queue.pending])`,
           tasks: [
-            { id: 'close-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите то, что вернул close("T-30"). Во вторую впишите список оставшихся номеров, включая квадратные скобки.', answer: 'True\n[]',
+            { id: 'close-log', title: 'Результат до правки', mode: 'log', parts: [
+              { label: 'Заявка T-30 закрылась?', options: [['True', 'Да'], ['False', 'Нет']] },
+              { label: 'Что осталось в очереди?', options: [['[]', 'Ничего'], ["['T-31']", 'Только T-31'], ["['T-30', 'T-31']", 'Обе заявки']] }
+            ], answer: 'True\n[]',
               explain: 'Совпадение найдено. clear очищает всю очередь, после чего метод возвращает True.' },
-            { id: 'close-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенную строку. Вызовите remove у списка self.pending и передайте переменную ticket.',
+            { id: 'close-fix', title: 'Строка для замены', mode: 'patch', ask: 'Удалите только найденную заявку ticket.',
               answer: 'self.pending.remove(ticket)',
               explain: 'remove удаляет из списка найденную заявку. Сразу после этого close завершает работу.' }
           ]
@@ -293,9 +302,12 @@ queue.pending.append(Ticket("T-41", "Подключение"))
 print(len(handover))
 print(len(queue.pending))`,
           tasks: [
-            { id: 'handover-log', title: 'Что напечатает код', mode: 'log', ask: 'В первую строку впишите длину handover. Во вторую впишите длину queue.pending. Считайте оба списка после добавления T-41.', answer: '2\n2',
+            { id: 'handover-log', title: 'После добавления T-41', mode: 'log', parts: [
+              { label: 'Сколько заявок в отчёте?', numeric: true },
+              { label: 'Сколько заявок в очереди?', numeric: true }
+            ], answer: '2\n2',
               explain: 'Список в handover и список в queue.pending являются одним объектом. Второе обращение появляется в обоих.' },
-            { id: 'handover-fix', title: 'Исправленная строка Python', mode: 'patch', ask: 'Перепишите выделенный return. Верните копию self.pending, например через метод copy.',
+            { id: 'handover-fix', title: 'Строка для замены', mode: 'patch', ask: 'Верните копию списка через copy().',
               answer: 'return self.pending.copy()', alternatives: ['return self.pending[:]', 'return list(self.pending)'],
               explain: 'Копия хранит те же заявки в отдельном списке. Следующий append меняет только рабочую очередь.' }
           ]
@@ -305,7 +317,7 @@ print(len(queue.pending))`,
     {
       id: 'predict', title: 'Пункт выдачи',
       from: 'От старшего смены',
-      brief: 'У каждого пункта свой список посылок и свой лимит. Сверьте строки журнала после приёмки, выдачи и перенаправления.',
+      brief: 'Проверьте журнал посылок после приёмки, выдачи и перенаправления.',
       hint: 'В каждом примере начните с пустых пунктов. После каждой операции записывайте номера посылок на полке.',
       theory: '../11-konteynery/index.html',
       groups: [
@@ -318,10 +330,10 @@ for number in ["K-10", "K-11", "K-12"]:
     print(f"{number} {status}")
 print(point.label())`,
           tasks: [
-            { id: 'scan-first', title: 'Сканирование K-10', answer: 'K-10 принята', explain: 'На пустой полке есть место для K-10.' },
-            { id: 'scan-second', title: 'Сканирование K-11', answer: 'K-11 принята', explain: 'K-11 занимает второе место.' },
-            { id: 'scan-third', title: 'Сканирование K-12', answer: 'K-12 нет места', explain: 'Лимит уже достигнут, K-12 не добавляется.' },
-            { id: 'scan-shelf', title: 'Строка с остатком', answer: 'Север: K-10 K-11', explain: 'В списке остались две принятые посылки в порядке приёмки.' }
+            { id: 'scan-first', title: 'Приёмка K-10', prefix: 'K-10 ', event: 'receive', answer: 'K-10 принята', explain: 'На пустой полке есть место для K-10.' },
+            { id: 'scan-second', title: 'Приёмка K-11', prefix: 'K-11 ', event: 'receive', answer: 'K-11 принята', explain: 'K-11 занимает второе место.' },
+            { id: 'scan-third', title: 'Приёмка K-12', prefix: 'K-12 ', event: 'receive', answer: 'K-12 нет места', explain: 'Лимит уже достигнут, K-12 не добавляется.' },
+            { id: 'scan-shelf', title: 'Остаток', prefix: 'Север: ', answer: 'Север: K-10 K-11', explain: 'В списке остались две принятые посылки в порядке приёмки.' }
           ]
         },
         {
@@ -334,9 +346,9 @@ for number in ["M-12", "M-22"]:
     print(f"{number} {point.hand_out(number)}")
 print(point.label())`,
           tasks: [
-            { id: 'hand-out-typo', title: 'Запись после первого сканирования', answer: 'M-12 не найдена', explain: 'В списке есть M-21 и M-22. Номер M-12 отсутствует.' },
-            { id: 'hand-out-ok', title: 'Запись после второго сканирования', answer: 'M-22 выдана', explain: 'hand_out находит M-22 и удаляет её с полки.' },
-            { id: 'hand-out-shelf', title: 'Остаток', answer: 'Юг: M-21', explain: 'Неудачный поиск не изменил список. После выдачи M-22 осталась M-21.' }
+            { id: 'hand-out-typo', title: 'Попытка выдать M-12', prefix: 'M-12 ', event: 'hand-out', answer: 'M-12 не найдена', explain: 'В списке есть M-21 и M-22. Номер M-12 отсутствует.' },
+            { id: 'hand-out-ok', title: 'Попытка выдать M-22', prefix: 'M-22 ', event: 'hand-out', answer: 'M-22 выдана', explain: 'hand_out находит M-22 и удаляет её с полки.' },
+            { id: 'hand-out-shelf', title: 'Остаток', prefix: 'Юг: ', answer: 'Юг: M-21', explain: 'Неудачный поиск не изменил список. После выдачи M-22 осталась M-21.' }
           ]
         },
         {
@@ -352,9 +364,9 @@ for number in ["P-40", "P-41"]:
 print(north.label())
 print(south.label())`,
           tasks: [
-            { id: 'reroute-event', title: 'Запись о перенаправлении', answer: 'P-41 перенаправлена', explain: 'P-40 занимает единственное место на «Севере». Перенаправляется только P-41.' },
-            { id: 'reroute-north', title: 'Остаток на «Севере»', answer: 'Север: P-40', explain: 'Неудачная приёмка P-41 не меняет список «Севера».' },
-            { id: 'reroute-south', title: 'Остаток на «Юге»', answer: 'Юг: P-41', explain: 'В приёмку «Юга» попадает тот же объект P-41.' }
+            { id: 'reroute-event', title: 'Какая посылка поехала на «Юг»?', suffix: ' перенаправлена', answer: 'P-41 перенаправлена', explain: 'P-40 занимает единственное место на «Севере». Перенаправляется только P-41.' },
+            { id: 'reroute-north', title: 'Остаток на «Севере»', prefix: 'Север: ', answer: 'Север: P-40', explain: 'Неудачная приёмка P-41 не меняет список «Севера».' },
+            { id: 'reroute-south', title: 'Остаток на «Юге»', prefix: 'Юг: ', answer: 'Юг: P-41', explain: 'В приёмку «Юга» попадает тот же объект P-41.' }
           ]
         },
         {
@@ -368,9 +380,9 @@ print(point.hand_out("V-01"))
 point.receive(parcel)
 print(point.label())`,
           tasks: [
-            { id: 'retry-full', title: 'Первая попытка приёмки', answer: 'нет места', explain: 'V-01 занимает полку.' },
-            { id: 'retry-release', title: 'Запись о выдаче', answer: 'выдана', explain: 'Метод удаляет V-01. Место освобождается.' },
-            { id: 'retry-shelf', title: 'Остаток после повторной приёмки', answer: 'Север: V-02', explain: 'При повторном приёме полка пуста. V-02 поступает на полку.' }
+            { id: 'retry-full', title: 'Первая попытка принять V-02', event: 'receive', answer: 'нет места', explain: 'V-01 занимает полку.' },
+            { id: 'retry-release', title: 'Выдача V-01', event: 'hand-out', answer: 'выдана', explain: 'Метод удаляет V-01. Место освобождается.' },
+            { id: 'retry-shelf', title: 'Остаток после приёмки', prefix: 'Север: ', answer: 'Север: V-02', explain: 'При повторном приёме полка пуста. V-02 поступает на полку.' }
           ]
         }
       ]
@@ -378,11 +390,11 @@ print(point.label())`,
     {
       id: 'write', title: 'Брони мастерской',
       from: 'От администратора мастерской',
-      brief: 'На декабрьские занятия уже можно забронировать рабочее место. Нужны поиск по коду, отмена и список свободных мест. По каждой заявке запустите проверки Python.',
+      brief: 'Брони уже создаются. Нужны поиск, отмена и список свободных мест.',
       hint: 'В reservations лежат объекты Reservation с полями code и place. Каждый метод получает свой экземпляр Workshop в self.',
       theory: '../07-metody-ekzemplyara/index.html'
     }
   ];
 
-  return { letters, pickup, workshop, methods };
+  return { letters, support, pickup, workshop, methods };
 })();
