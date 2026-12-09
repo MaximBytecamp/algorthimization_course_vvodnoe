@@ -104,13 +104,13 @@
 
   function renderSidebar(letter) {
     $('case-nav').innerHTML = letters.map((item, index) =>
-      `<button type="button" class="letter-tab" data-view="${item.id}" aria-current="${state.view === item.id ? 'step' : 'false'}"><span class="mail-icon" aria-hidden="true"></span><span>${index + 1}. ${item.title}</span><span class="nav-state" id="count-${item.id}"></span></button>`
+      `<button type="button" class="letter-tab" data-view="${item.id}" aria-current="${state.view === item.id ? 'step' : 'false'}"><span class="letter-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span>${item.title}</span><span class="nav-state" id="count-${item.id}"></span></button>`
     ).join('') + (state.submitted ? `<button type="button" data-view="results" aria-current="${state.view === 'results' ? 'step' : 'false'}">Рецензия</button>` : '');
 
     $('brief-view').innerHTML = letter
       ? `<section class="brief-card"><h3>${letter.from}</h3><p>${letter.brief}</p></section>
          <details class="hint"><summary>Подсказка</summary><p>${letter.hint}</p>
-         <a href="${letter.theory}" target="_blank" rel="noopener">Открыть главу справочника</a></details>`
+         <a href="${letter.theory}" target="_blank" rel="noopener">Глава справочника</a></details>`
       : '';
     updateProgress();
   }
@@ -124,7 +124,7 @@
       <div class="code-wrap">${code(group.code)}</div>
       <fieldset class="prediction-fields">
         <legend>Что выведет программа?</legend>
-        <p class="helper">Впишите каждую строку целиком, в порядке вывода.</p>
+        <p class="helper">По одной строке вывода в каждое поле.</p>
         ${group.tasks.map((task, index) => `<label class="prediction-line" for="${task.id}">
           <span>Строка ${index + 1}</span>
           <input class="short-answer" id="${task.id}" data-answer="${task.id}" value="${escape(state.answers[task.id] || '')}"
@@ -162,7 +162,7 @@
     return `<article class="task">
       <p class="task-instruction">${group.intro}</p>
       <figure class="expected-output"><figcaption>Нужный вывод</figcaption>${code(group.expected)}</figure>
-      <p class="helper">Заполните два пропуска с номерами 1 и 2.</p>
+      <p class="helper">Выберите строки для пропусков 1 и 2.</p>
       <details class="base-code"><summary>Определения классов</summary><div class="code-wrap">${code(support)}</div></details>
       <div class="assembly-code" aria-label="Код с пропусками">${source}</div>
       ${state.submitted ? '' : `<button id="run-${id}" data-assemble="${id}" class="button button-primary assembly-run" type="button">Запустить программу</button>`}
@@ -174,8 +174,8 @@
     if (!result) return '';
     if (result.fatal) return `<p class="result-check">Ошибка запуска</p><pre class="output">${escape(result.fatal)}</pre>`;
     const matches = result.out.trim() === group.expected;
-    return `<p class="${matches ? 'result-ok' : 'result-check'}">${matches ? 'Вывод совпал' : 'Проверьте фрагменты. Вывод отличается.'}</p>
-      <p>Получилось</p>${code(result.out || '(пустой вывод)')}`;
+    return `<figure class="execution-output"><figcaption class="${matches ? 'result-ok' : 'result-check'}">${matches ? 'Вывод совпал' : 'Вывод отличается'}</figcaption>
+      ${code(result.out || '(пустой вывод)')}</figure>`;
   }
 
   function checkMarkup(result) {
@@ -270,6 +270,7 @@ ${escape(draft(method).body)}</textarea>
   }
 
   function render() {
+    document.body.classList.toggle('work-mode', state.started);
     $('intro').hidden = state.started;
     $('app').hidden = !state.started;
     if (!state.started) return;
@@ -287,11 +288,13 @@ ${escape(draft(method).body)}</textarea>
     const pageIndex = state.pages[letter.id] || 0;
     const item = pages[pageIndex];
     const last = pageIndex === pages.length - 1;
+    const number = String(index + 1).padStart(2, '0');
     const title = item.title || item.signature.slice(4, item.signature.indexOf('('));
     const body = letter.id === 'predict' ? predictionMarkup(item)
       : letter.id === 'assemble' ? assemblyMarkup(item) : methodMarkup(item);
     $('case-view').innerHTML = `<header class="case-header">
-      <p class="section-label">${letter.title} · ${letter.groups ? 'Случай' : 'Метод'} ${pageIndex + 1} из ${pages.length}</p>
+      <p class="section-label">Письмо ${number} · ${letter.groups ? 'Программа' : 'Метод'} ${pageIndex + 1} из ${pages.length}</p>
+      <span class="postage-mark" aria-hidden="true"><span>${number}</span></span>
       <h2 tabindex="-1" id="case-heading">${escape(title)}</h2></header>
       ${body}
       <div class="answer-actions">
