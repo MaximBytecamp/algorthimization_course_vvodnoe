@@ -2,8 +2,9 @@
 
 Запуск: python3 mdk0101-razrabotka-modulei/oop/check_examples.py
 
-Каждый пример Python обязан иметь самостоятельные варианты Go и Rust и точный
-следующий блок вывода. Python и Go выполняются всегда. Rust выполняется, когда
+По умолчанию у Python-примера есть самостоятельные варианты Go и Rust. Поле
+example_languages позволяет указать языки для конкретной главы. Каждый пример
+сопровождается точным блоком вывода. Python и Go выполняются всегда. Rust выполняется, когда
 в PATH доступен rustc; без него пропуск явно печатается в отчёте.
 """
 from __future__ import annotations
@@ -158,13 +159,21 @@ def main() -> bool:
         pages[path.resolve()] = parsed
 
     chapters = json.loads((root / "chapters.json").read_text(encoding="utf-8"))
-    ready_pages = {(root / chapter["path"]).resolve() for chapter in chapters if chapter["status"] == "ready"}
+    ready_pages = {
+        (root / chapter["path"]).resolve(): chapter.get("example_languages", LANGUAGES)
+        for chapter in chapters
+        if chapter["status"] == "ready"
+    }
     for chapter in chapters:
         path = (root / chapter["path"]).resolve()
         if chapter["status"] not in ("ready", "planned"):
             print(f'FAIL статус {chapter["number"]}: {chapter["status"]}')
             failures += 1
         elif chapter["status"] == "ready":
+            languages = ready_pages[path]
+            if "py" not in languages or any(language not in LANGUAGES for language in languages):
+                print(f'FAIL языки главы {chapter["number"]}: {languages}')
+                failures += 1
             if path not in pages:
                 print(f'FAIL отсутствует готовая глава {chapter["number"]}')
                 failures += 1
@@ -182,11 +191,12 @@ def main() -> bool:
                 continue
             counts = {language: len(source_figures(parsed, language)) for language in LANGUAGES}
             if counts["py"]:
-                if any(counts[language] != counts["py"] for language in ("go", "rust")):
-                    print(
-                        f"FAIL {path.relative_to(root)}: для {counts['py']} Python-примеров нужны "
-                        f"Go={counts['py']} и Rust={counts['py']}; получено Go={counts['go']}, Rust={counts['rust']}"
-                    )
+                expected_counts = {
+                    language: counts["py"] if language in ready_pages[path] else 0
+                    for language in LANGUAGES
+                }
+                if counts != expected_counts:
+                    print(f"FAIL {path.relative_to(root)}: ожидается {expected_counts}, получено {counts}")
                     failures += 1
                 for language in LANGUAGES:
                     for number, figure in enumerate(source_figures(parsed, language), 1):
