@@ -54,7 +54,7 @@
             <li><a href="#bases">Несколько базовых классов</a></li>
             <li><a href="#chain">Цепочка классов и проверка типов</a></li>
             <li><a href="#class-calls">Статические и классовые методы</a></li>
-            <li><a href="#limits">Атрибуты класса и экземпляра</a></li>
+            <li><a href="#limits">Что наследуется и что создаётся в экземпляре</a></li>
             <li><a href="#practice">Самопроверка</a></li>
           </ol>
         </nav>
@@ -89,7 +89,7 @@ print(premium.label())</code></pre>
 Олег</pre>
           </figure>
           <p>Вызов <code>PremiumReader("Олег")</code> запускает унаследованный <code>Reader.__init__()</code> и записывает имя в новый объект. При вызове <code>premium.label()</code> Python находит метод в <code>Reader</code>. В параметр <code>self</code> попадает <code>premium</code>, поэтому этот вызов возвращает имя Олега.</p>
-          <p>Теперь оба билета выводят имя одинаково. Для журнала выдачи расширенный билет нужно помечать отдельно.</p>
+          <p>Теперь оба билета выводят имя одинаково. Чтобы отличать расширенный билет по подписи, переопределим метод в подклассе.</p>
         </section>
 
         <section class="part" aria-labelledby="override">
@@ -222,106 +222,93 @@ False</pre>
 
         <section class="part" aria-labelledby="class-calls">
           <h2 id="class-calls">Наследование статических и классовых методов</h2>
-          <p>До сих пор мы вызывали методы через экземпляр. Подклассу также доступны статические и классовые методы из базового класса. При регистрации добавим к имени номер билета и воспользуемся знакомыми методами.</p>
-          <p><code>is_card_number()</code> — статический метод. Он работает со строкой номера. <code>from_line()</code> — классовый метод. Он получает класс в <code>cls</code> и создаёт экземпляр через <code>cls(name, card)</code>.</p>
+          <p>Подкласс может использовать статические и классовые методы базового класса. В обоих случаях Python находит определение в <code>Reader</code>. Посмотрим, влияет ли класс, через который сделан вызов, на результат.</p>
           <figure class="code" data-run="python">
-            <figcaption><span>main.py</span><span>Проверка билета и создание читателя</span></figcaption>
-            <pre><code class="language-python">class Reader:
-    def __init__(self, name, card):
-        self.name = name
-        self.card = card
-
-    @staticmethod
-    def is_card_number(value):
-        return value.startswith(&quot;B-&quot;) and value[2:].isdigit()
-
-    @classmethod
-    def from_line(cls, line):
-        name, card = line.split(&quot;;&quot;)
-        return cls(name, card)
-
-
-class PremiumReader(Reader):
-    pass
-
-
-print(PremiumReader.is_card_number(&quot;B-14&quot;))
-reader = PremiumReader.from_line(&quot;Ира;B-14&quot;)
-print(type(reader).__name__, reader.name, reader.card)</code></pre>
-          </figure>
-          <figure class="code code--out">
-            <figcaption><span>Вывод</span></figcaption>
-            <pre>True
-PremiumReader Ира B-14</pre>
-          </figure>
-          <p>Оба определения находятся в <code>Reader</code>. При вызове через <code>PremiumReader</code> проверка получает только строку <code>"B-14"</code>, а фабрика получает в <code>cls</code> класс <code>PremiumReader</code>. Поэтому вторая строка вывода начинается с <code>PremiumReader</code>.</p>
-        </section>
-
-        <section class="part" aria-labelledby="limits">
-          <h2 id="limits">Атрибут класса и данные конкретного читателя</h2>
-          <p>Вернёмся к выдаче книг. Лимит относится к виду билета, поэтому он задан в классе: два для <code>Reader</code> и четыре для <code>PremiumReader</code>. Список выданных книг относится к конкретному читателю. Один и тот же <code>Reader.__init__()</code> создаёт новый список при каждом создании объекта.</p>
-          <p>Метод <code>borrow()</code> использует <code>self.books</code> для списка текущего читателя и <code>self.limit</code> для его лимита. Проверим, что происходит, когда оба читателя запрашивают по третьей книге.</p>
-          <figure class="code" data-run="python">
-            <figcaption><span>main.py</span><span>Один метод выдачи для двух классов</span></figcaption>
+            <figcaption><span>main.py</span><span>Оба метода определены в Reader</span></figcaption>
             <pre><code class="language-python">class Reader:
     limit = 2
 
-    def __init__(self, name):
-        self.name = name
-        self.books = []
+    @staticmethod
+    def has_card_prefix(value):
+        return value.startswith(&quot;B-&quot;)
 
-    def borrow(self, title):
-        if len(self.books) &gt;= self.limit:
-            return False
-        self.books.append(title)
-        return True
+    @classmethod
+    def loan_limit(cls):
+        return cls.limit
 
 
 class PremiumReader(Reader):
     limit = 4
 
 
-regular = Reader(&quot;Ира&quot;)
-premium = PremiumReader(&quot;Олег&quot;)
-
-for title in [&quot;Python&quot;, &quot;Алгоритмы&quot;, &quot;Базы данных&quot;]:
-    regular.borrow(title)
-    premium.borrow(title)
-
-print(regular.name, len(regular.books))
-print(premium.name, len(premium.books))</code></pre>
+print(PremiumReader.has_card_prefix(&quot;B-14&quot;))
+print(Reader.loan_limit())
+print(PremiumReader.loan_limit())</code></pre>
           </figure>
           <figure class="code code--out">
             <figcaption><span>Вывод</span></figcaption>
-            <pre>Ира 2
-Олег 3</pre>
+            <pre>True
+2
+4</pre>
+          </figure>
+          <ul>
+            <li><code>PremiumReader.has_card_prefix("B-14")</code> получает только строку. Унаследованный статический метод проверяет её начало.</li>
+            <li><code>Reader.loan_limit()</code> и <code>PremiumReader.loan_limit()</code> используют одно определение. В первом вызове <code>cls</code> — это <code>Reader</code>, во втором — <code>PremiumReader</code>. Поэтому <code>cls.limit</code> даёт 2 и 4 соответственно.</li>
+          </ul>
+        </section>
+
+        <section class="part" aria-labelledby="limits">
+          <h2 id="limits">Что наследуется, а что создаётся в экземпляре</h2>
+          <p>В этом примере подкласс оставляет лимит базового класса. Обращение <code>PremiumReader.limit</code> находит <code>Reader.limit</code>. Инициализатор тоже берётся из <code>Reader</code>. При каждом вызове он присваивает новый список полю <code>self.books</code>.</p>
+          <figure class="code" data-run="python">
+            <figcaption><span>main.py</span><span>Лимит класса и отдельные списки экземпляров</span></figcaption>
+            <pre><code class="language-python">class Reader:
+    limit = 2
+
+    def __init__(self):
+        self.books = []
+
+
+class PremiumReader(Reader):
+    pass
+
+
+regular = Reader()
+premium = PremiumReader()
+premium.books.append(&quot;Python&quot;)
+
+print(Reader.limit, PremiumReader.limit)
+print(regular.books)
+print(premium.books)</code></pre>
+          </figure>
+          <figure class="code code--out">
+            <figcaption><span>Вывод</span></figcaption>
+            <pre>2 2
+[]
+[&#x27;Python&#x27;]</pre>
           </figure>
           <div class="table-wrap" id="lookup">
             <table class="method-trace" aria-labelledby="limits">
-              <thead>
-                <tr><th scope="col">Что используется</th><th scope="col">Ира · Reader</th><th scope="col">Олег · PremiumReader</th></tr>
-              </thead>
+              <thead><tr><th scope="col">Обращение</th><th scope="col">Где находится значение</th><th scope="col">Результат</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Метод выдачи</th><td><code>Reader.borrow</code></td><td><code>Reader.borrow</code></td></tr>
-                <tr><th scope="row">Книг перед вызовом</th><td>2 в списке Иры</td><td>2 в списке Олега</td></tr>
-                <tr><th scope="row">Откуда берётся лимит</th><td><code>Reader.limit</code> · 2</td><td><code>PremiumReader.limit</code> · 4</td></tr>
-                <tr><th scope="row">Результат выдачи</th><td><code>False</code></td><td><code>True</code></td></tr>
+                <tr><th scope="row"><code>PremiumReader.limit</code></th><td>Атрибут базового класса <code>Reader</code></td><td><code>2</code></td></tr>
+                <tr><th scope="row"><code>regular.books</code></th><td>Список объекта <code>regular</code></td><td><code>[]</code></td></tr>
+                <tr><th scope="row"><code>premium.books</code></th><td>Список объекта <code>premium</code></td><td><code>['Python']</code></td></tr>
               </tbody>
             </table>
           </div>
-          <p>В обоих вызовах Python использует <code>Reader.borrow()</code>. Для Иры значение <code>self.limit</code> берётся из <code>Reader</code>, для Олега — из <code>PremiumReader</code>. Выдача третьей книги меняет только список Олега.</p>
+          <p>Оба объекта получили свои списки через один унаследованный <code>__init__()</code>. Добавление книги в список <code>premium</code> оставляет список <code>regular</code> пустым.</p>
         </section>
 
         <section class="part" aria-labelledby="practice">
           <h2 id="practice">Самопроверка</h2>
           <details>
-            <summary>Проверка с изменённым лимитом</summary>
-            <p>В примере с выдачей замените <code>limit = 4</code> на <code>limit = 3</code> в классе <code>PremiumReader</code>. Добавьте четвёртое название в список выдачи. До запуска определите, сколько книг получит каждый читатель.</p>
-            <p>Ира получит две книги. Олег получит три и исчерпает лимит к четвёртой выдаче. Тело <code>borrow()</code> остаётся прежним.</p>
+            <summary>Какой метод вызовется без переопределения?</summary>
+            <p>В примере с <code>label()</code> оставьте в <code>PremiumReader</code> только <code>pass</code>. Вызов <code>premium.label()</code> найдёт <code>Reader.label()</code> и вернёт строку <code>"Олег"</code>.</p>
           </details>
           <details>
-            <summary>Как проверить, что списки книг отдельные</summary>
-            <p>В примере с выдачей уберите цикл выдачи. Вызовите <code>premium.borrow("Python")</code> и выведите оба списка. У Олега появится книга, а список Иры будет пуст. Вызван один и тот же <code>__init__()</code>, но для каждого объекта он создал собственный список.</p>
+            <summary>Где будет найден лимит после изменения подкласса?</summary>
+            <p>В последнем примере замените <code>pass</code> на <code>limit = 4</code>. Первая строка вывода станет <code>2 4</code>. При обращении к <code>PremiumReader.limit</code> Python найдёт значение в самом подклассе.</p>
           </details>
         </section>
 
