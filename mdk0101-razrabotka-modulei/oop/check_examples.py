@@ -231,6 +231,7 @@ def main() -> bool:
             if "://" in link or link.startswith(("mailto:", "tel:")):
                 continue
             target, _, fragment = link.partition("#")
+            target = target.split("?", 1)[0]
             destination = (path.parent / target).resolve() if target else path
             if not destination.exists():
                 print(f"FAIL ссылка {path.relative_to(root)} → {link}")
