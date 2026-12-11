@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.3 Типы панелей Grafana · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-53 .eyebrow a { color: inherit; }
+    .chapter-53 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-53 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-53 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-53 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-53 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-53 #s6 .more { margin-block: 12px; }
+    .chapter-53 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-53 .gl { display: block; padding: 10px 14px; }
+    .chapter-53 .gl dt { font-weight: 700; }
+    .chapter-53 .gl dd { margin: 3px 0 0; }
+    .chapter-53 .panel-scheme { --muted-foreground: var(--ink-soft); --border: var(--rule); --muted: var(--tint); --viz-series-1: #0c6076; --viz-series-2: #986200; --viz-series-3: #7d438a; --viz-series-4: #315eb7; }
+    .chapter-53 .panel-scheme select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff; color: var(--ink); font: inherit; border: 1px solid var(--ink-soft); }
+    .chapter-53 .panel-scheme .viz-stat { padding: 10px 0; }
+    .chapter-53 .panel-scheme .viz-stat-value { font-size: 30px; font-weight: 700; }
+    .chapter-53 .panel-scheme .text-small { font-size: 12px; }
+  </style>
+</head>
+<body class="chapter-53">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.3</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.3</span>
+          <h1>Типы панелей в Grafana</h1>
+          <p class="lead">Сравним шесть визуализаций на данных об ошибках orders. Для каждой разберём, какие точки возвращает PromQL и какой вывод можно сделать по панели.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>HTTP 500 сервиса orders</dd></div>
+          <div><dt>История графика</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>Один сигнал на шести панелях</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Time series</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Stat</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Table и Bar chart</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Gauge и Bar gauge</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Интерактив · смена панели и времени</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Глоссарий</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>Один сигнал на шести панелях</h2>
+          <p>Откроем данные <code>orders</code> за <strong>11.12.2026</strong>, источник <strong>Prometheus Lab</strong> из <a href="5-1-grafana-prometheus.html">лекции 5.1</a>. На дашборде начало периода закреплено на 12:00 UTC. В первом срезе конец периода приходится на всплеск в 12:12, во втором — на 12:30, когда скорости снова сравнялись.</p>
+          <figure class="shot-fig"><img src="assets/5-3-overview.png" alt="Дашборд Grafana с шестью типами панелей на данных orders до 12:12 UTC" loading="lazy" /><figcaption>Все панели открыты в одном периоде. В Stat отображается <strong>15,2</strong> ответа HTTP 500/с по сервису.</figcaption></figure>
+          <p>В верхнем ряду график показывает, когда выросла скорость, а Stat — сколько ответов HTTP 500 в секунду было по всему сервису к концу периода. В середине таблица даёт точные значения, а столбцы помогают сравнить маршруты. Внизу шкалы показывают положение этих значений между заданными Min и Max.</p>
+          <p>В редакторе панели нажмите кнопку с текущим названием визуализации. Список <strong>Visualizations</strong> позволяет выбрать способ отображения. Перед сменой типа решите, какие данные нужны панели. История требует запроса <strong>Range</strong>, а срез можно получить запросом <strong>Instant</strong>.</p>
+          <figure class="shot-fig"><img src="assets/5-3-picker.png" alt="Список Visualizations с вариантами Time series, Bar chart, Stat, Gauge, Bar gauge и Table" loading="lazy" /><figcaption>Меню <strong>Visualizations</strong> открыто в редакторе текущей панели.</figcaption></figure>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Time series · когда начался рост</h2>
+          <p>В <a href="5-2-grafana-time-series.html">лекции 5.2</a> эта панель показывала историю ошибок по маршрутам. Оставим тот же запрос и <strong>Type → Range</strong>. Prometheus вычисляет выражение в каждой точке сетки времени. <code>sum by (route)</code> сохраняет метку маршрута, поэтому Grafana получает три линии.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Ответы HTTP 500 по маршрутам</span></figcaption><pre><code>sum by (route) (
+  rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
+)</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/5-3-time-series.png" alt="График Time series, растёт линия /create до 10,4 запроса в секунду" loading="lazy" /><figcaption>На графике за 12:00–12:12 выросла линия <code>/create</code>. Две оставшиеся линии совпадают.</figcaption></figure>
+          <p>При конце периода в 12:12 и шаге 15 секунд сервер вернул <strong>49 точек на маршрут</strong>. <code>/create</code> поднимается с 2,4 до 10,4 ответа HTTP 500/с. Линии <code>/list</code> и <code>/health</code> совпадают на 2,4. Когда период продлевается до 12:30, график сохраняет всплеск и показывает возвращение к прежнему уровню.</p>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Stat · срез и максимум</h2>
+          <p>Для общего числа ошибок в секунду сложим скорости всех маршрутов. <code>sum()</code> без <code>by</code> уберёт метки группировки. С <strong>Type → Instant</strong> получится одно значение для конца периода. В 12:12 это <strong>15,2</strong> ответа HTTP 500/с.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Сумма по сервису</span></figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/5-3-stat.png" alt="Панель Stat со значением 15,2 запроса в секунду в 12:12" loading="lazy" /><figcaption>Мгновенный запрос на 12:12. Сумма скоростей трёх маршрутов равна 15,2.</figcaption></figure>
+          <p>Одинаково крупное число может отвечать на разные вопросы. В 12:30 запрос Instant показывает <strong>7,2</strong>. При <strong>Range</strong> за 12:00–12:30 Grafana получает 121 точку общей скорости. Настройка <strong>Show → Calculate</strong> с <strong>Calculation → Max</strong> оставляет наибольшую из них, <strong>15,2</strong>.</p>
+          <figure class="shot-fig"><img src="assets/5-3-stat-max.png" alt="Настройки Stat: Show Calculate, Calculation Max, Type Range" loading="lazy" /><figcaption>Сервер возвращает ряд за период. В настройках <strong>Show → Calculate</strong> выбран <strong>Max</strong>.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/5-3-stat-compare.png" alt="Два Stat за период 12:00–12:30, Instant 7,2 и Range с Max 15,2" loading="lazy" /><figcaption>Слева значение в 12:30, справа максимум за этот же период.</figcaption></figure>
+          <p>Указывайте в заголовке, что показывает число. «На конец периода» означает срез в 12:30, а «максимум за период» включает всплеск, даже если к концу периода он прошёл.</p>
+          <details class="simple more">
+            <summary>По-простому · что сложилось и что осталось</summary>
+            <p>В 12:12 три маршрута дают 10,4 + 2,4 + 2,4 = 15,2. В 12:30 они дают 2,4 + 2,4 + 2,4 = 7,2. Для мгновенного Stat Prometheus складывает значения одного времени. Для Stat с Max сначала вычисляется такая сумма в каждой точке, затем Grafana выбирает самый большой результат.</p>
+          </details>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Table и Bar chart · значения по маршрутам</h2>
+          <p>Вернём <code>sum by (route)</code> из §2. В запросе панели Table выберите <strong>Type → Instant</strong> и <strong>Format → Table</strong>. В 12:12 получатся три строки со значениями на один и тот же момент. Из метки <code>route</code> формируется столбец маршрута, а <code>Value</code> содержит скорость.</p>
+          <figure class="shot-fig"><img src="assets/5-3-table-query.png" alt="Редактор PromQL, Format Table и Type Instant" loading="lazy" /><figcaption>В настройках запроса выбраны <strong>Table</strong> и <strong>Instant</strong>.</figcaption></figure>
+          <p>В обеих панелях используем <strong>Organize fields by name</strong>. Переименуем <code>route</code> в «Маршрут», <code>Value</code> в «HTTP 500/с» и скроем <code>Time</code>. Время среза остаётся видно в календаре дашборда.</p>
+          <figure class="shot-fig"><img src="assets/5-3-fields.png" alt="Преобразование Organize fields by name, Time скрыт, route и Value переименованы" loading="lazy" /><figcaption>Во вкладке <strong>Transformations</strong> скрыт <code>Time</code> и заданы заголовки двух столбцов.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/5-3-table.png" alt="Таблица Grafana: /create 10,4, /health 2,4, /list 2,4" loading="lazy" /><figcaption>По одной строке на маршрут. Порядок задаётся сортировкой столбца HTTP 500/с.</figcaption></figure>
+          <p>Для <strong>Bar chart</strong> оставим ту же таблицу данных. Поле <strong>X Axis</strong> выбирает категорию «Маршрут». При горизонтальной ориентации названия категорий размещаются слева, а числовая ось идёт вправо.</p>
+          <figure class="shot-fig"><img src="assets/5-3-bar-settings.png" alt="Настройки Bar chart: X Axis Маршрут, ориентация Horizontal" loading="lazy" /><figcaption>Категория <strong>Маршрут</strong> и горизонтальная ориентация столбцов.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/5-3-bar-chart.png" alt="Горизонтальные столбцы, /create 10,4 и два маршрута по 2,4" loading="lazy" /><figcaption>Шкала начинается с нуля. Длина столбца пропорциональна скорости.</figcaption></figure>
+          <p>В таблице точное значение видно в ячейке. Строки можно отсортировать по числовому столбцу. В столбцах видно соотношение размеров. Здесь столбец <code>/create</code> приблизительно в 4,3 раза длиннее каждого из двух остальных. Для сравнения категорий по длине отсчёт начинается с нуля.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Gauge и Bar gauge · значение на шкале</h2>
+          <p><strong>Gauge</strong> показывает число на круговой шкале. Добавим <code>route="/create"</code> в селектор общего запроса из §3. Запрос Instant вернёт скорость только для <code>/create</code>. В <strong>Standard options</strong> зададим <strong>Min = 0</strong> и <strong>Max = 12</strong> ответов HTTP 500/с.</p>
+          <figure class="shot-fig"><img src="assets/5-3-gauge-scale.png" alt="Поле Min 0 и поле Max 12 в Standard options для Gauge" loading="lazy" /><figcaption>Общие границы шкалы заданы явно в <strong>Standard options</strong>.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/5-3-gauge.png" alt="Круговая шкала Grafana, /create показывает 10,4 при диапазоне 0–12" loading="lazy" /><figcaption>Gauge показывает 10,4 на шкале от 0 до 12.</figcaption></figure>
+          <p>В 12:12 получаем 10,4. Дуга заполнена примерно на 87% длины, потому что 10,4 ÷ 12 ≈ 0,87. Это доля шкалы. Для доли ответов HTTP 500 понадобился бы отдельный запрос с делением на скорость всех HTTP-ответов.</p>
+          <p><strong>Bar gauge</strong> показывает несколько таких шкал в строках. Возьмём запрос Instant по маршрутам и дадим всем рядам одинаковые Min и Max. У <code>/health</code> и <code>/list</code> заполнена пятая часть шкалы, у <code>/create</code> — почти вся.</p>
+          <figure class="shot-fig"><img src="assets/5-3-bar-gauge.png" alt="Три полосовые шкалы: /create 10,4, /health и /list по 2,4" loading="lazy" /><figcaption>Полосы показывают заполнение шкалы 0–12 для каждого маршрута.</figcaption></figure>
+          <p>Предел шкалы 12 выбран для упражнения. Для такой шкалы полезно заранее определить, что означает её верхняя граница. Настройка границы сама по себе не создаёт правило оповещения.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Интерактив · смена панели и времени</h2>
+          <p>Выберите конец периода 12:12 или 12:30 и переключайте тип панели. У Time series отсчёт начинается в 12:00, а в подписи к каждому маршруту показано его последнее значение. У остальных представлений виден срез на конец периода. Все значения получены из проверенных запросов Grafana к Prometheus.</p>
+          <div class="scheme panel-scheme">
+            <div id="grafana-panel-types">
+              <style>
+                #grafana-panel-types { min-width: 0; display: grid; gap: .75em; }
+                #grafana-panel-types .panel-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: .6em; }
+                #grafana-panel-types label { display: grid; gap: .25em; min-width: 0; margin: 0; }
+                #grafana-panel-types [data-view]:not([hidden]) { display: grid; gap: .55em; }
+                #grafana-panel-types [hidden] { display: none; }
+                #grafana-panel-types p { margin: 0; }
+                #grafana-panel-types .type-line { width: 100%; height: 190px; }
+                #grafana-panel-types .type-line .ticks { stroke: var(--border); }
+                #grafana-panel-types .type-line text { fill: var(--muted-foreground); }
+                #grafana-panel-types .type-line .trace { fill: none; stroke-width: 2; stroke: var(--trace-color); }
+                #grafana-panel-types .type-line circle { fill: var(--trace-color); }
+                #grafana-panel-types [data-route="0"] { --trace-color: var(--viz-series-1); }
+                #grafana-panel-types [data-route="1"] { --trace-color: var(--viz-series-2); }
+                #grafana-panel-types [data-route="2"] { --trace-color: var(--viz-series-3); stroke-dasharray: 4 3; }
+                #grafana-panel-types .type-key { display: inline-block; inline-size: .65em; block-size: .5em; margin-inline-end: .3em; background: var(--trace-color); }
+                #grafana-panel-types .type-bars { display: grid; gap: .55em; }
+                #grafana-panel-types .type-bars .bar-label { display: flex; justify-content: space-between; gap: .3em; align-items: baseline; }
+                #grafana-panel-types .type-bars .bar-track { height: .7em; margin-top: .2em; }
+                #grafana-panel-types .type-bars .bar-fill { height: 100%; display: block; background: var(--viz-series-1); }
+                #grafana-panel-types .type-bars .gauge-track { background: var(--muted); }
+                #grafana-panel-types .bar-axis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+                #grafana-panel-types .bar-axis span:nth-child(2) { text-align: center; }
+                #grafana-panel-types .bar-axis span:last-child { grid-column: 3; text-align: end; }
+                #grafana-panel-types .radial { width: min(100%, 240px); margin-inline: auto; }
+                #grafana-panel-types .radial .track { stroke: var(--muted); }
+                #grafana-panel-types .radial .fill { stroke: var(--viz-series-1); }
+                #grafana-panel-types .radial path { fill: none; stroke-width: 10px; }
+                #grafana-panel-types .radial text { fill: var(--foreground); }
+              </style>
+              <div class="panel-controls">
+                <label class="form-label">Тип панели
+                  <select class="form-select" data-panel>
+                    <option value="line">Time series</option><option value="stat">Stat</option><option value="table">Table</option>
+                    <option value="bar">Bar chart</option><option value="gauge">Gauge</option><option value="bargauge">Bar gauge</option>
+                  </select>
+                </label>
+                <label class="form-label">Конец периода
+                  <select class="form-select" data-moment>
+                    <option value="peak">12:12 UTC · всплеск</option>
+                    <option value="end">12:30 UTC · после</option>
+                  </select>
+                </label>
+              </div>
+              <div aria-live="polite">
+                <div data-view="line">
+                  <svg class="type-line" role="img" aria-label="История скорости HTTP 500"></svg>
+                  <p class="viz-row text-small" data-line-key></p>
+                </div>
+                <div data-view="stat" hidden>
+                  <div class="card viz-stat">
+                    <p>Все маршруты · <span data-stat-time></span> UTC</p>
+                    <div class="viz-stat-value"><output data-total></output></div>
+                    <p>HTTP 500/с</p>
+                  </div>
+                </div>
+                <div data-view="table" hidden>
+                  <table class="table table-sm" aria-label="Срез на конец периода">
+                    <thead><tr><th scope="col">Маршрут</th><th scope="col" class="text-end">HTTP 500/с</th></tr></thead>
+                    <tbody data-table></tbody>
+                  </table>
+                </div>
+                <div data-view="bar" hidden>
+                  <div class="type-bars" data-bar></div>
+                  <div class="bar-axis text-small"><span>0</span><span>6</span><span>12 HTTP 500/с</span></div>
+                </div>
+                <div data-view="gauge" hidden>
+                  <svg class="radial" viewBox="0 0 220 132" role="img" aria-label="Скорость на /create на шкале 0–12">
+                    <path class="track" d="M25 105 A85 85 0 0 1 195 105" pathLength="12"/>
+                    <path class="fill" d="M25 105 A85 85 0 0 1 195 105" pathLength="12" data-gauge-fill/>
+                    <text x="110" y="78" text-anchor="middle" data-gauge-value></text>
+                    <text x="110" y="100" text-anchor="middle" class="text-small">/create · HTTP 500/с</text>
+                    <text x="25" y="126" text-anchor="middle" class="text-small">0</text>
+                    <text x="195" y="126" text-anchor="middle" class="text-small">12</text>
+                  </svg>
+                </div>
+                <div data-view="bargauge" hidden>
+                  <div class="type-bars" data-bargauge></div>
+                  <div class="bar-axis text-small"><span>Min 0</span><span>Max 12 HTTP 500/с</span></div>
+                </div>
+              </div>
+              <script type="application/json" data-panel-data>{"peak":{"values":{"/create":10.4,"/health":2.4,"/list":2.4},"total":15.2,"time":[0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345,360,375,390,405,420,435,450,465,480,495,510,525,540,555,570,585,600,615,630,645,660,675,690,705,720],"history":{"/create":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,5.06667,7.73333,10.4,10.4,10.4,10.4,10.4],"/health":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/list":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4]}},"end":{"values":{"/create":2.4,"/health":2.4,"/list":2.4},"total":7.2,"time":[0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345,360,375,390,405,420,435,450,465,480,495,510,525,540,555,570,585,600,615,630,645,660,675,690,705,720,735,750,765,780,795,810,825,840,855,870,885,900,915,930,945,960,975,990,1005,1020,1035,1050,1065,1080,1095,1110,1125,1140,1155,1170,1185,1200,1215,1230,1245,1260,1275,1290,1305,1320,1335,1350,1365,1380,1395,1410,1425,1440,1455,1470,1485,1500,1515,1530,1545,1560,1575,1590,1605,1620,1635,1650,1665,1680,1695,1710,1725,1740,1755,1770,1785,1800],"history":{"/create":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,5.06667,7.73333,10.4,10.4,10.4,10.4,10.4,10.4,7.73333,5.06667,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/health":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/list":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4]}}}</script>
+              <script>
+                (() => {
+                  const root = document.getElementById('grafana-panel-types');
+                  const data = JSON.parse(root.querySelector('[data-panel-data]').textContent);
+                  const panel = root.querySelector('[data-panel]');
+                  const moment = root.querySelector('[data-moment]');
+                  const plot = root.querySelector('.type-line');
+                  const format = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+                  const names = ['/create','/health','/list'];
+                  const label = seconds => '12:' + String(seconds / 60).padStart(2,'0');
+                  function drawLine() {
+                    if (panel.value !== 'line') return;
+                    const { time, history } = data[moment.value];
+                    const maxTime = time.at(-1);
+                    const width = Math.max(220, plot.clientWidth);
+                    const x = t => 24 + t * (width - 51) / maxTime;
+                    const y = v => 159 - v * 10.7;
+                    let svg = '<text class="text-small" x="0" y="13">HTTP 500/с</text>';
+                    for(const v of [0,4,8,12]) {
+                      svg += '<line class="ticks" x1="' + x(0) + '" x2="' + x(maxTime) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>';
+                      svg += '<text class="text-small" x="19" y="' + (y(v)+4) + '" text-anchor="end">' + v + '</text>';
+                    }
+                    const intervals = width < 410 ? 2 : (maxTime === 720 ? 4 : 6);
+                    for(let i=0;i<=intervals;i++) {
+                      const t = maxTime * i / intervals;
+                      svg += '<text class="text-small" x="' + x(t) + '" y="181" text-anchor="middle">' + label(t) + '</text>';
+                    }
+                    names.forEach((name,i) => {
+                      const values = history[name];
+                      const points = values.map((value,j) => x(time[j]).toFixed(2) + ',' + y(value).toFixed(2)).join(' ');
+                      svg += '<polyline class="trace" data-route="' + i + '" points="' + points + '"/>';
+                      svg += '<circle data-route="' + i + '" cx="' + x(maxTime) + '" cy="' + y(values.at(-1)) + '" r="3.5"/>';
+                    });
+                    plot.setAttribute('aria-label','Скорость HTTP 500 по маршрутам с 12:00 до '+label(maxTime)+' UTC');
+                    plot.setAttribute('viewBox','0 0 '+width+' 190');
+                    plot.innerHTML = svg;
+                  }
+                  function bars(values, gauge) {
+                    return names.map(name => '<div><div class="bar-label"><span>' + name + '</span><span class="tabular-nums">' +
+                      format.format(values[name]) + '</span></div><div aria-hidden="true" class="bar-track' + (gauge ? ' gauge-track' : '') +
+                      '"><span class="bar-fill" style="width:' + (values[name]/12*100) + '%"></span></div></div>').join('');
+                  }
+                  function render() {
+                    const { time, values, total } = data[moment.value];
+                    root.querySelectorAll('[data-view]').forEach(view => { view.hidden = view.dataset.view !== panel.value; });
+                    const at = label(time.at(-1));
+                    root.querySelector('[data-stat-time]').textContent = at;
+                    root.querySelector('[data-total]').textContent = format.format(total);
+                    root.querySelector('[data-line-key]').innerHTML = names.map((name,i) => '<span><span class="type-key" data-route="' +
+                      i + '" aria-hidden="true"></span>' + name + ' · ' + format.format(values[name]) + '</span>').join('');
+                    root.querySelector('[data-table]').innerHTML = names.map(name => '<tr><th scope="row">' + name +
+                      '</th><td class="text-end">' + format.format(values[name]) + '</td></tr>').join('');
+                    root.querySelector('[data-bar]').innerHTML = bars(values,false);
+                    root.querySelector('[data-bargauge]').innerHTML = bars(values,true);
+                    const create = values['/create'];
+                    root.querySelector('[data-gauge-fill]').setAttribute('stroke-dasharray',create+' 12');
+                    root.querySelector('[data-gauge-value]').textContent = format.format(create);
+                    root.querySelector('.radial').setAttribute('aria-label','/create: ' + format.format(create) + ' HTTP 500/с, шкала 0–12');
+                    drawLine();
+                  }
+                  function restore(snapshot) {
+                    const saved = snapshot?.privateContent;
+                    if (saved && [...panel.options].some(o=>o.value===saved.panel) && Object.hasOwn(data,saved.moment)) {
+                      panel.value=saved.panel;
+                      moment.value=saved.moment;
+                    }
+                    render();
+                  }
+                  restore(window.openai?.widgetState);
+                  window.addEventListener('openai:set_globals', event=>restore(event.detail?.globals?.widgetState));
+                  root.addEventListener('change', () => {
+                    render();
+                    const state = {panel:panel.value,moment:moment.value};
+                    window.openai?.setWidgetState?.({modelContent:state,privateContent:state})?.catch(()=>{});
+                  });
+                  new ResizeObserver(drawLine).observe(plot);
+                })();
+              </script>
+            </div>
+          </div>
+          <p>На 12:30 смените Stat на Time series. Число 7,2 относится к концу периода. График с 12:00 до 12:30 показывает и предшествующий всплеск. При смене Table на Bar chart с тем же концом периода данные по маршрутам остаются прежними.</p>
+          <details class="more"><summary>Проверка 1 · показать максимум ошибки после восстановления</summary><p>Для общего максимума возьмите запрос §3, режим Range за всё время и Stat с Calculation → Max. Ожидается <strong>15,2 HTTP 500/с</strong>. Для времени начала роста оставьте отдельную панель Time series.</p></details>
+          <details class="more"><summary>Проверка 2 · найти маршрут с наибольшим значением в 12:12</summary><p>Подойдут Table или Bar chart с одним срезом. Наверху будет <strong>/create</strong> со значением 10,4. В 12:30 все три значения равны 2,4.</p></details>
+          <p>Для повторения используйте <a href="5-1-grafana-prometheus.html#s6">тот же архив OpenMetrics из 5.1</a> и абсолютные даты в UTC.</p>
+        </section>
+
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Глоссарий</h2>
+          <dl class="glossary">
+            <div class="gl"><dt>Range и Time series</dt><dd>Запрос по сетке времени и график его истории. <a href="#s2">Три линии показывают динамику маршрутов.</a></dd></div>
+            <div class="gl"><dt>Instant и Stat</dt><dd>Запрос на один момент и панель с крупным числом. <a href="#s3">Stat на 12:30 показывает 7,2.</a></dd></div>
+            <div class="gl"><dt>Calculation</dt><dd>Способ свести точки одного поля к числу. <a href="#s3">Max выбирает 15,2 среди точек периода.</a></dd></div>
+            <div class="gl"><dt>Table и Bar chart</dt><dd>Строки с точными значениями и столбцы для сравнения категорий. <a href="#s4">Оба используют по одной строке на маршрут.</a></dd></div>
+            <div class="gl"><dt>Gauge и Bar gauge</dt><dd>Круговая и полосовая визуализации значения на шкале. <a href="#s5">Здесь используется шкала 0–12.</a></dd></div>
+          </dl>
+          <ul class="sources">
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/">Grafana · Каталог визуализаций</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/query-editor/">Grafana · Форматы, Range и Instant</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/calculation-types/">Grafana · Способы расчёта значений</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/bar-chart/">Grafana · Категории Bar chart</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/bar-gauge/">Grafana · Настройки Bar gauge</a></li>
+          </ul>
+        </section>
+        <div class="pager"><a href="5-2-grafana-time-series.html">← 5.2 Панель Time series</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.4 Единицы, пороги, переопределения →</span></div>
+        <div class="colophon"><span>Лекция 5.2 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>
