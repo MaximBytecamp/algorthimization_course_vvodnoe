@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.2 Панель Time series и PromQL · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-52 .eyebrow a { color: inherit; }
+    .chapter-52 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-52 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-52 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-52 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-52 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-52 #s6 .more { margin-block: 12px; }
+    .chapter-52 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-52 .gl { display: block; padding: 10px 14px; }
+    .chapter-52 .gl dt { font-weight: 700; }
+    .chapter-52 .gl dd { margin: 3px 0 0; }
+    .chapter-52 .panel-scheme { --muted-foreground: var(--ink-soft); --border: var(--rule); --viz-series-1: #0c6076; --viz-series-2: #986200; --viz-series-3: #7d438a; --viz-series-4: #315eb7; }
+    .chapter-52 .panel-scheme select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff; color: var(--ink); font: inherit; border: 1px solid var(--ink-soft); }
+    .chapter-52 .panel-scheme input { width: 100%; margin: 0; min-height: 30px; accent-color: var(--blue); }
+    .chapter-52 .panel-scheme .text-small { font-size: 12px; }
+  </style>
+</head>
+<body class="chapter-52">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.2</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.2</span>
+          <h1>Панель Time series и запросы PromQL</h1>
+          <p class="lead">Соберём панель для ошибок сервиса orders. Посмотрим, как группировка PromQL, шаг запроса и настройки легенды меняют то, что видно на графике.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>HTTP 500 сервиса orders</dd></div>
+          <div><dt>История графика</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>Что показывает панель Time series</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Создание панели и настройка запроса</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Шаг запроса, подписи и единицы</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Таблица легенды и исчезнувший пик</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Интерактив · график и точки</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Сохранение и самостоятельная проверка</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Глоссарий</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>Что показывает панель Time series</h2>
+          <p>Панель показывает скорость ответов HTTP 500 сервиса <code>orders</code> за полчаса. Ось X — время, ось Y — ответы в секунду. Линия соответствует одному ряду, который вернул Prometheus. В запросе по маршрутам получается три ряда, даже когда две линии лежат одна поверх другой.</p>
+          <figure class="shot-fig"><img src="assets/5-2-dashboard.png" alt="Готовая панель Orders с тремя рядами и легендой Max и Last" loading="lazy" /><figcaption>На графике выделяется всплеск <code>/create</code>. В легенде видны Max 10,4 и Last* 2,4.</figcaption></figure>
+          <p>На пике у <code>/create</code> было <strong>10,4 ответа HTTP 500/с</strong>. К 12:30 этот ряд вернулся к <strong>2,4</strong>. Чтобы видеть оба числа одновременно, в легенде включены максимум и последнее доступное значение.</p>
+          <p>В Explore из <a href="5-1-grafana-prometheus.html">лекции 5.1</a> мы проверили, что источник отдаёт данные. В дашборде сохраняются запрос панели, настройки её графика и расположение. При открытии Grafana заново запрашивает точки у Prometheus.</p>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Создание панели и настройка запроса</h2>
+          <p>В новом дашборде нажмите <strong>Add visualization</strong>. Панель — это один элемент дашборда со своим запросом и способом отображения.</p>
+          <figure class="shot-fig"><img src="assets/5-2-add.png" alt="Новый дашборд Grafana с кнопкой Add visualization" loading="lazy" /><figcaption>Кнопка <strong>Add visualization</strong> добавляет панель.</figcaption></figure>
+          <p>В списке источников выберите <strong>Prometheus Lab</strong>. Это подключение с URL, которое настроили в 5.1.</p>
+          <figure class="shot-fig"><img src="assets/5-2-source.png" alt="Окно выбора источника с пунктом Prometheus Lab" loading="lazy" /><figcaption>Для панели выбран тот же источник, что и в Explore в 5.1.</figcaption></figure>
+          <p>В редакторе справа проверьте, что выбрана визуализация <strong>Time series</strong>. В поле <strong>Title</strong> задайте заголовок «HTTP 500 по маршрутам · orders».</p>
+          <figure class="shot-fig"><img src="assets/5-2-type.png" alt="Редактор панели с типом Time series" loading="lazy" /><figcaption>Тип визуализации указан справа в редакторе панели.</figcaption></figure>
+          <p>Откройте календарь дашборда. В полях <strong>From</strong> и <strong>To</strong> задайте абсолютный период <strong>11.12.2026, 12:00–12:30 UTC</strong> и нажмите <strong>Apply time range</strong>. В этой половине часа есть история нужной метрики.</p>
+          <figure class="shot-fig"><img src="assets/5-2-time.png" alt="Календарь панели с диапазоном 12:00–12:30 UTC" loading="lazy" /><figcaption>Абсолютные границы периода в полях <strong>From</strong> и <strong>To</strong>.</figcaption></figure>
+          <p>На вкладке <strong>Queries</strong> переключите запрос A в <strong>Code</strong>. Вставьте выражение и нажмите <strong>Run queries</strong>.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Скорость ответов HTTP 500 по маршрутам</span></figcaption><pre><code>sum by (route) (
+  rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
+)</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/5-2-query.png" alt="Редактор Grafana с PromQL в режиме Code и графиком ошибок" loading="lazy" /><figcaption>Запрос A открыт в режиме <strong>Code</strong>. График выше показывает результат его выполнения.</figcaption></figure>
+          <p>Селектор находит 24 исходных ряда, по восемь реплик для каждого маршрута. <code>rate(...[1m])</code> вычисляет скорость каждого счётчика по предшествующей минуте. Затем <code>sum by (route)</code> складывает скорости реплик одного маршрута и оставляет метку <code>route</code>. Поэтому в ответе три ряда.</p>
+          <details class="simple more">
+            <summary>По-простому · от меток к линиям</summary>
+            <p>По маршруту <code>/create</code> восемь реплик ведут восемь счётчиков. В 12:12 для каждой посчитали скорость за минуту. Когда скорости сложили, в ответе осталась одна пара «<code>/create</code>, 10,4» для этого времени. Такие пары за полчаса образуют линию маршрута.</p>
+          </details>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Шаг запроса, подписи и единицы</h2>
+          <p>Откройте <strong>Options</strong> у запроса A. Выберите <strong>Type → Range</strong>, чтобы получить значения по сетке времени, и <strong>Format → Time series</strong>, чтобы вывести их как временные ряды. В <strong>Min step</strong> задайте <code>15s</code>. Это нижняя граница шага. Grafana может взять больший шаг, если период длинный или панель запрашивает меньше точек.</p>
+          <p>Для <strong>Legend</strong> используйте шаблон <code>{{route}}</code>. Grafana подставляет значение метки. Ряд с <code>route="/create"</code> подписывается <code>/create</code>. Шаблон меняет имя на экране, сохраняя данные ряда.</p>
+          <figure class="shot-fig"><img src="assets/5-2-query-options.png" alt="Опции запроса Grafana с Min step 15s, шаблоном route, форматом Time series и типом Range" loading="lazy" /><figcaption>В <strong>Options</strong> настраиваются <code>{{route}}</code>, <strong>Min step</strong> и тип запроса <strong>Range</strong>.</figcaption></figure>
+          <p>На стенде фактический шаг получился <strong>15 секунд</strong>. Первая точка пришлась на 12:00, последняя — на 12:30. С учётом обеих границ за полчаса получилось <strong>121 значение на каждый маршрут</strong>. В каждой точке <code>rate()</code> использовал окно <code>[1m]</code>.</p>
+          <p>В настройках визуализации откройте <strong>Standard options</strong> и выберите <strong>Unit → requests/sec (rps)</strong>. Значение <code>10.4</code> получит единицу <code>req/s</code>. Считаются только ответы с кодом 500, потому что это задано селектором. Единица в Grafana меняет формат отображения числа.</p>
+          <figure class="shot-fig"><img src="assets/5-2-unit.png" alt="В настройках Standard options для Unit выбрано requests per second" loading="lazy" /><figcaption>В <strong>Standard options</strong> поле <strong>Unit</strong> задано в запросах в секунду.</figcaption></figure>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Таблица легенды и исчезнувший пик</h2>
+          <p>В настройках визуализации откройте <strong>Legend</strong>. Выберите режим <strong>Table</strong> и добавьте значения <strong>Max</strong> и <strong>Last* (not null)</strong>. Max — наибольшая из полученных точек в периоде. Last* — последнее значение ряда, пропуская пустые значения. У <code>/create</code> получается 10,4 и 2,4 соответственно.</p>
+          <figure class="shot-fig"><img src="assets/5-2-legend.png" alt="Настройки Legend с режимом Table и значениями Max и Last" loading="lazy" /><figcaption>В таблице легенды отображаются максимум и последнее непустое значение.</figcaption></figure>
+          <p>Теперь оставим запрос и 30-минутный период прежними, а <strong>Min step</strong> увеличим до <code>5m</code>. В проверенном запросе Grafana отправила шаг 300 секунд. Между 12:10 и 12:15 точек нет. Минутное окно в 12:15 уже не захватывает всплеск, поэтому <strong>Max</strong> в этой версии графика равен 2,4.</p>
+          <figure class="shot-fig"><img src="assets/5-2-coarse.png" alt="График в редакторе с шагом 5m, все три линии на уровне 2,4" loading="lazy" /><figcaption>При <strong>Step: 5m</strong> Grafana рисует семь точек на ряд. Максимум <code>/create</code> в этой сетке равен 2,4.</figcaption></figure>
+          <p>При шаге 5 минут панель получила <strong>7 точек</strong> на маршрут. Показ точек включён, чтобы было видно, какие значения вернул сервер. Соединяющие их линии рисует Grafana. Для поиска короткого всплеска стоит приблизить нужный интервал и проверить фактический шаг запроса.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Интерактив · график и точки</h2>
+          <p>Положение ползунка задаёт точку на временной сетке. В столбце «В точке» видны значения под вертикальной линией. Столбцы Max и Last* относятся ко всему выбранному ряду. Переключите группировку и шаг. График и таблица используют ответы Grafana на эти четыре запроса.</p>
+          <div class="scheme panel-scheme">
+            <div id="orders-time-series-lab">
+              <style>
+                #orders-time-series-lab { min-width: 0; display: grid; gap: .75em; }
+                #orders-time-series-lab .series-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(158px,100%),1fr)); gap: .6em; }
+                #orders-time-series-lab label { display: grid; gap: .2em; margin: 0; min-width: 0; }
+                #orders-time-series-lab .sample-plot { display: block; width: 100%; height: 224px; }
+                #orders-time-series-lab .sample-plot text { fill: var(--muted-foreground); }
+                #orders-time-series-lab .sample-plot .grid { stroke: var(--border); }
+                #orders-time-series-lab .sample-plot .selected { stroke: var(--muted-foreground); stroke-dasharray: 4 3; }
+                #orders-time-series-lab .sample-plot .series { fill: none; stroke: var(--series-color); stroke-width: 2; }
+                #orders-time-series-lab .sample-plot circle { fill: var(--series-color); }
+                #orders-time-series-lab [data-color="0"] { --series-color: var(--viz-series-1); }
+                #orders-time-series-lab [data-color="1"] { --series-color: var(--viz-series-2); }
+                #orders-time-series-lab [data-color="2"] { --series-color: var(--viz-series-3); stroke-dasharray: 5 4; }
+                #orders-time-series-lab [data-color="3"] { --series-color: var(--viz-series-4); }
+                #orders-time-series-lab .series-key { display: inline-block; vertical-align: middle; inline-size: .7em; block-size: .55em; margin-inline-end: .25em; background: var(--series-color); }
+                #orders-time-series-lab table { width: 100%; }
+              </style>
+              <div class="series-controls">
+                <label class="form-label">Группировка PromQL
+                  <select class="form-select" data-group>
+                    <option value="route">По маршрутам</option>
+                    <option value="total">Сумма по сервису</option>
+                  </select>
+                </label>
+                <label class="form-label">Шаг запроса
+                  <select class="form-select" data-step>
+                    <option value="15">15 секунд</option>
+                    <option value="300">5 минут</option>
+                  </select>
+                </label>
+              </div>
+              <svg class="sample-plot" role="img" aria-label="Скорость ответов HTTP 500 в течение 30 минут"></svg>
+              <label class="form-label"><span>Точка <output data-time>12:12:00 UTC</output></span>
+                <input class="form-range" type="range" min="0" max="120" value="48" data-point />
+              </label>
+              <table class="table table-sm tabular-nums" aria-label="Ответы HTTP 500 в секунду">
+                <thead><tr><th scope="col">Ряд</th><th scope="col">В точке</th><th scope="col">Max</th><th scope="col">Last*</th></tr></thead>
+                <tbody data-values></tbody>
+              </table>
+              <script type="application/json" data-panel-data>{"route15":{"time":[0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345,360,375,390,405,420,435,450,465,480,495,510,525,540,555,570,585,600,615,630,645,660,675,690,705,720,735,750,765,780,795,810,825,840,855,870,885,900,915,930,945,960,975,990,1005,1020,1035,1050,1065,1080,1095,1110,1125,1140,1155,1170,1185,1200,1215,1230,1245,1260,1275,1290,1305,1320,1335,1350,1365,1380,1395,1410,1425,1440,1455,1470,1485,1500,1515,1530,1545,1560,1575,1590,1605,1620,1635,1650,1665,1680,1695,1710,1725,1740,1755,1770,1785,1800],"series":{"/create":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,5.06667,7.73333,10.4,10.4,10.4,10.4,10.4,10.4,7.73333,5.06667,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/health":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/list":[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4]}},"route300":{"time":[0,300,600,900,1200,1500,1800],"series":{"/create":[2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/health":[2.4,2.4,2.4,2.4,2.4,2.4,2.4],"/list":[2.4,2.4,2.4,2.4,2.4,2.4,2.4]}},"total15":{"time":[0,15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240,255,270,285,300,315,330,345,360,375,390,405,420,435,450,465,480,495,510,525,540,555,570,585,600,615,630,645,660,675,690,705,720,735,750,765,780,795,810,825,840,855,870,885,900,915,930,945,960,975,990,1005,1020,1035,1050,1065,1080,1095,1110,1125,1140,1155,1170,1185,1200,1215,1230,1245,1260,1275,1290,1305,1320,1335,1350,1365,1380,1395,1410,1425,1440,1455,1470,1485,1500,1515,1530,1545,1560,1575,1590,1605,1620,1635,1650,1665,1680,1695,1710,1725,1740,1755,1770,1785,1800],"series":{"Все маршруты":[7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,9.86667,12.53333,15.2,15.2,15.2,15.2,15.2,15.2,12.53333,9.86667,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2,7.2]}},"total300":{"time":[0,300,600,900,1200,1500,1800],"series":{"Все маршруты":[7.2,7.2,7.2,7.2,7.2,7.2,7.2]}}}</script>
+              <script>
+                (() => {
+                  const root = document.getElementById('orders-time-series-lab');
+                  const data = JSON.parse(root.querySelector('[data-panel-data]').textContent);
+                  const group = root.querySelector('[data-group]');
+                  const step = root.querySelector('[data-step]');
+                  const slider = root.querySelector('[data-point]');
+                  const time = root.querySelector('[data-time]');
+                  const table = root.querySelector('[data-values]');
+                  const plot = root.querySelector('svg');
+                  const fmt = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+                  const colors = {'/create':0,'/health':1,'/list':2,'Все маршруты':3};
+                  const hms = seconds => new Date(Date.UTC(2026, 11, 11, 12, 0, seconds)).toISOString().slice(11,19);
+                  let offset = 720;
+                  function draw() {
+                    const {time: points, series} = data[group.value + step.value];
+                    const selected = Math.min(points.length - 1, Math.round(offset / Number(step.value)));
+                    const seconds = points[selected];
+                    slider.max = points.length - 1;
+                    slider.value = selected;
+                    time.textContent = hms(seconds) + ' UTC';
+                    slider.setAttribute('aria-valuetext', time.textContent);
+                    const width = Math.max(220, plot.clientWidth);
+                    const x = t => 27 + t * (width - 51) / 1800;
+                    const y = v => 193 - v * 10.1;
+                    const ticks = width > 450 ? [0,300,600,900,1200,1500,1800] : [0,900,1800];
+                    let svg = '<text x="0" y="13" class="text-small">HTTP 500/с</text>';
+                    for (const value of [0,4,8,12,16]) {
+                      svg += '<line class="grid" x1="' + x(0) + '" x2="' + x(1800) + '" y1="' + y(value) + '" y2="' + y(value) + '"/>';
+                      svg += '<text class="text-small" text-anchor="end" x="21" y="' + (y(value)+4) + '">' + value + '</text>';
+                    }
+                    for (const t of ticks) svg += '<text class="text-small" text-anchor="middle" x="' + x(t) + '" y="218">' + hms(t).slice(0,5) + '</text>';
+                    svg += '<line class="selected" x1="' + x(seconds) + '" x2="' + x(seconds) + '" y1="25" y2="193"/>';
+                    const rows = [];
+                    for (const [name, values] of Object.entries(series)) {
+                      const key = colors[name];
+                      const coords = values.map((value,i) => x(points[i]).toFixed(2) + ',' + y(value).toFixed(2));
+                      svg += '<polyline class="series" data-color="' + key + '" points="' + coords.join(' ') + '"/>';
+                      (step.value === '300' ? points.map((_,i) => i) : [selected]).forEach(i => {
+                        svg += '<circle data-color="' + key + '" cx="' + x(points[i]) + '" cy="' + y(values[i]) + '" r="' + (i===selected?4:2.5) + '"/>';
+                      });
+                      rows.push('<tr><th scope="row"><span class="series-key" data-color="' + key + '" aria-hidden="true"></span>' + name +
+                        '</th><td>' + fmt.format(values[selected]) + '</td><td>' + fmt.format(Math.max(...values)) +
+                        '</td><td>' + fmt.format(values.at(-1)) + '</td></tr>');
+                    }
+                    plot.setAttribute('viewBox','0 0 ' + width + ' 224');
+                    plot.innerHTML = svg;
+                    table.innerHTML = rows.join('');
+                  }
+                  function restore(snapshot) {
+                    const state = snapshot?.privateContent;
+                    if (state && ['route','total'].includes(state.group) && ['15','300'].includes(state.step) &&
+                        Number.isInteger(state.offset) && state.offset >= 0 && state.offset <= 1800) {
+                      group.value = state.group;
+                      step.value = state.step;
+                      offset = state.offset;
+                    }
+                    draw();
+                  }
+                  function save() {
+                    const state = {group:group.value,step:step.value,offset:Number(slider.value)*Number(step.value)};
+                    window.openai?.setWidgetState?.({modelContent:state,privateContent:state})?.catch(() => {});
+                  }
+                  restore(window.openai?.widgetState);
+                  window.addEventListener('openai:set_globals', event => restore(event.detail?.globals?.widgetState));
+                  group.addEventListener('change', () => { draw(); save(); });
+                  step.addEventListener('change', () => { draw(); save(); });
+                  slider.addEventListener('input', () => { offset = Number(slider.value)*Number(step.value); draw(); });
+                  slider.addEventListener('change', save);
+                  new ResizeObserver(draw).observe(plot);
+                })();
+              </script>
+            </div>
+          </div>
+          <p>Если заменить <code>sum by (route)</code> на <code>sum</code>, три значения в 12:12 сложатся в <strong>15,2</strong> и появится один ряд по сервису. В нём видно общее число ошибок в секунду. Маршрут, на котором начался рост, определяем по графику с группировкой.</p>
+          <div class="scheme">
+            <table>
+              <caption>Значения панели при шаге 15 секунд · ответы HTTP 500/с</caption>
+              <thead><tr><th scope="col">Время UTC</th><th scope="col">/create</th><th scope="col">/health</th><th scope="col">/list</th><th scope="col">Сумма</th></tr></thead>
+              <tbody><tr><th scope="row">12:10</th><td>2,4</td><td>2,4</td><td>2,4</td><td>7,2</td></tr>
+                <tr><th scope="row">12:12</th><td>10,4</td><td>2,4</td><td>2,4</td><td>15,2</td></tr>
+                <tr><th scope="row">12:15</th><td>2,4</td><td>2,4</td><td>2,4</td><td>7,2</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>В 12:12 общий ряд вырос на <strong>8 ответов/с</strong>. Из таблицы видно, что весь рост пришёлся на <code>/create</code>. При шаге 5 минут остаются срезы в 12:10 и 12:15, поэтому в обоих вариантах группировки точки всплеска между ними отсутствуют в ответе.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Сохранение и самостоятельная проверка</h2>
+          <p>Верните запрос по маршрутам и шаг <code>15s</code>. Нажмите <strong>Save dashboard</strong>. Если период был изменён, отметьте <strong>Update default time range</strong> и нажмите <strong>Save</strong>. При следующем открытии дашборд начнёт с выбранного отрезка истории.</p>
+          <figure class="shot-fig"><img src="assets/5-2-save.png" alt="Окно сохранения дашборда Grafana" loading="lazy" /><figcaption>Отмечен <strong>Update default time range</strong>. Кнопка <strong>Save</strong> сохраняет панель и выбранный период.</figcaption></figure>
+          <p>Для самостоятельного повторения загрузите <a href="5-1-grafana-prometheus.html#s6">учебный архив OpenMetrics из 5.1</a> в отдельный Prometheus. На дашборде проверьте диапазон времени, источник, запрос и единицу измерения.</p>
+          <details class="more"><summary>Проверка 1 · оставить только /create</summary><p>Добавьте в селектор <code>route="/create"</code>. На экране останется одна линия с Max 10,4 и Last* 2,4.</p></details>
+          <details class="more"><summary>Проверка 2 · найти причину расхождения Max и Last*</summary><p>В интерактиве выберите «По маршрутам» и шаг 15 секунд. Найдите значение 10,4 около 12:12. Переместите ползунок в 12:30 и проверьте, что последнее значение равно 2,4.</p></details>
+        </section>
+
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Глоссарий</h2>
+          <dl class="glossary">
+            <div class="gl"><dt>Time series</dt><dd>Визуализация чисел на оси времени. <a href="#s1">Готовая панель</a> отображает по одной линии на маршрут.</dd></div>
+            <div class="gl"><dt>Range и Min step</dt><dd>Запрос по сетке времени и нижняя граница её шага. <a href="#s3">Настройки запроса</a> показывают оба поля.</dd></div>
+            <div class="gl"><dt>Окно rate()</dt><dd>Отрезок истории счётчика для вычисления одной точки. <a href="#s2">В выражении</a> это <code>[1m]</code>.</dd></div>
+            <div class="gl"><dt>Легенда</dt><dd>Подписи рядов и выбранные сводные значения. <a href="#s4">Таблица легенды</a> показывает Max и Last* для каждого маршрута.</dd></div>
+            <div class="gl"><dt>Единица</dt><dd>Формат значения в интерфейсе. <a href="#s3">Поле Unit</a> отображает скорость в запросах/с.</dd></div>
+          </dl>
+          <ul class="sources">
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/time-series/">Grafana · Настройки Time series</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/query-editor/">Grafana · Запросы Prometheus, Min step и Legend</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/configure-standard-options/">Grafana · Единицы и форматы полей</a></li>
+          </ul>
+        </section>
+        <div class="pager"><a href="5-1-grafana-prometheus.html">← 5.1 Grafana и Prometheus</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.3 Типы панелей →</span></div>
+        <div class="colophon"><span>Лекция 5.2 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>
