@@ -3,6 +3,56 @@
    панель внизу листает разделы, ← и → тоже, Esc возвращает всю лекцию.
    Место чтения хранится в localStorage только для удобства: без него режим начинается с первого раздела. */
 (function () {
+  const shots = Array.from(document.querySelectorAll('figure.shot-fig img'))
+    .filter((img) => !img.closest('a, button, summary'));
+  const viewer = document.createElement('dialog');
+  if (shots.length && typeof viewer.showModal === 'function') {
+    viewer.className = 'shot-viewer';
+    viewer.setAttribute('aria-label', 'Просмотр снимка');
+    viewer.innerHTML =
+      '<div class="shot-viewer__toolbar">' +
+      '<form method="dialog"><button type="submit" autofocus>Закрыть</button></form>' +
+      '<button type="button" aria-pressed="false">Размер 100%</button>' +
+      '<a target="_blank" rel="noopener">Оригинал ↗</a></div>' +
+      '<div class="shot-viewer__body" tabindex="0" role="region" aria-label="Область снимка"><img alt=""></div>';
+    document.body.append(viewer);
+
+    const zoom = viewer.querySelector('button[aria-pressed]');
+    const frame = viewer.querySelector('.shot-viewer__body');
+    const photo = frame.querySelector('img');
+    const original = viewer.querySelector('a');
+    let opener;
+    zoom.addEventListener('click', () => {
+      const enlarged = viewer.classList.toggle('shot-viewer--full');
+      zoom.setAttribute('aria-pressed', String(enlarged));
+      zoom.textContent = enlarged ? 'По ширине' : 'Размер 100%';
+      frame.scrollTo(0, 0);
+    });
+    viewer.addEventListener('close', () => opener?.focus());
+    shots.forEach((img) => {
+      const caption = img.closest('figure').querySelector('figcaption');
+      if (!caption) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'shot-open';
+      button.textContent = 'Увеличить снимок';
+      button.setAttribute('aria-label', 'Увеличить снимок. ' + img.alt);
+      button.addEventListener('click', () => {
+        opener = button;
+        const url = img.currentSrc || img.src;
+        original.href = url;
+        photo.src = url;
+        photo.alt = img.alt;
+        viewer.classList.remove('shot-viewer--full');
+        zoom.setAttribute('aria-pressed', 'false');
+        zoom.textContent = 'Размер 100%';
+        viewer.showModal();
+        frame.scrollTo(0, 0);
+      });
+      caption.append(button);
+    });
+  }
+
   const parts = Array.from(document.querySelectorAll('.leaf > .part'));
   if (!parts.length) return;
 
@@ -82,7 +132,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (!document.body.classList.contains('reading')) return;
-    if (e.target.closest('input, textarea, summary')) return;
+    if (viewer.open || e.target.closest('input, textarea, select, summary')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
     if (e.key === 'Escape') exit();

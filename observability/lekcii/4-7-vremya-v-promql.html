@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4.7 Время в PromQL · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-47 .eyebrow a { color: inherit; }
+    .chapter-47 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-47 .scheme > figcaption { margin-top: 12px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-47 .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+    .chapter-47 .flow > div { min-width: 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--tint); }
+    .chapter-47 .flow b, .chapter-47 .flow code { display: block; overflow-wrap: anywhere; }
+    .chapter-47 .flow b { margin-bottom: 5px; }
+    .chapter-47 .scheme table { width: 100%; min-width: 0; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-47 .scheme td, .chapter-47 .scheme th { padding: clamp(4px, 1vw, 9px); }
+    .chapter-47 .scheme th { text-align: left; }
+    .chapter-47 .pick { background: var(--light); }
+    .chapter-47 .plot-peak { border-bottom: 3px solid var(--blue); }
+    .chapter-47 .shot-fig img { background: #fff; }
+    .chapter-47 .text-small { font-size: .75rem; }
+    .chapter-47 .ptw-controls button {
+      padding: 6px 10px; min-height: 44px; border: 1px solid var(--ink);
+      background: #fff; color: var(--ink); font: inherit; cursor: pointer;
+    }
+    .chapter-47 .ptw-controls button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .chapter-47 .ptw-grid { font-family: var(--mono); font-size: clamp(11px, 2.6vw, 16px); }
+    .chapter-47 .ptw-grid.text-small { font-size: clamp(11px, 2.5vw, 14px); }
+    .chapter-47 .ptw-result { font-size: 16px; }
+  </style>
+</head>
+<body class="chapter-47">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 4 · PromQL</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+          <p class="running__folio">Лекция 4.7</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">4.7</span>
+          <h1>Время в PromQL</h1>
+          <p class="lead">На графике очереди нужно сравнить текущее состояние с прошлым и найти недавний пик. На данных двух реплик разберём <code>offset</code>, модификатор <code>@</code>, подзапросы и функции времени.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Стенд</dt><dd>Очереди <code>api-a</code> и <code>api-b</code></dd></div>
+          <div><dt>Отсчёты</dt><dd>Одна запись в минуту для каждой очереди</dd></div>
+          <div><dt>Срез</dt><dd>11 декабря 2026 года, 12:30 UTC</dd></div>
+          <div><dt>Практика</dt><dd>Сравнение очередей и проверка свежести</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>Момент вычисления</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Сдвиг с offset</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Сравнение двух моментов</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Фиксация момента через @</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>История выражения</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Шаг подзапроса</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Время отсчёта и время события</a></li>
+            <li><a href="#s8"><span class="csec">§8</span>Лаборатория временной шкалы</a></li>
+            <li><a href="#s9"><span class="csec">§9</span>Практика</a></li>
+            <li><a href="#s10"><span class="csec">§10</span>Шпаргалка и словарь</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>Момент вычисления</h2>
+          <p class="about">Одно и то же выражение даёт разные значения в разные минуты.</p>
+          <p>Дежурный сверяет размер очереди заказов по журналу. Каждая запись привязана ко времени. Метрика <code>orders_queue_depth</code> хранит размер очереди по репликам. Размер может расти и падать, поэтому это <em>gauge</em>.</p>
+          <p>При вычислении запроса на 12:30 UTC селектор берёт последнее доступное значение каждого ряда в пределах допустимого возраста. В данных стенда обе реплики записали отсчёт в 12:30. Получается <em>instant vector</em> с одним элементом на реплику.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Размер очередей</span></figcaption><pre><code>orders_queue_depth</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-current.png" alt="Prometheus возвращает 5 заданий для api-a и 4 для api-b на 12:30 UTC" loading="lazy" /><figcaption>В Table показано 5 заданий на <code>api-a</code> и 4 на <code>api-b</code>. Над таблицей задано время вычисления.</figcaption></figure>
+          <p>В сумме в очередях 9 заданий. Это состояние одной минуты. Чтобы проверить, как оно изменилось, понадобится значение из прошлого.</p>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Сдвиг с <code>offset</code></h2>
+          <p>В журнале можно открыть запись на пять минут раньше. Модификатор <code>offset 5m</code> делает такой сдвиг для селектора. При вычислении на 12:30 его опорное время становится 12:25. Схема показывает значения в обеих точках.</p>
+          <figure class="scheme">
+            <div class="flow">
+              <div><b>12:25 UTC · со сдвигом</b><code>api-a = 8</code><code>api-b = 6</code></div>
+              <div><b>12:30 UTC · время вычисления</b><code>api-a = 5</code><code>api-b = 4</code></div>
+            </div>
+            <figcaption class="scheme__note">Сдвиг на пять минут влево по времени.</figcaption>
+          </figure>
+          <figure class="code"><figcaption><span>PromQL</span><span>Очереди пять минут назад</span></figcaption><pre><code>orders_queue_depth offset 5m</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-offset.png" alt="Prometheus возвращает 8 и 6 заданий при offset 5m" loading="lazy" /><figcaption>Время вычисления по-прежнему 12:30 UTC. Значения 8 и 6 взяты из 12:25.</figcaption></figure>
+          <p>Сдвиг можно применить и к окну. При вычислении в 12:30 выражение <code>orders_queue_depth[5m] offset 5m</code> выберет отсчёты после 12:20 по 12:25 включительно. Состояния без сдвига и со сдвигом можно связать в одном запросе.</p>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Сравнение двух моментов</h2>
+          <p>Чтобы сравнить две ведомости остатков, из каждой берут общий итог. Здесь <code>sum()</code> складывает значения обеих реплик. Первая сумма равна 9, вторая равна 14. У обеих сумм пустой набор меток, поэтому при вычитании они образуют одну пару.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Изменение общей очереди за пять минут</span></figcaption><pre><code>sum(orders_queue_depth)
+-
+sum(orders_queue_depth offset 5m)</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-difference.png" alt="Prometheus возвращает минус 5, разницу между 9 и 14 заданиями" loading="lazy" /><figcaption>Результат <code>−5</code> означает, что в очередях стало на пять заданий меньше.</figcaption></figure>
+          <p>За эти пять минут заявки могли одновременно поступать и уходить. Поэтому разница двух размеров показывает изменение остатка. Для повторного разбора инцидента число сравнения можно привязать к конкретной записи журнала.</p>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Фиксация момента через <code>@</code></h2>
+          <p>В отчёте об инциденте состояние на момент начала работ должно иметь одну дату. Модификатор <code>@</code> привязывает селектор к указанному Unix timestamp. Это число секунд с 1 января 1970 года UTC. Для 11 декабря 2026 года, 12:25 UTC, оно равно <code>1796991900</code>.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Фиксированная точка отчёта</span></figcaption><pre><code>sum(orders_queue_depth @ 1796991900)</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-fixed.png" alt="Селектор с фиксированным timestamp возвращает 14 заданий" loading="lazy" /><figcaption>При вычислении в 12:30 фиксированный селектор возвращает 14 заданий из 12:25.</figcaption></figure>
+          <p>На графике <code>offset 5m</code> сдвигается вместе с каждой точкой расчёта. Селектор с числовым <code>@</code> во всех точках привязан к одному времени. Для поиска пика нужны несколько вычислений суммы за прошедший интервал.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>История выражения</h2>
+          <p>В журнале смены общую очередь можно пересчитать по записи каждой минуты. Подзапрос делает такой пересчёт для выражения PromQL. В записи <code>[10m:2m]</code> первая длительность задаёт окно, вторая задаёт шаг вычислений. Каждый запуск <code>sum()</code> даёт одно значение. Вместе они образуют <em>range vector</em> с историей суммы.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Внутренние точки подзапроса</span></figcaption><pre><code>sum(orders_queue_depth)[10m:2m]</code></pre></figure>
+          <p>В правой колонке кадра каждая пара содержит значение и его Unix timestamp. При опорной минуте 12:30 вычисления проходят по сетке от 12:22 до 12:30 с шагом две минуты.</p>
+          <figure class="shot-fig"><img src="assets/4-7-subquery.png" alt="Prometheus выводит историю суммы 8, 11, 15, 15 и 9" loading="lazy" /><figcaption>Один ряд, пять значений суммы. Отметка 12:20 находится на исключённой левой границе окна.</figcaption></figure>
+          <p>Диапазон <code>[10m]</code> применяется к селектору и возвращает сохранённые отсчёты. Подзапрос <code>[10m:2m]</code> применяется к instant-выражению. Полученную историю можно передать в <code>max_over_time</code>, чтобы найти максимум среди вычисленных точек.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Шаг подзапроса</h2>
+          <p>У короткого пика в журнале есть конкретная минута. На стенде в 12:27 в каждой очереди было по 10 заданий. Максимум суммы равен 20. В таблице показаны соседние минуты и отметки сетки с шагом 2m.</p>
+          <figure class="scheme">
+            <table>
+              <thead><tr><th scope="col">UTC</th><th scope="col">api-a</th><th scope="col">api-b</th><th scope="col">Сумма</th><th scope="col">Шаг 2m</th></tr></thead>
+              <tbody>
+                <tr class="pick"><th scope="row">12:26</th><td>7</td><td>8</td><td>15</td><td>Да</td></tr>
+                <tr class="plot-peak"><th scope="row">12:27</th><td>10</td><td>10</td><td><strong>20</strong></td><td>—</td></tr>
+                <tr class="pick"><th scope="row">12:28</th><td>9</td><td>6</td><td>15</td><td>Да</td></tr>
+              </tbody>
+            </table>
+            <figcaption class="scheme__note">Точки вокруг пика очереди. Нечётная минута 12:27 лежит между шагами сетки 2m.</figcaption>
+          </figure>
+          <figure class="code"><figcaption><span>PromQL</span><span>Максимум на двух сетках</span></figcaption><pre><code>max_over_time(sum(orders_queue_depth)[10m:1m])
+max_over_time(sum(orders_queue_depth)[10m:2m])</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-peak.png" alt="Две панели Prometheus возвращают максимумы 20 при шаге 1m и 15 при шаге 2m" loading="lazy" /><figcaption>При одинаковом окне 10m шаг 1m даёт максимум 20, шаг 2m даёт максимум 15.</figcaption></figure>
+          <p>У подзапроса своя сетка, выровненная независимо от внешнего вычисления. Если записать <code>[10m:]</code>, шаг берётся из глобального <code>evaluation_interval</code>. Явный шаг позволяет повторить опыт на другом сервере. Для проверки возраста данных понадобится само время вычисления.</p>
+        </section>
+
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Время отсчёта и время события</h2>
+          <p>Система может записать текущее состояние воркера в 12:30 и сообщить, что последняя задача выполнена в 12:23. Здесь существуют три времени. <code>time()</code> возвращает момент вычисления запроса, <code>timestamp(metric)</code> возвращает время выбранного отсчёта, а значение метрики может хранить время события.</p>
+          <p>У нашей метрики <code>orders_worker_last_success_timestamp_seconds</code> значение представляет время последней успешной задачи. На схеме показан ряд <code>api-b</code>.</p>
+          <figure class="scheme">
+            <div class="flow">
+              <div><b>Успех задачи</b><code>12:23 UTC</code></div>
+              <div><b>Отсчёт записан</b><code>12:30 UTC</code></div>
+              <div><b>Запрос вычислен</b><code>12:30 UTC</code></div>
+            </div>
+            <figcaption class="scheme__note">Возраст события составляет 420 секунд. Возраст самого отсчёта составляет 0 секунд.</figcaption>
+          </figure>
+          <figure class="code"><figcaption><span>PromQL</span><span>Два отдельных запроса</span></figcaption><pre><code>time() - orders_worker_last_success_timestamp_seconds
+
+time() - timestamp(orders_worker_last_success_timestamp_seconds)</code></pre></figure>
+          <figure class="shot-fig"><img src="assets/4-7-age.png" alt="Prometheus показывает 90 и 420 секунд с последней задачи и нули как возраст обоих отсчётов" loading="lazy" /><figcaption>С последней задачи прошло 90 и 420 секунд. Возраст обоих отсчётов равен нулю.</figcaption></figure>
+          <p>Календарные функции работают с UTC. Например, <code>hour()</code> в 12:30 UTC возвращает 12. При просмотре из Москвы этому моменту соответствует 15:30. В модели ниже вся шкала подписана в UTC.</p>
+        </section>
+
+        <section class="part" id="s8">
+          <h2><span class="sec">§8</span>Лаборатория временной шкалы</h2>
+          <p>В ячейках показано общее число заданий в каждую минуту. Рамка отмечает время вычисления. Нижняя линия выделяет точки запроса. В режиме подзапроса фоновая заливка охватывает окно, а линия отмечает взятые из него значения.</p>
+          <div class="scheme">
+            <div id="promql-time-window">
+              <style>
+                #promql-time-window { display: grid; gap: calc(var(--font-size-base, 16px) * .8); }
+                #promql-time-window .ptw-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 1px; text-align: center; }
+                #promql-time-window .ptw-grid span { min-width: 0; align-content: center; }
+                #promql-time-window .ptw-values span { min-height: 34px; background: var(--muted, var(--tint)); }
+                #promql-time-window .ptw-values .ptw-window { background: color-mix(in srgb, var(--viz-series-1, var(--blue)) 16%, transparent); }
+                #promql-time-window .ptw-values .ptw-used { background: color-mix(in srgb, var(--viz-series-1, var(--blue)) 28%, transparent); box-shadow: inset 0 -3px var(--viz-series-1, var(--blue)); font-weight: 500; }
+                #promql-time-window .ptw-values .ptw-anchor { outline: 1px solid currentColor; outline-offset: -1px; }
+                #promql-time-window .ptw-result { margin: 0; }
+                #promql-time-window code { overflow-wrap: anywhere; }
+                #promql-time-window .ptw-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+                #promql-time-window .ptw-time { display: grid; gap: 4px; }
+                #promql-time-window input { width: 100%; margin-inline: 0; }
+              </style>
+              <div class="ptw-controls" role="group" aria-label="Режим запроса">
+                <button class="btn" type="button" data-mode="offset" aria-pressed="true">offset 5m</button>
+                <button class="btn" type="button" data-mode="1" aria-pressed="false">Шаг 1m</button>
+                <button class="btn" type="button" data-mode="2" aria-pressed="false">Шаг 2m</button>
+              </div>
+              <label class="form-label ptw-time">
+                <span>Время вычисления <strong data-time>12:30</strong> UTC</span>
+                <input class="form-range" type="range" min="28" max="30" value="30" step="1" />
+              </label>
+              <code data-query>sum(orders_queue_depth offset 5m)</code>
+              <div>
+                <span class="text-small">Заданий в обеих очередях</span>
+                <div class="ptw-grid ptw-values tabular-nums" data-values></div>
+                <div class="ptw-grid text-small" data-ticks aria-hidden="true"></div>
+                <span class="text-small">Минуты после 12:00 UTC</span>
+              </div>
+              <p class="ptw-result tabular-nums" data-result aria-live="polite"></p>
+              <script>
+                (() => {
+                  const root = document.getElementById('promql-time-window');
+                  const input = root.querySelector('input');
+                  const buttons = Array.from(root.querySelectorAll('button[data-mode]'));
+                  const totals = [10, 12, 5, 7, 8, 8, 11, 14, 15, 20, 15, 11, 9];
+                  let mode = 'offset';
+                  const time = (minute) => '12:' + minute;
+                  const values = root.querySelector('[data-values]');
+                  const ticks = root.querySelector('[data-ticks]');
+                  const points = totals.map((value, index) => {
+                    const minute = index + 18;
+                    const cell = document.createElement('span');
+                    cell.textContent = value;
+                    values.append(cell);
+                    const label = document.createElement('span');
+                    label.textContent = minute % 2 === 0 ? minute : '';
+                    ticks.append(label);
+                    return { minute, cell };
+                  });
+
+                  function render() {
+                    const end = input.valueAsNumber;
+                    const isOffset = mode === 'offset';
+                    const selected = isOffset ? [end - 5] : points.filter(({ minute }) =>
+                      minute > end - 10 && minute <= end && minute % Number(mode) === 0
+                    ).map(({ minute }) => minute);
+                    const history = selected.map((minute) => totals[minute - 18]);
+                    input.setAttribute('aria-valuetext', time(end) + ' UTC');
+                    root.querySelector('[data-time]').textContent = time(end);
+                    root.querySelector('[data-query]').textContent = isOffset
+                      ? 'sum(orders_queue_depth offset 5m)'
+                      : 'max_over_time(sum(orders_queue_depth)[10m:' + mode + 'm])';
+                    points.forEach(({ minute, cell }) => {
+                      cell.classList.toggle('ptw-window', !isOffset && minute > end - 10 && minute <= end);
+                      cell.classList.toggle('ptw-used', selected.includes(minute));
+                      cell.classList.toggle('ptw-anchor', minute === end);
+                    });
+                    const used = selected.map((minute) => time(minute)).join(', ');
+                    values.setAttribute('role', 'img');
+                    values.setAttribute('aria-label', 'Выбранные моменты ' + used + '. Значения ' + history.join(', '));
+                    root.querySelector('[data-result]').textContent = isOffset
+                      ? time(end - 5) + ' UTC → ' + history[0] + ' заданий'
+                      : history.length + ' точек · последняя в ' + time(selected.at(-1)) + ' · максимум ' + Math.max(...history) + ' заданий';
+                    buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+                  }
+
+                  buttons.forEach((button) => button.addEventListener('click', () => {
+                    mode = button.dataset.mode;
+                    render();
+                  }));
+                  input.addEventListener('input', render);
+                  render();
+                })();
+              </script>
+            </div>
+          </div>
+          <p>При 12:30 и шаге 2m максимум равен 15. Переключение на шаг 1m добавляет точку 12:27 со значением 20. В режиме <code>offset 5m</code> выделена одна прошлая точка. Сдвиг времени вычисления на минуту переносит эту точку на минуту вместе с ним.</p>
+        </section>
+
+        <section class="part" id="s9">
+          <h2><span class="sec">§9</span>Практика</h2>
+          <p>Все задачи используют данные двух реплик. Момент вычисления задан в условии каждой задачи.</p>
+          <h3>Разница по репликам</h3>
+          <p>В 12:30 UTC сравните размеры каждой очереди с размерами в 12:25. Сохраните метку <code>replica</code>.</p>
+          <details><summary>Проверка</summary><p><code>orders_queue_depth - orders_queue_depth offset 5m</code> возвращает <code>−3</code> для <code>api-a</code> и <code>−2</code> для <code>api-b</code>.</p></details>
+          <h3>Пик с разным шагом</h3>
+          <p>В 12:29 UTC проверьте максимум суммы за 10 минут на шагах 1m и 2m. Сверьте последнюю точку подзапроса с лабораторией.</p>
+          <details><summary>Проверка</summary><p>При шаге 1m максимум равен 20, последняя точка 12:29. Для шага 2m максимум равен 15, последняя точка 12:28.</p></details>
+          <h3>Проверка времени с последней задачи</h3>
+          <p>В 12:30 UTC оставьте реплики, у которых с последнего успеха прошло больше пяти минут.</p>
+          <details><summary>Проверка</summary><p><code>(time() - orders_worker_last_success_timestamp_seconds) &gt; 300</code> оставляет <code>api-b</code> со значением <code>420</code>.</p></details>
+          <details class="more">
+            <summary>Разбор ошибок</summary>
+            <p><code>sum(orders_queue_depth)[10m]</code> вызовет ошибку разбора. Для истории вычисленной суммы нужен синтаксис <code>sum(orders_queue_depth)[10m:1m]</code>.</p>
+            <p>Если нужен максимум общей очереди, сначала складываются ряды в каждом моменте. Сумма максимумов по репликам может объединить пики, которые произошли в разные минуты.</p>
+            <p>Если исходные ряды являются счётчиками, <code>rate()</code> выполняется до <code>sum()</code>. Иначе рост одной реплики может скрыть сброс другой.</p>
+          </details>
+          <details class="more">
+            <summary>Повторить запросы на тех же данных</summary>
+            <p>Скачайте файл отсчётов. Команда с <code>promtool</code> импортирует данные в отдельный каталог. В настройку <code>--storage.tsdb.path</code> отдельного Prometheus передайте <code>queue-demo</code>. Период хранения экземпляра должен включать 11 декабря 2026 года. Для запросов установите 12:30 UTC этого дня.</p>
+            <figure class="code"><figcaption><span>Терминал</span><span>Импорт OpenMetrics</span></figcaption><pre><code>promtool tsdb create-blocks-from openmetrics 4-7-queue.openmetrics.txt queue-demo</code></pre></figure>
+            <p><a href="assets/4-7-queue.openmetrics.txt" download>Скачать 64 отсчёта стенда</a></p>
+          </details>
+        </section>
+
+        <section class="part" id="s10">
+          <h2><span class="sec">§10</span>Шпаргалка и словарь</h2>
+          <div class="cheat">
+            <div><b>Относительный сдвиг</b><code>orders_queue_depth offset 5m</code></div>
+            <div><b>Фиксированный момент</b><code>orders_queue_depth @ 1796991900</code></div>
+            <div><b>Максимум суммы</b><code>max_over_time(sum(orders_queue_depth)[10m:1m])</code></div>
+            <div><b>Возраст отсчёта</b><code>time() - timestamp(orders_queue_depth)</code></div>
+          </div>
+          <dl>
+            <dt><strong>Момент вычисления</strong></dt><dd>Время, для которого выполняется выражение. <code>time() → 1796992200</code> при 12:30 UTC.</dd>
+            <dt><strong>Отсчёт и gauge</strong></dt><dd>Отсчёт связывает время и значение. Gauge описывает состояние. <code>api-a · 12:30 → 5 заданий</code>.</dd>
+            <dt><strong>Instant vector и range vector</strong></dt><dd>Один элемент на ряд в выбранный момент или история значений по каждому ряду. <code>{} 9</code> и <code>{} [8, 11, 15, 15, 9]</code>.</dd>
+            <dt><strong>Окно и шаг</strong></dt><dd>Окно задаёт глубину истории. Шаг задаёт расстояние между вычислениями внутри неё. <code>[10m:2m] → 12:22, 12:24, 12:26, 12:28, 12:30</code>.</dd>
+            <dt><strong>Подзапрос</strong></dt><dd>Повторное вычисление instant-выражения на сетке. <code>sum(orders_queue_depth)[10m:1m] → история суммы</code>.</dd>
+            <dt><strong>Возраст события и отсчёта</strong></dt><dd>Две длительности от момента вычисления до соответствующей отметки времени. <code>api-b → 420 с с последней задачи, 0 с с записи отсчёта</code>.</dd>
+            <dt><strong>Unix timestamp и UTC</strong></dt><dd>Число секунд от начала эпохи и система времени, в которой показаны примеры. <code>1796991900 → 11.12.2026 12:25 UTC</code>.</dd>
+          </dl>
+          <ul class="sources">
+            <li>Селекторы, <code>offset</code>, <code>@</code> и подзапросы. <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">Prometheus · Querying basics</a></li>
+            <li>Поведение <code>time()</code>, <code>timestamp()</code>, <code>hour()</code> и <code>max_over_time()</code>. <a href="https://prometheus.io/docs/prometheus/latest/querying/functions/">Prometheus · Query functions</a></li>
+            <li>Примеры выполнены в Prometheus 3.5.0 на подготовленных отсчётах очередей.</li>
+          </ul>
+        </section>
+        <div class="pager"><a href="4-6-kvantili-iz-gistogramm.html">← 4.6 Квантили из гистограмм</a><a href="index.html">К оглавлению</a><span class="pager__soon">4.8 Recording rules →</span></div>
+        <div class="colophon"><span>Лекция 4.7 · PromQL</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>
