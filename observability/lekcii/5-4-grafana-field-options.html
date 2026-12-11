@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.4 Единицы, пороги и переопределения в Grafana · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-54 .eyebrow a { color: inherit; }
+    .chapter-54 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-54 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-54 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-54 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-54 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-54 #s6 .more { margin-block: 12px; }
+    .chapter-54 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-54 .gl { display: block; padding: 10px 14px; }
+    .chapter-54 .gl dt { font-weight: 700; }
+    .chapter-54 .gl dd { margin: 3px 0 0; }
+    .chapter-54 .panel-scheme { --muted-foreground: var(--ink-soft); --border: var(--rule); --muted: var(--tint); --foreground: var(--ink); --green: #2f784c; --yellow: #ab7900; --red: #b62d3d; }
+    .chapter-54 .panel-scheme select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff; color: var(--ink); font: inherit; border: 1px solid var(--ink-soft); }
+    .chapter-54 .panel-scheme .text-small { font-size: 12px; }
+    .chapter-54 .panel-scheme .form-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+    .chapter-54 .panel-scheme .form-check-input { margin: 0; flex: none; }
+    @media (max-width: 430px) { .chapter-54 .chapter-head h1 { font-size: clamp(25px, 7vw, 34px); overflow-wrap: anywhere; } }
+  </style>
+</head>
+<body class="chapter-54">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.4</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.4</span>
+          <h1>Единицы, пороги и переопределения</h1>
+          <p class="lead">На данных orders разделим три настройки панели. Формат задаёт, как записать число, пороги выбирают цвет, а переопределение применяет свои настройки к одному ряду.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>HTTP 500 сервиса orders</dd></div>
+          <div><dt>История графика</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>От ответа Prometheus до цвета</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Unit и Decimals</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Абсолютные пороги</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Percentage · доля шкалы</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Override · настройки для /create</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Интерактив · данные, подпись и зона</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Глоссарий</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>От ответа Prometheus до цвета на панели</h2>
+          <p>Возьмём два представления из <a href="5-3-grafana-panel-types.html">лекции 5.3</a>. В <strong>Stat</strong> покажем долю ответов HTTP 500 на <code>/create</code>. В <strong>Bar gauge</strong> сравним скорость ошибок по трём маршрутам. Для примеров используем <strong>Prometheus Lab</strong> и данные 11.12.2026 в UTC.</p>
+          <figure class="shot-fig"><img src="assets/5-4-overview.png" alt="Дашборд Grafana с тремя Stat и четырьмя Bar gauge на данных orders" loading="lazy" /><figcaption>В одном периоде можно сравнить единицы доли и оформление скорости. В верхнем ряду исходный ответ запроса одинаков во всех трёх панелях.</figcaption></figure>
+          <p>В верхнем ряду три панели получают одну и ту же долю. Подписи отличаются из-за поля <strong>Unit</strong>. Ниже одна и та же скорость показана с разными порогами. В нижнем ряду переопределение меняет цвет и число знаков только у <code>/create</code>.</p>
+          <div class="scheme">
+            <table>
+              <caption>Что проверять в каждой настройке</caption>
+              <thead><tr><th scope="col">Настройка</th><th scope="col">Что задаёт</th><th scope="col">Пример</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Unit и Decimals</th><td>Как записать число</td><td>0,180556 → 18,056%</td></tr>
+                <tr><th scope="row">Thresholds</th><td>Какую зону выбрать по значению</td><td>10,4 попадает в красную зону от 8</td></tr>
+                <tr><th scope="row">Override</th><td>К каким полям применить свои настройки</td><td>Только <code>/create</code> получает пороги 8 и 12</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Проверку начнём с исходного числа. По нему можно определить, подходит ли выбранная единица для доли.</p>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Unit и Decimals · скорость и доля</h2>
+          <p>В 12:12 UTC на <code>/create</code> приходится 10,4 ответа HTTP 500/с. Это скорость. Для Bar gauge ей соответствует <strong>Unit → requests/sec (rps)</strong>. Чтобы получить долю ошибок, разделим скорость HTTP 500 на скорость всех ответов этого маршрута. Из знаменателя убираем фильтр <code>status="500"</code>, сохраняя остальные метки и минутное окно.</p>
+          <figure class="code"><figcaption><span>PromQL</span><span>Доля ответов HTTP 500 на /create</span></figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",route="/create",status="500"}[1m]))
+/
+sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))</code></pre></figure>
+          <p>На стенде числитель равен <strong>10,4</strong>, знаменатель — <strong>57,6</strong>, а результат запроса — около <strong>0,180556</strong>. Оба входных значения измерены в ответах в секунду, поэтому при делении остаётся доля. Для Stat выполните запрос в режиме <strong>Instant</strong> на 12:12.</p>
+          <p>В редакторе откройте <strong>Standard options</strong>. Для доли от 0 до 1 выберите <strong>Unit → Percent (0.0–1.0)</strong>. Поставьте <strong>Decimals = 3</strong>. Grafana отобразит 18,056%.</p>
+          <figure class="shot-fig"><img src="assets/5-4-unit-editor.png" alt="Редактор Stat с Unit Percent 0.0–1.0, Decimals 3 и значением 18,056 процента" loading="lazy" /><figcaption>В <strong>Standard options</strong> выбран формат для дроби и три десятичных знака. В панели видно 18,056%.</figcaption></figure>
+          <p>Следующие панели выполняют один и тот же PromQL. В первой отключена единица, а во второй и третьей настроены разные форматы процентов.</p>
+          <figure class="shot-fig"><img src="assets/5-4-units.png" alt="Три Stat с 0,180556, 18,056 процента и 0,181 процента" loading="lazy" /><figcaption>Один ответ запроса в трёх форматах. Справа вариант <strong>Percent (0–100)</strong> применён к сырой доле.</figcaption></figure>
+          <p><strong>Percent (0–100)</strong> добавляет знак процента к числу, уже выраженному в процентах. Для сырой доли 0,180556 этот вариант показывает примерно 0,181%, что ниже правильного результата в 100 раз до округления. Если выражение уже умножает долю на 100, выберите формат <strong>Percent (0–100)</strong>.</p>
+          <details class="simple more">
+            <summary>По-простому · проверка на 0,25</summary>
+            <p>Доля 0,25 означает четверть всех ответов. Percent (0.0–1.0) показывает 25%. Percent (0–100) покажет 25%, когда запрос вернёт число 25. Decimals задаёт точность подписи, исходное число остаётся доступным в данных запроса.</p>
+          </details>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Абсолютные пороги и цвет</h2>
+          <p>В Bar gauge читаем скорость HTTP 500 по каждому маршруту. Используем запрос из 5.3 с <code>sum by (route)</code> в режиме Instant. В <strong>Standard options</strong> задаём <strong>Color scheme → From thresholds (by value)</strong>. С этой схемой цвет берётся из порогов.</p>
+          <p>В секции <strong>Thresholds</strong> выберите <strong>Absolute</strong>. Оставьте зелёный <strong>Base</strong> и добавьте два порога через <strong>Add threshold</strong>. Порог 5 задаёт жёлтую зону, порог 8 — красную. Абсолютные границы здесь измеряются в тех же HTTP 500/с, что и ответ запроса.</p>
+          <figure class="shot-fig"><img src="assets/5-4-absolute.png" alt="Пороги в Grafana: зелёный Base, жёлтый 5 и красный 8, режим Absolute" loading="lazy" /><figcaption>В <strong>Thresholds</strong> видны границы 5 и 8. При 10,4 ряд <code>/create</code> окрашен в красный.</figcaption></figure>
+          <div class="scheme">
+            <table>
+              <caption>Абсолютные пороги на одной шкале</caption>
+              <thead><tr><th scope="col">Скорость HTTP 500/с</th><th scope="col">Зона</th><th scope="col">Пример со стенда</th></tr></thead>
+              <tbody>
+                <tr><td>Меньше 5</td><td>Зелёная · Base</td><td>2,4</td></tr>
+                <tr><td>От 5 включительно до 8</td><td>Жёлтая</td><td>5,0667</td></tr>
+                <tr><td>От 8 включительно</td><td>Красная</td><td>10,4</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>В 12:12 <code>/create</code> красный, потому что 10,4 превышает 8. Остальные маршруты дают 2,4 и остаются зелёными. Эти пороги меняют отображение на дашборде. Для отправки уведомлений отдельно нужна настройка правила алерта.</p>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Percentage · порог как доля шкалы</h2>
+          <p>Для сравнения установим одинаковую шкалу во всех рядах. В <strong>Standard options</strong> зададим <strong>Min = 0</strong> и <strong>Max = 12</strong> ответов HTTP 500/с. Явные границы позволяют пересчитать процентный порог в значение метрики.</p>
+          <figure class="shot-fig"><img src="assets/5-4-scale.png" alt="Standard options со значениями Min 0 и Max 12 ответов в секунду" loading="lazy" /><figcaption>Границы шкалы заданы явно. Они применяются ко всем маршрутам.</figcaption></figure>
+          <p>В копии панели переключим <strong>Thresholds mode → Percentage</strong> и зададим 50 и 80. Для шкалы 0–12 эти границы равны 6 и 9,6. При другом минимуме формула та же. К минимуму прибавляем выбранную долю от разницы между максимумом и минимумом.</p>
+          <figure class="shot-fig"><img src="assets/5-4-percentage.png" alt="Режим Percentage с порогами 50 и 80, ряд create зелёный при отображаемом значении 5,1" loading="lazy" /><figcaption>В режиме <strong>Percentage</strong> значения 50 и 80 относятся к шкале 0–12.</figcaption></figure>
+          <p>В 12:10:30 в обоих запросах для <code>/create</code> получаем около <strong>5,0667</strong> ответа HTTP 500/с. Grafana отображает 5,1. С абсолютным порогом 5 это жёлтая зона. С порогом 50% от шкалы 0–12 значение оказывается ниже 6 и остаётся зелёным.</p>
+          <figure class="shot-fig"><img src="assets/5-4-mode-result.png" alt="При 5,1 ответа в секунду create жёлтый в Absolute и зелёный в Percentage" loading="lazy" /><figcaption>На моменте 12:10:30 скорость одинакова. Жёлтая зона начинается с 5 в первом случае и с 6 во втором.</figcaption></figure>
+          <p><strong>Percent</strong> в Unit показывает долю HTTP 500 среди ответов из §2. <strong>Percentage</strong> в Thresholds задаёт границу внутри шкалы Bar gauge. В режиме Percentage при изменении Max меняется и значение границы в ответах в секунду.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Override · настройки только для /create</h2>
+          <p>Сохраним общие пороги 5 и 8. Для упражнения выделим <code>/create</code> отдельным правилом с порогами 8 и 12. Переопределение, или <strong>override</strong>, состоит из условия выбора поля и свойств для выбранного поля.</p>
+          <p>В редакторе нажмите <strong>Add field override</strong> и выберите <strong>Fields with name</strong>. В списке полей укажите <code>/create</code>. Это отображаемое имя ряда в панели, оно получено из шаблона легенды <code>{{route}}</code>.</p>
+          <figure class="shot-fig"><img src="assets/5-4-override-picker.png" alt="Меню Add field override, пункт Fields with name" loading="lazy" /><figcaption>Тип условия <strong>Fields with name</strong> выбирает поле по имени.</figcaption></figure>
+          <p>Через <strong>Add override property</strong> добавьте <strong>Thresholds</strong> и <strong>Standard options → Decimals</strong>. В самом переопределении задайте абсолютные пороги 8 и 12 и установите <strong>Decimals = 2</strong>.</p>
+          <figure class="shot-fig"><img src="assets/5-4-override-property.png" alt="Список свойств в Add override property" loading="lazy" /><figcaption>В списке <strong>Add override property</strong> выбираются настройки для указанного поля.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/5-4-override-editor.png" alt="Условие Fields with name для create, абсолютные пороги 8 и 12, Decimals 2" loading="lazy" /><figcaption>В <strong>Override 1</strong> поле <code>/create</code> получает свои границы и два десятичных знака.</figcaption></figure>
+          <p>В 12:12 значение <code>/create</code> остаётся 10,4 ответа HTTP 500/с. При общих порогах оно было красным. Теперь значение ниже 12 и выше 8, поэтому оно жёлтое и отображается как 10,40. <code>/health</code> и <code>/list</code> используют общие настройки и по-прежнему выводятся с одним знаком.</p>
+          <figure class="shot-fig"><img src="assets/5-4-override-result.png" alt="До переопределения красный create с 10,4, после жёлтый с 10,40" loading="lazy" /><figcaption>При одинаковом значении 10,4 изменились только цвет и подпись <code>/create</code>.</figcaption></figure>
+          <p>Если правило перестало срабатывать после изменения легенды, проверьте отображаемое имя поля в списке. Точное имя выбирает один названный ряд в нашем примере. Для группы полей Grafana поддерживает совпадение имён по регулярному выражению и выбор полей конкретного запроса.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Интерактив · данные, подпись и зона</h2>
+          <p>Выберите момент и меняйте настройки по одной. Верхнее число показывает долю HTTP 500 на <code>/create</code> в выбранном формате. Ниже строки показывают скорость для трёх маршрутов. Две засечки на каждой полосе отмечают действующие пороги на шкале 0–12. Числа рядом с полосами подписаны в ответах HTTP 500/с.</p>
+          <div class="scheme panel-scheme">
+            <div id="grafana-field-format-lab">
+              <style>
+                #grafana-field-format-lab { min-width: 0; display: grid; gap: .75em; }
+                #grafana-field-format-lab .format-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: .6em; }
+                #grafana-field-format-lab .format-controls label { display: grid; gap: .25em; min-width: 0; margin: 0; }
+                #grafana-field-format-lab p { margin: 0; }
+                #grafana-field-format-lab .format-readout { display: grid; gap: .55em; }
+                #grafana-field-format-lab .format-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .65em; }
+                #grafana-field-format-lab .format-rows li { margin: 0; }
+                #grafana-field-format-lab .format-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15em .7em; }
+                #grafana-field-format-lab .format-track { height: .66em; position: relative; margin: .22em 0; background: var(--muted); }
+                #grafana-field-format-lab .format-fill { display: block; height: 100%; background: var(--green); transition: width 150ms ease-out; }
+                #grafana-field-format-lab .format-fill[data-band="warn"] { background: var(--yellow); }
+                #grafana-field-format-lab .format-fill[data-band="high"] { background: var(--red); }
+                #grafana-field-format-lab .format-tick { position: absolute; inset-block: -.12em; width: 0; border-left: 1px solid var(--foreground); }
+                #grafana-field-format-lab .format-axis { display: flex; justify-content: space-between; }
+                @media (prefers-reduced-motion: reduce) { #grafana-field-format-lab .format-fill { transition: none; } }
+              </style>
+              <div class="format-controls">
+                <label class="form-label">Момент UTC
+                  <select class="form-select" data-time>
+                    <option value="rise">12:10:30 · рост</option><option value="peak" selected>12:12 · пик</option><option value="end">12:30 · после</option>
+                  </select>
+                </label>
+                <label class="form-label">Единица доли
+                  <select class="form-select" data-unit>
+                    <option value="raw">Без единицы</option><option value="fraction" selected>Percent (0.0–1.0)</option><option value="percent">Percent (0–100)</option>
+                  </select>
+                </label>
+                <label class="form-label">Пороги скорости
+                  <select class="form-select" data-mode>
+                    <option value="absolute">Absolute · 5 и 8</option><option value="percentage">Percentage · 50 и 80%</option>
+                  </select>
+                </label>
+              </div>
+              <label class="form-check"><input class="form-check-input" type="checkbox" data-override />
+                <span class="form-check-label">Свои пороги 8 и 12 и два знака только для /create</span>
+              </label>
+              <div class="format-readout" aria-live="polite">
+                <p>Доля HTTP 500 на <code>/create</code> · <strong class="tabular-nums" data-ratio></strong>
+                  <span class="text-small text-muted"> · исходное число <span data-raw></span></span></p>
+                <div>
+                  <div class="format-axis text-small"><span>0</span><span>12 HTTP 500/с</span></div>
+                  <ul class="format-rows">
+                    <li data-route="/create"><div class="format-label"><span>/create</span><span data-reading></span></div>
+                      <div class="format-track" aria-hidden="true"><span class="format-fill"></span><span class="format-tick"></span><span class="format-tick"></span></div>
+                      <p class="text-small text-muted" data-limits></p></li>
+                    <li data-route="/health"><div class="format-label"><span>/health</span><span data-reading></span></div>
+                      <div class="format-track" aria-hidden="true"><span class="format-fill"></span><span class="format-tick"></span><span class="format-tick"></span></div>
+                      <p class="text-small text-muted" data-limits></p></li>
+                    <li data-route="/list"><div class="format-label"><span>/list</span><span data-reading></span></div>
+                      <div class="format-track" aria-hidden="true"><span class="format-fill"></span><span class="format-tick"></span><span class="format-tick"></span></div>
+                      <p class="text-small text-muted" data-limits></p></li>
+                  </ul>
+                </div>
+              </div>
+              <script type="application/json" data-values>{"rise":{"values":{"/create":5.066666666666666,"/health":2.3999999999999995,"/list":2.3999999999999995},"total":52.26666666666666,"ratio":0.09693877551020409},"peak":{"values":{"/create":10.399999999999999,"/health":2.3999999999999995,"/list":2.3999999999999995},"total":57.599999999999994,"ratio":0.18055555555555555},"end":{"values":{"/create":2.3999999999999995,"/health":2.3999999999999995,"/list":2.3999999999999995},"total":50.133333333333326,"ratio":0.047872340425531915}}</script>
+              <script>
+                (() => {
+                  const root = document.getElementById('grafana-field-format-lab');
+                  const data = JSON.parse(root.querySelector('[data-values]').textContent);
+                  const time = root.querySelector('[data-time]');
+                  const unit = root.querySelector('[data-unit]');
+                  const mode = root.querySelector('[data-mode]');
+                  const override = root.querySelector('[data-override]');
+                  const rawFormat = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:6,maximumFractionDigits:6});
+                  const percentFormat = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:3,maximumFractionDigits:3});
+                  const speed = digits => new Intl.NumberFormat('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+                  const mark = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+                  const rows = [...root.querySelectorAll('[data-route]')];
+                  const byStep = {absolute:[5,8],percentage:[0.5*12,0.8*12]};
+                  const bandText = {base:'ниже порога',warn:'жёлтая зона',high:'красная зона'};
+                  function render() {
+                    const {values,ratio} = data[time.value];
+                    root.querySelector('[data-raw]').textContent = rawFormat.format(ratio);
+                    root.querySelector('[data-ratio]').textContent = unit.value === 'raw' ? rawFormat.format(ratio) :
+                      percentFormat.format(ratio * (unit.value === 'fraction' ? 100 : 1)) + '%';
+                    rows.forEach(row => {
+                      const route = row.dataset.route;
+                      const special = override.checked && route === '/create';
+                      const limits = special ? [8,12] : byStep[mode.value];
+                      const value = values[route];
+                      const band = value >= limits[1] ? 'high' : value >= limits[0] ? 'warn' : 'base';
+                      const fill = row.querySelector('.format-fill');
+                      fill.dataset.band = band;
+                      fill.style.width = (value/12*100) + '%';
+                      row.querySelector('[data-reading]').textContent = speed(special ? 2 : 1).format(value) + ' · ' + bandText[band];
+                      row.querySelectorAll('.format-tick').forEach((tick,i) => { tick.style.left = (limits[i]/12*100) + '%'; });
+                      row.querySelector('[data-limits]').textContent = (special ? 'Свои пороги ' : 'Пороги ') + limits.map(v=>mark.format(v)).join(' и ');
+                    });
+                  }
+                  function restore(snapshot) {
+                    const s = snapshot?.privateContent;
+                    if(s && Object.hasOwn(data,s.time) && ['raw','fraction','percent'].includes(s.unit) &&
+                          Object.hasOwn(byStep,s.mode) && typeof s.override === 'boolean') {
+                      time.value = s.time;
+                      unit.value = s.unit;
+                      mode.value = s.mode;
+                      override.checked = s.override;
+                    }
+                    render();
+                  }
+                  restore(window.openai?.widgetState);
+                  window.addEventListener('openai:set_globals', event=>restore(event.detail?.globals?.widgetState));
+                  root.addEventListener('change', () => {
+                    render();
+                    const state = {time:time.value,unit:unit.value,mode:mode.value,override:override.checked};
+                    window.openai?.setWidgetState?.({modelContent:state,privateContent:state})?.catch(()=>{});
+                  });
+                })();
+              </script>
+            </div>
+          </div>
+          <details class="more"><summary>Проверка 1 · причина расхождения в 100 раз</summary><p>В 12:12 переключите единицу с Percent (0.0–1.0) на Percent (0–100). Исходная доля 0,180556 сохраняется. Процентная подпись меняется с 18,056% на 0,181%.</p></details>
+          <details class="more"><summary>Проверка 2 · найти порог в единицах скорости</summary><p>Выберите 12:10:30 и переключите пороги с Absolute на Percentage. Границы 50% и 80% на шкале 0–12 соответствуют 6 и 9,6. Скорость 5,0667 попадает в зелёную зону.</p></details>
+          <details class="more"><summary>Проверка 3 · ограничить область переопределения</summary><p>В 12:12 с абсолютными порогами включите переопределение. Только <code>/create</code> меняет цвет с красного на жёлтый и отображается с двумя знаками.</p></details>
+          <p>Для повторения возьмите <a href="5-1-grafana-prometheus.html#s6">учебный архив OpenMetrics из 5.1</a>. Установите абсолютный период и последовательно сверяйте сырое значение, формат и правило цвета.</p>
+        </section>
+
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Глоссарий</h2>
+          <dl class="glossary">
+            <div class="gl"><dt>Unit и Decimals</dt><dd>Формат числа и число десятичных знаков на панели. <a href="#s2">Одна доля отображается тремя способами.</a></dd></div>
+            <div class="gl"><dt>Base и Threshold</dt><dd>Начальная зона и граница перехода к другой зоне. <a href="#s3">Абсолютные пороги 5 и 8 заданы в ответах HTTP 500/с.</a></dd></div>
+            <div class="gl"><dt>Percentage</dt><dd>Положение порога в процентах между Min и Max. <a href="#s4">50% шкалы 0–12 дают границу 6.</a></dd></div>
+            <div class="gl"><dt>Field override</dt><dd>Свойства для полей, подходящих под условие выбора. <a href="#s5">Правило Fields with name выделяет /create.</a></dd></div>
+          </dl>
+          <ul class="sources">
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/configure-standard-options/">Grafana · Standard options и единицы</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/configure-thresholds/">Grafana · Пороги и режимы</a></li>
+            <li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/configure-overrides/">Grafana · Переопределения полей</a></li>
+          </ul>
+        </section>
+        <div class="pager"><a href="5-3-grafana-panel-types.html">← 5.3 Типы панелей</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.5 Переменные дашборда →</span></div>
+        <div class="colophon"><span>Лекция 5.2 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>

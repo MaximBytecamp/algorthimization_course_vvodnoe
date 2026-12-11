@@ -24,6 +24,7 @@ tags:
 - [observability/lekcii/5-1-grafana-prometheus.html](../../../observability/lekcii/5-1-grafana-prometheus.html)
 - [observability/lekcii/5-2-grafana-time-series.html](../../../observability/lekcii/5-2-grafana-time-series.html)
 - [observability/lekcii/5-3-grafana-panel-types.html](../../../observability/lekcii/5-3-grafana-panel-types.html)
+- [observability/lekcii/5-4-grafana-field-options.html](../../../observability/lekcii/5-4-grafana-field-options.html)
 - [observability/lekcii/PLAN.md](../../../observability/lekcii/PLAN.md)
 - [observability/lekcii/1-1-posle-razvertyvaniya.html](../../../observability/lekcii/1-1-posle-razvertyvaniya.html)
 - [observability/lekcii/1-2-monitoring.html](../../../observability/lekcii/1-2-monitoring.html)
