@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4.8 Recording rules · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-48 .eyebrow a { color: inherit; }
+    .chapter-48 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-48 .scheme > figcaption { margin-top: 12px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-48 .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+    .chapter-48 .flow > div { min-width: 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--tint); }
+    .chapter-48 .flow b, .chapter-48 .flow code { display: block; overflow-wrap: anywhere; }
+    .chapter-48 .flow b { margin-bottom: 5px; }
+    .chapter-48 .scheme table { min-width: 0; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-48 #s6 .scheme table { width: 100%; }
+    .chapter-48 #s6 .scheme :is(th, td) { padding: 6px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-48 .scheme .text-small { font-size: 12px; }
+    .chapter-48 .rr-controls button { padding: 6px 9px; min-height: 44px; border: 1px solid var(--ink); background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+    .chapter-48 .rr-controls button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .chapter-48 .scheme .rr-controls, .chapter-48 .scheme output { font-size: 15px; }
+  </style>
+</head>
+<body class="chapter-48">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 4 · PromQL</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+          <p class="running__folio">Лекция 4.8</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">4.8</span>
+          <h1>Recording rules</h1>
+          <p class="lead">Как Prometheus по расписанию вычисляет выражение и сохраняет результат как метрику. На данных очередей сравним прямой запрос с сохранённым рядом, подключим правило и проверим его через <code>promtool</code>.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Исходные ряды</dt><dd>Очереди <code>api-a</code> и <code>api-b</code></dd></div>
+          <div><dt>Правило</dt><dd>Сумма размеров двух очередей</dd></div>
+          <div><dt>Интервал группы</dt><dd>2 минуты</dd></div>
+          <div><dt>Проверка</dt><dd>Prometheus и <code>promtool</code> 3.5.0</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>От запроса к сохранённому ряду</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Файл правила и подключение</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Результат между вычислениями</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Какие точки лежат в хранилище</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Лаборатория интервалов</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Проверка правила</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Когда применять и что проверять</a></li>
+            <li><a href="#s8"><span class="csec">§8</span>Практика и шпаргалка</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>От запроса к сохранённому ряду</h2>
+          <p class="about">Одну и ту же сумму могут запрашивать несколько панелей.</p>
+          <p>На панели дежурного показан размер очереди заказов. Сервис публикует отдельное значение для каждой реплики. В 12:29 UTC в одной очереди было 6 заданий, в другой было 5.</p>
+          <figure class="shot-fig"><img src="assets/4-8-raw.png" alt="Prometheus возвращает 6 заданий для api-a и 5 для api-b" loading="lazy" /><figcaption>Селектор <code>orders_queue_depth</code> возвращает два ряда с меткой <code>replica</code>.</figcaption></figure>
+          <p>Запрос <code>sum(orders_queue_depth)</code> складывает размеры очередей при каждом обращении к панели. Если эту сумму регулярно запрашивают несколько панелей, её можно вычислять по расписанию. <strong>Recording rule</strong> выполняет PromQL-выражение и сохраняет результат под новым именем. У полученного ряда появляются собственные отсчёты.</p>
+          <p>Сумма двух рядов требует мало вычислений. Тот же механизм применяют к запросам по тысячам рядов. Название, выражение и расписание задаются в файле правила.</p>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Файл правила и подключение</h2>
+          <p>В отчёте можно определить одну общую строку для всего сервиса. В YAML за неё отвечают <code>record</code> и <code>expr</code>. Поле <code>record</code> задаёт имя ряда, а <code>expr</code> содержит запрос. В группе <code>orders-queue</code> интервал 2m применяется ко всем её правилам.</p>
+          <figure class="code"><figcaption><span>YAML</span><span>queue.rules.yml</span></figcaption><pre><code>groups:
+  - name: orders-queue
+    interval: 2m
+    rules:
+      - record: service:orders_queue_depth:sum
+        expr: sum(orders_queue_depth)
+        labels:
+          service: orders</code></pre></figure>
+          <p>После <code>sum()</code> метка <code>replica</code> исчезает. Блок <code>labels</code> добавляет к результату <code>service="orders"</code>. Имя ряда отражает уровень агрегации, исходную метрику и операцию. Первое <code>service</code> в имени и метка <code>service="orders"</code> задаются двумя разными строками YAML.</p>
+          <figure class="code"><figcaption><span>YAML</span><span>Фрагмент prometheus.yml</span></figcaption><pre><code>rule_files:
+  - queue.rules.yml</code></pre></figure>
+          <p>После загрузки конфигурации группа появляется на странице <code>/rules</code>. В кадре видны имя группы, путь к файлу и её интервал. Если у группы пропущено поле <code>interval</code>, применяется <code>global.evaluation_interval</code>.</p>
+          <figure class="shot-fig"><img src="assets/4-8-rules.png" alt="Страница Rules с группой orders-queue, интервалом 2m и именем правила" loading="lazy" /><figcaption>Prometheus загрузил группу <code>orders-queue</code> из файла <code>queue.rules.yml</code>.</figcaption></figure>
+          <p>Загрузка файла задаёт расписание будущих вычислений. Между ними панель может читать последний сохранённый отсчёт.</p>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Результат между вычислениями</h2>
+          <p>В 12:28 UTC сумма очередей равнялась 15. После записи этого значения очередь сократилась. В 12:29 прямое выражение даёт 11. Селектор нового ряда возвращает 15. Ниже оба запроса выполнены на один момент.</p>
+          <figure class="shot-fig"><img src="assets/4-8-sum.png" alt="Прямой запрос sum в 12:29 возвращает 11" loading="lazy" /><figcaption><code>sum(orders_queue_depth)</code> в 12:29 даёт 11.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/4-8-saved.png" alt="Селектор результата правила в 12:29 возвращает 15 с меткой service orders" loading="lazy" /><figcaption><code>service:orders_queue_depth:sum</code> в 12:29 возвращает 15 с меткой <code>service="orders"</code>.</figcaption></figure>
+          <p>Instant-селектор возвращает последний доступный отсчёт в пределах допустимого возраста. У этого запроса время вычисления 12:29. Сам сохранённый отсчёт датирован 12:28:20,794. После очередного вычисления правила в ряду появится свежая сумма, если выражение вернёт результат.</p>
+          <p>Запрос <code>time() - timestamp(service:orders_queue_depth:sum)</code> вычитает время сохранённого отсчёта из времени запроса. Для чтения результата на панели применено округление до десятых.</p>
+          <figure class="shot-fig"><img src="assets/4-8-age.png" alt="Кадр Prometheus показывает возраст сохранённого отсчёта 39,2 секунды" loading="lazy" /><figcaption>Возраст точки в 12:29 равен примерно 39,2 секунды.</figcaption></figure>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Какие точки лежат в хранилище</h2>
+          <p>Частая перерисовка панели может несколько раз показать одно число из последнего сохранённого отсчёта. Чтобы перечислить записанные точки, к имени метрики добавляется окно <code>[10m]</code>. В ответе видны отдельные значения и их Unix timestamp.</p>
+          <figure class="shot-fig"><img src="assets/4-8-history.png" alt="Пять сохранённых отсчётов 5, 8, 11, 15 и 15" loading="lazy" /><figcaption>В истории пять записей. Соседние timestamps отличаются на 120 секунд.</figcaption></figure>
+          <p>Для кадра прошлые точки рассчитаны через <code>promtool tsdb create-blocks-from rules</code> на данных лекции 4.7. Такая отдельная операция называется backfill. При обычном подключении правила запись начинается с последующих вычислений. Сетка группы в стенде сдвинута относительно начала минуты, поэтому в истории видны дробные секунды.</p>
+          <p>В исходных рядах пик 20 был в 12:27. В двухминутную сетку сохранённых отсчётов эта минута не попала. Интервал группы определяет, с какой детализацией результат остаётся в истории.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Лаборатория интервалов</h2>
+          <p>Здесь правило стартует ровно в 12:20. Ячейки содержат суммы из исходных рядов. Переключатель меняет расписание, а ползунок задаёт момент чтения. В 12:29 при интервале 2 минуты панель берёт последнее сохранённое значение из 12:28.</p>
+          <div class="scheme">
+            <div id="recording-rules-lab">
+              <style>
+                #recording-rules-lab { display: grid; gap: .75em; }
+                #recording-rules-lab .rr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+                #recording-rules-lab label { display: grid; gap: .25em; }
+                #recording-rules-lab input { width: 100%; margin-inline: 0; }
+                #recording-rules-lab table { width: 100%; table-layout: fixed; }
+                #recording-rules-lab td, #recording-rules-lab th { padding: .35em 0; text-align: center; }
+                #recording-rules-lab .rr-current { background: var(--accent, var(--light)); color: var(--accent-foreground, var(--ink)); }
+                #recording-rules-lab .rr-saved { box-shadow: inset 0 -2px var(--viz-series-1, var(--blue)); }
+                #recording-rules-lab output { display: block; }
+              </style>
+              <div class="rr-controls" role="group" aria-label="Интервал группы">
+                <span>Интервал записи</span>
+                <button class="btn" type="button" data-step="1" aria-pressed="false">1 мин</button>
+                <button class="btn" type="button" data-step="2" aria-pressed="true">2 мин</button>
+                <button class="btn" type="button" data-step="4" aria-pressed="false">4 мин</button>
+              </div>
+              <label class="form-label">
+                <span>Время запроса <strong data-time>12:29</strong> UTC</span>
+                <input class="form-range" type="range" min="0" max="9" value="9" />
+              </label>
+              <div><span class="text-small">Минуты после 12:00 UTC</span>
+                <table class="table table-sm tabular-nums" aria-label="Сумма двух очередей по минутам">
+                  <thead><tr data-minutes></tr></thead>
+                  <tbody><tr data-totals></tr></tbody>
+                </table>
+                <span class="text-small">Подчёркнут последний отсчёт правила. Фон отмечает время запроса.</span>
+              </div>
+              <output aria-live="polite" data-result></output>
+              <script>
+                (() => {
+                  const root = document.getElementById('recording-rules-lab');
+                  const totals = [5, 7, 8, 8, 11, 14, 15, 20, 15, 11];
+                  const slider = root.querySelector('input');
+                  const buttons = [...root.querySelectorAll('button[data-step]')];
+                  const ticks = root.querySelector('[data-minutes]');
+                  const values = root.querySelector('[data-totals]');
+                  const time = (index) => '12:' + (20 + index);
+                  let step = 2;
+                  totals.forEach((value, index) => {
+                    const tick = document.createElement('th');
+                    tick.scope = 'col';
+                    tick.textContent = 20 + index;
+                    ticks.append(tick);
+                    const cell = document.createElement('td');
+                    cell.textContent = value;
+                    values.append(cell);
+                  });
+                  function render() {
+                    const now = slider.valueAsNumber;
+                    const last = now - now % step;
+                    root.querySelector('[data-time]').textContent = time(now);
+                    slider.setAttribute('aria-valuetext', time(now) + ' UTC');
+                    root.querySelector('[data-result]').textContent =
+                      'Прямой запрос · ' + totals[now] + ' | Сохранено · ' + totals[last] + ' в ' + time(last);
+                    [...values.children].forEach((cell, index) => {
+                      cell.classList.toggle('rr-current', index === now);
+                      cell.classList.toggle('rr-saved', index === last);
+                    });
+                    buttons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === step)));
+                  }
+                  buttons.forEach((button) => button.addEventListener('click', () => {
+                    step = Number(button.dataset.step);
+                    render();
+                  }));
+                  slider.addEventListener('input', render);
+                  render();
+                })();
+              </script>
+            </div>
+          </div>
+          <p>Переведите шкалу на 12:27. При интервале 2 минуты сохранится 15 из 12:26. При интервале 4 минуты сохранится 11 из 12:24. Интервал 1 минута позволяет записать пик 20. Модель предполагает наличие исходных данных на каждом шаге и успешные вычисления.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Проверка правила</h2>
+          <p>При проверке отчёта сначала проверяют форму файла, затем числа. <code>promtool check rules</code> разбирает YAML и выражение. <code>promtool test rules</code> подставляет тестовые ряды и сравнивает результат с ожидаемыми значениями.</p>
+          <figure class="code"><figcaption><span>Терминал</span><span>Две проверки файла</span></figcaption><pre><code>promtool check rules queue.rules.yml
+promtool test rules queue.test.yml</code></pre></figure>
+          <p>Тест воспроизводит отрезок начиная с 12:20, считая его нулевой минутой. Исходные данные идут раз в минуту, а вычисления правила идут с шагом две минуты. Таблица показывает, какие значения проверяются.</p>
+          <figure class="scheme">
+            <table>
+              <thead><tr><th scope="col">От начала</th><th scope="col">Проверка</th><th scope="col">Заданий</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">8m</th><td>Сохранённый ряд</td><td>15</td></tr>
+                <tr><th scope="row">9m</th><td>Сохранённый ряд</td><td>15</td></tr>
+                <tr><th scope="row">9m</th><td>Прямая сумма</td><td>11</td></tr>
+                <tr><th scope="row">10m</th><td>Сохранённый ряд</td><td>9</td></tr>
+              </tbody>
+            </table>
+            <figcaption class="scheme__note">Четыре проверки значений и наборов меток. Обе команды завершаются с <code>SUCCESS</code>.</figcaption>
+          </figure>
+          <p><a href="assets/4-8-queue.rules.yml" download="queue.rules.yml">Скачать файл правила</a> · <a href="assets/4-8-queue.test.yml" download="queue.test.yml">Скачать файл теста</a>. Сохраните оба рядом друг с другом под именами из команд.</p>
+        </section>
+
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Когда применять и что проверять</h2>
+          <p>Правило окупается, когда один результат часто используется в панелях, других правилах или алертах. Вычисление переносится на расписание. За это хранилище принимает новые отсчёты, а запрос к сохранённому ряду получает свежесть, ограниченную временем последней успешной записи.</p>
+          <p>Перед записью нужно выбрать метки, по которым потом будут фильтроваться данные. В примере доступен итог по сервису. Разрез по репликам можно получить из исходной метрики или записать отдельным правилом с <code>sum by (replica) (...)</code>, если в каждой реплике несколько исходных рядов.</p>
+          <figure class="scheme">
+            <div class="flow">
+              <div><b>Исходные ряды</b><code>api-a · 6</code><code>api-b · 5</code></div>
+              <div><b>Итог при вычислении в 12:29</b><code>service="orders" · 11</code></div>
+              <div><b>Фильтр по реплике</b><code>orders_queue_depth{replica="api-a"}</code></div>
+            </div>
+            <figcaption class="scheme__note">Агрегация хранит общий итог. Для фильтра по реплике нужна метка исходного ряда.</figcaption>
+          </figure>
+          <p>На странице правил сверьте имя группы, интервал и статус последнего вычисления. Статус <code>OK</code> означает, что вычисление завершилось без ошибки. Если ряд пуст, запустите <code>expr</code> для того же момента. Выражение с пустым результатом пропускает запись числового отсчёта. Если вычисление группы ещё идёт к началу следующего цикла, этот цикл пропускается.</p>
+        </section>
+
+        <section class="part" id="s8">
+          <h2><span class="sec">§8</span>Практика и шпаргалка</h2>
+          <h3>Смена расписания</h3>
+          <p>В модели выставьте 12:27. Найдите прямой результат и сохранённый результат для интервалов 2 и 4 минуты.</p>
+          <details><summary>Проверка</summary><p>Прямой результат 20. При 2m записано 15 в 12:26, при 4m записано 11 в 12:24.</p></details>
+          <h3>Смена метки</h3>
+          <p>Замените <code>service: orders</code> на <code>service: warehouse</code> и запустите тест. Какие ожидаемые результаты нужно изменить?</p>
+          <details><summary>Проверка</summary><p>Обновите метку в трёх проверках сохранённого ряда. В проверке прямой суммы набор меток остаётся пустым.</p></details>
+          <h3>Размер очереди и счётчик</h3>
+          <p>Как изменится выражение, если записывается число завершённых запросов в секунду по счётчику <code>orders_http_requests_total</code>?</p>
+          <details><summary>Проверка</summary><p><code>sum(rate(orders_http_requests_total[5m]))</code>. Сначала рассчитывается скорость по каждому счётчику, затем складываются скорости. Интервал группы задаётся независимо от окна <code>[5m]</code>.</p></details>
+          <div class="cheat">
+            <div><b>Recording rule</b><code>record</code><p>Имя сохраняемого ряда.</p></div>
+            <div><b>Выражение</b><code>expr: sum(orders_queue_depth)</code><p>Вычисляется при запуске группы.</p></div>
+            <div><b>Интервал группы</b><code>interval: 2m</code><p>Период запуска вычислений.</p></div>
+            <div><b>Возраст отсчёта</b><code>time() - timestamp(service:orders_queue_depth:sum)</code><p>Время между последней доступной записью и запросом.</p></div>
+          </div>
+          <ul class="sources">
+            <li><a href="https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/">Prometheus · Defining recording rules</a></li>
+            <li><a href="https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/">Prometheus · Unit testing for rules</a></li>
+            <li><a href="4-7-vremya-v-promql.html">Лекция 4.7 · Время в PromQL</a></li>
+          </ul>
+        </section>
+        <div class="pager"><a href="4-7-vremya-v-promql.html">← 4.7 Время в PromQL</a><a href="index.html">К оглавлению</a><span class="pager__soon">4.9 Медленные запросы →</span></div>
+        <div class="colophon"><span>Лекция 4.8 · PromQL</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>

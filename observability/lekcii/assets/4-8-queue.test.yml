@@ -1,0 +1,31 @@
+rule_files:
+  - queue.rules.yml
+evaluation_interval: 2m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'orders_queue_depth{replica="api-a"}'
+        values: '3 4 4 5 6 8 7 10 9 6 5'
+      - series: 'orders_queue_depth{replica="api-b"}'
+        values: '2 3 4 3 5 6 8 10 6 5 4'
+    promql_expr_test:
+      - expr: service:orders_queue_depth:sum
+        eval_time: 8m
+        exp_samples:
+          - labels: 'service:orders_queue_depth:sum{service="orders"}'
+            value: 15
+      - expr: service:orders_queue_depth:sum
+        eval_time: 9m
+        exp_samples:
+          - labels: 'service:orders_queue_depth:sum{service="orders"}'
+            value: 15
+      - expr: sum(orders_queue_depth)
+        eval_time: 9m
+        exp_samples:
+          - labels: '{}'
+            value: 11
+      - expr: service:orders_queue_depth:sum
+        eval_time: 10m
+        exp_samples:
+          - labels: 'service:orders_queue_depth:sum{service="orders"}'
+            value: 9
