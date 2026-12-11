@@ -21,6 +21,7 @@ tags:
 - [observability/lekcii/4-7-vremya-v-promql.html](../../../observability/lekcii/4-7-vremya-v-promql.html)
 - [observability/lekcii/4-8-recording-rules.html](../../../observability/lekcii/4-8-recording-rules.html)
 - [observability/lekcii/4-9-medlennye-zaprosy.html](../../../observability/lekcii/4-9-medlennye-zaprosy.html)
+- [observability/lekcii/5-1-grafana-prometheus.html](../../../observability/lekcii/5-1-grafana-prometheus.html)
 - [observability/lekcii/PLAN.md](../../../observability/lekcii/PLAN.md)
 - [observability/lekcii/1-1-posle-razvertyvaniya.html](../../../observability/lekcii/1-1-posle-razvertyvaniya.html)
 - [observability/lekcii/1-2-monitoring.html](../../../observability/lekcii/1-2-monitoring.html)
