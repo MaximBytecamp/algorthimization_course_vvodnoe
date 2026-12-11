@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4.9 Медленные запросы в PromQL · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-49 .eyebrow a { color: inherit; }
+    .chapter-49 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-49 .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin: 0; }
+    .chapter-49 .flow > div { min-width: 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--tint); }
+    .chapter-49 .flow dt { font-weight: 700; margin-bottom: 5px; overflow-wrap: anywhere; }
+    .chapter-49 .flow dd { margin: 0; }
+    .chapter-49 .flow dd + dd { margin-top: 6px; }
+    .chapter-49 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-49 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-49 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-49 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-49 .cost-scheme { --muted: var(--tint); --muted-foreground: var(--ink-soft); --viz-series-1: var(--blue); }
+    .chapter-49 .cost-scheme select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff; color: var(--ink); font: inherit; border: 1px solid var(--ink-soft); }
+    .chapter-49 .cost-scheme .cost-query { background: var(--tint); padding: 8px; }
+    .chapter-49 .cost-scheme .cost-result { font-size: 15px; }
+    .chapter-49 #s6 .more { margin-block: 12px; }
+  </style>
+</head>
+<body class="chapter-49">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 4 · PromQL</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 4 · PromQL</p>
+          <p class="running__folio">Лекция 4.9</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">4.9</span>
+          <h1>Медленные запросы в PromQL</h1>
+          <p class="lead">Почему за одной линией графика могут стоять сотни рядов и миллионы отсчётов. Разберём параметры запроса, диагностику по статистике Prometheus и ошибки, которые меняют результат.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Метрика</dt><dd><code>http_requests_total</code></dd></div>
+          <div><dt>Учебные данные</dt><dd>480 рядов, 5 сервисов, 2 среды</dd></div>
+          <div><dt>Интервал сбора</dt><dd>15 секунд</dd></div>
+          <div><dt>Стенд</dt><dd>Prometheus 3.5.0</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>Сколько рядов читает запрос</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Период, шаг и окно</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Интерактив · параметры панели</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Статистика, таймаут и лимит отсчётов</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Две ошибки, которые меняют результат</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Проверьте себя</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Порядок проверки</a></li>
+          </ol>
+        </nav>
+
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>Сколько рядов читает запрос</h2>
+          <p>Панель должна показывать число HTTP-запросов в секунду для сервиса <code>orders</code> в production. На стенде счётчик <code>http_requests_total</code> хранится отдельно для каждого сочетания сервиса, среды, реплики, маршрута и кода ответа. У одного сервиса в одной среде получается <strong>8 × 3 × 2 = 48 рядов</strong>. Всего таких пар сервис–среда десять.</p>
+          <p>Для первичной проверки запустим <code>count()</code> как мгновенный запрос на вкладке <strong>Table</strong>. Функция считает ряды, у которых к выбранному времени есть доступное значение.</p>
+          <figure class="shot-fig"><img src="assets/4-9-all.png" alt="Вкладка Table, count(http_requests_total) возвращает 480" loading="lazy" /><figcaption>Без фильтра <code>count(http_requests_total)</code> показывает 480 рядов в 12:30 UTC.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/4-9-orders.png" alt="Вкладка Table, count с фильтром orders и prod возвращает 48" loading="lazy" /><figcaption>Фильтр <code>env="prod",service="orders"</code> оставляет 48 рядов. Все реплики, маршруты и коды ответа сервиса по-прежнему входят в выборку.</figcaption></figure>
+          <figure class="code"><figcaption><span>PromQL</span><span>Запрос панели</span></figcaption><pre><code>sum(rate(http_requests_total{env="prod",service="orders"}[5m]))</code></pre></figure>
+          <p><code>rate()</code> вычисляет скорость отдельно для каждого выбранного счётчика. Затем <code>sum()</code> складывает 48 скоростей. На графике будет одна линия. Запрос по всему стенду тоже даёт одну линию. Её значение складывается из скоростей всех 480 рядов.</p>
+          <details class="simple more">
+            <summary>По-простому · отбор перед подсчётом</summary>
+            <p>Чтобы узнать выручку одного магазина, бухгалтер отбирает его чеки и складывает суммы. Строка «Итого» занимает одно место в отчёте при любом числе чеков. В запросе магазин выбирает селектор, чеки соответствуют входным рядам, а строку «Итого» даёт <code>sum()</code>.</p>
+          </details>
+          <p>Выбор рядов задаёт объём вычислений для одного момента. Для графика те же вычисления повторяются по сетке времени.</p>
+        </section>
+
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Период, шаг и окно</h2>
+          <p>График похож на таблицу с одной строкой на каждый момент расчёта. Период определяет, где таблица начинается и заканчивается, шаг — как часто добавляется строка, окно — сколько предшествующих данных участвует в расчёте для строки.</p>
+          <div class="scheme">
+            <dl class="flow">
+              <div><dt>Период графика</dt><dd>11:30–12:30 UTC</dd><dd>Обе границы включены, когда конец попадает на сетку.</dd></div>
+              <div><dt>Шаг <code>step=15s</code></dt><dd>11:30:00, 11:30:15, …, 12:30:00</dd><dd>За час получается 241 точка.</dd></div>
+              <div><dt>Окно <code>[5m]</code></dt><dd>(11:25:00, 11:30:00]</dd><dd>Окно первой точки. Левая граница исключена.</dd></div>
+            </dl>
+          </div>
+          <p>Сбор идёт раз в 15 секунд, поэтому в пятиминутном окне 20 отсчётов на ряд. При шаге 15 секунд соседние окна перекрываются на 19 отсчётов. Статистика <code>totalQueryableSamples</code> считает отсчёт в каждом окне, в которое он попал.</p>
+          <div class="scheme">
+            <table>
+              <caption>Один час и окно 5 минут на стенде</caption>
+              <thead><tr><th scope="col">Выборка</th><th scope="col">Рядов</th><th scope="col">Шаг</th><th scope="col">Точек</th><th scope="col">Отсчётов по окнам</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Все сервисы</th><td>480</td><td>15 с</td><td>241</td><td>2 313 600</td></tr>
+                <tr><th scope="row">Orders в prod</th><td>48</td><td>15 с</td><td>241</td><td>231 360</td></tr>
+                <tr><th scope="row">Orders в prod</th><td>48</td><td>60 с</td><td>61</td><td>58 560</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Последняя строка получается умножением <strong>48 × 61 × 20</strong>. Такой расчёт работает для этих данных с регулярным сбором и без пропусков. Повторный учёт отсчётов в перекрывающихся окнах входит в статистику. Число физических чтений с диска зависит от работы движка и хранилища.</p>
+        </section>
+
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Интерактив · параметры панели</h2>
+          <p>В исходном запросе выбраны все сервисы, час истории, шаг 15 секунд и окно 5 минут. Поменяйте выборку на <strong>Orders в production</strong> и затем увеличьте шаг до минуты. Сравните два изменения по отдельности. Полосы показывают отсчёты, учтённые в окнах. Под ними указаны число входных рядов, число точек на выходе и максимальное значение среди этих точек.</p>
+          <div class="scheme cost-scheme">
+            <div id="promql-query-lab">
+              <style>
+                #promql-query-lab { min-width: 0; display: grid; gap: calc(var(--font-size-base, 16px) * .8); }
+                #promql-query-lab .cost-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: .55em 1em; }
+                #promql-query-lab .cost-controls label { display: grid; gap: .25em; min-width: 0; margin: 0; }
+                #promql-query-lab .cost-query { margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+                #promql-query-lab .cost-bars { display: grid; gap: .55em; }
+                #promql-query-lab .cost-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15em 1em; }
+                #promql-query-lab .cost-track { height: .55em; background: var(--muted); margin-top: .2em; }
+                #promql-query-lab .cost-fill { display: block; height: 100%; background: var(--viz-series-1); width: 100%; }
+                #promql-query-lab .cost-base .cost-fill { background: var(--muted-foreground); }
+                #promql-query-lab .cost-caption, #promql-query-lab .cost-result { margin: 0; }
+              </style>
+              <div class="cost-controls">
+                <label class="form-label">Ряды
+                  <select class="form-select" data-field="scope">
+                    <option value="0">Все сервисы и среды</option>
+                    <option value="1">Orders в production</option>
+                    <option value="2">Orders /create, HTTP 500</option>
+                  </select>
+                </label>
+                <label class="form-label">Период графика
+                  <select class="form-select" data-field="range">
+                    <option value="15">15 минут</option><option value="60" selected>1 час</option><option value="120">2 часа</option>
+                  </select>
+                </label>
+                <label class="form-label">Шаг графика
+                  <select class="form-select" data-field="step">
+                    <option value="15">15 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option>
+                  </select>
+                </label>
+                <label class="form-label">Окно rate()
+                  <select class="form-select" data-field="window">
+                    <option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option>
+                  </select>
+                </label>
+              </div>
+              <pre class="cost-query"><code data-query>sum(rate(http_requests_total[5m]))</code></pre>
+              <p class="cost-caption">Отсчёты во всех окнах запроса</p>
+              <div class="cost-bars tabular-nums" aria-label="Сравнение с исходным запросом">
+                <div class="cost-base">
+                  <div class="cost-label"><span>Исходно · все ряды, 1 ч, шаг 15 с, окно 5 мин</span><span>2 313 600</span></div>
+                  <div class="cost-track" aria-hidden="true"><span class="cost-fill" data-base></span></div>
+                </div>
+                <div>
+                  <div class="cost-label"><span>Текущий запрос</span><span data-cost>2 313 600</span></div>
+                  <div class="cost-track" aria-hidden="true"><span class="cost-fill" data-fill></span></div>
+                </div>
+              </div>
+              <p class="cost-result tabular-nums" aria-live="polite" data-result>480 рядов на входе · 241 точка · пик 1 504 запроса/с</p>
+              <script type="application/json" data-measurements>{"0,15,15,1":[117120,61,1503.9999999999998],"0,15,15,5":[585600,61,1503.9999999999998],"0,15,15,15":[1756800,61,1504],"0,15,60,1":[30720,16,1503.9999999999998],"0,15,60,5":[153600,16,1503.9999999999998],"0,15,60,15":[460800,16,1504],"0,15,300,1":[7680,4,1503.9999999999998],"0,15,300,5":[38400,4,1503.9999999999998],"0,15,300,15":[115200,4,1504],"0,60,15,1":[462720,241,1503.9999999999998],"0,60,15,5":[2313600,241,1503.9999999999998],"0,60,15,15":[6940800,241,1504],"0,60,60,1":[117120,61,1503.9999999999998],"0,60,60,5":[585600,61,1503.9999999999998],"0,60,60,15":[1756800,61,1504],"0,60,300,1":[24960,13,1503.9999999999998],"0,60,300,5":[124800,13,1503.9999999999998],"0,60,300,15":[374400,13,1504],"0,120,15,1":[923520,481,1503.9999999999998],"0,120,15,5":[4617600,481,1503.9999999999998],"0,120,15,15":[13852800,481,1504],"0,120,60,1":[232320,121,1503.9999999999998],"0,120,60,5":[1161600,121,1503.9999999999998],"0,120,60,15":[3484800,121,1504],"0,120,300,1":[48000,25,1503.9999999999998],"0,120,300,5":[240000,25,1503.9999999999998],"0,120,300,15":[720000,25,1504],"1,15,15,1":[11712,61,150.39999999999998],"1,15,15,5":[58560,61,152.25263157894736],"1,15,15,15":[175680,61,150.99661016949153],"1,15,60,1":[3072,16,150.39999999999998],"1,15,60,5":[15360,16,152.25263157894736],"1,15,60,15":[46080,16,150.99661016949153],"1,15,300,1":[768,4,150.39999999999998],"1,15,300,5":[3840,4,152.25263157894736],"1,15,300,15":[11520,4,150.99661016949153],"1,60,15,1":[46272,241,156.79999999999998],"1,60,15,5":[231360,241,152.25263157894736],"1,60,15,15":[694080,241,150.99661016949153],"1,60,60,1":[11712,61,156.79999999999998],"1,60,60,5":[58560,61,152.25263157894736],"1,60,60,15":[175680,61,150.99661016949153],"1,60,300,1":[2496,13,150.39999999999998],"1,60,300,5":[12480,13,152.25263157894736],"1,60,300,15":[37440,13,150.99661016949153],"1,120,15,1":[92352,481,156.79999999999998],"1,120,15,5":[461760,481,152.25263157894736],"1,120,15,15":[1385280,481,150.99661016949153],"1,120,60,1":[23232,121,156.79999999999998],"1,120,60,5":[116160,121,152.25263157894736],"1,120,60,15":[348480,121,150.99661016949153],"1,120,300,1":[4800,25,150.39999999999998],"1,120,300,5":[24000,25,152.25263157894736],"1,120,300,15":[72000,25,150.99661016949153],"2,15,15,1":[1952,61,2.3999999999999995],"2,15,15,5":[9760,61,5.768421052631578],"2,15,15,15":[29280,61,3.4847457627118645],"2,15,60,1":[512,16,2.3999999999999995],"2,15,60,5":[2560,16,5.768421052631578],"2,15,60,15":[7680,16,3.4847457627118645],"2,15,300,1":[128,4,2.3999999999999995],"2,15,300,5":[640,4,5.768421052631578],"2,15,300,15":[1920,4,3.4847457627118645],"2,60,15,1":[7712,241,10.399999999999999],"2,60,15,5":[38560,241,5.768421052631578],"2,60,15,15":[115680,241,3.4847457627118645],"2,60,60,1":[1952,61,10.399999999999999],"2,60,60,5":[9760,61,5.768421052631578],"2,60,60,15":[29280,61,3.4847457627118645],"2,60,300,1":[416,13,2.3999999999999995],"2,60,300,5":[2080,13,5.768421052631578],"2,60,300,15":[6240,13,3.4847457627118645],"2,120,15,1":[15392,481,10.399999999999999],"2,120,15,5":[76960,481,5.768421052631578],"2,120,15,15":[230880,481,3.4847457627118645],"2,120,60,1":[3872,121,10.399999999999999],"2,120,60,5":[19360,121,5.768421052631578],"2,120,60,15":[58080,121,3.4847457627118645],"2,120,300,1":[800,25,2.3999999999999995],"2,120,300,5":[4000,25,5.768421052631578],"2,120,300,15":[12000,25,3.4847457627118645]}</script>
+              <script>
+                (() => {
+                  const root = document.getElementById('promql-query-lab');
+                  const fields = Object.fromEntries([...root.querySelectorAll('[data-field]')].map(field => [field.dataset.field, field]));
+                  const data = JSON.parse(root.querySelector('[data-measurements]').textContent);
+                  const selectors = ['', '{env="prod",service="orders"}', '{env="prod",service="orders",route="/create",status="500"}'];
+                  const series = [480, 48, 8];
+                  const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+                  const base = data['0,60,15,5'][0];
+                  const query = root.querySelector('[data-query]');
+                  const cost = root.querySelector('[data-cost]');
+                  const fill = root.querySelector('[data-fill]');
+                  const baseFill = root.querySelector('[data-base]');
+                  const result = root.querySelector('[data-result]');
+                  function render() {
+                    const { scope, range, step, window: windowMinutes } = Object.fromEntries(
+                      Object.entries(fields).map(([field, input]) => [field, input.value])
+                    );
+                    const [samples, points, peak] = data[[scope, range, step, windowMinutes]];
+                    const scale = Math.max(samples, base);
+                    query.textContent = 'sum(rate(http_requests_total' + selectors[scope] + '[' + windowMinutes + 'm]))';
+                    cost.textContent = format.format(samples);
+                    fill.style.width = (100 * samples / scale) + '%';
+                    baseFill.style.width = (100 * base / scale) + '%';
+                    result.textContent = 'Рядов на входе — ' + series[scope] + ' · Точек — ' + points +
+                      ' · Пик — ' + format.format(peak) + ' запр./с';
+                    return { scope, range, step, window: windowMinutes };
+                  }
+                  function restore(snapshot) {
+                    for (const [field, input] of Object.entries(fields)) {
+                      const value = snapshot?.privateContent?.[field];
+                      if ([...input.options].some(option => option.value === value)) input.value = value;
+                    }
+                    render();
+                  }
+                  restore(window.openai?.widgetState);
+                  window.addEventListener('openai:set_globals', event => restore(event.detail?.globals?.widgetState));
+                  root.addEventListener('change', () => {
+                    const selection = render();
+                    window.openai?.setWidgetState?.({ modelContent: { selection, query: query.textContent, samples: cost.textContent }, privateContent: selection })?.catch(() => {});
+                  });
+                })();
+              </script>
+            </div>
+          </div>
+          <p>Каждое из 81 сочетания выполнено на стенде Prometheus 3.5.0. Конец периода закреплён на 12:30 UTC. Показатель «Пик» относится к выбранной выборке: при переключении на <code>HTTP 500</code> считаются только ответы с ошибкой.</p>
+          <h3>Короткий всплеск на <code>/create</code></h3>
+          <p>Выберите <strong>Orders /create, HTTP 500</strong>, период 1 час, окно 1 минута. На шаге 15 секунд вычисленные точки захватывают рост до <strong>10,4 запроса/с</strong>. При шаге 5 минут ближайшие расчёты приходятся на 12:10 и 12:15 UTC. К 12:15 всплеск уже вышел из минутного окна, и на графике остаётся максимум <strong>2,4 запроса/с</strong>.</p>
+          <p>Два кадра сравнивают другое изменение. У графиков одинаковый период в 30 минут и одна настройка разрешения. Меняется только окно <code>rate()</code>. Пять минут усредняют всплеск с соседними значениями, поэтому он становится шире и ниже.</p>
+          <figure class="shot-fig"><img src="assets/4-9-graph-fast.png" alt="График ошибок orders /create, минутное окно rate, пик около 10,4 запроса в секунду" loading="lazy" /><figcaption>Окно <code>[1m]</code>. Видно короткое плато чуть выше 10 запросов/с.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/4-9-graph-smooth.png" alt="Тот же график ошибок с пятиминутным окном rate, пик около 5,8 запроса в секунду" loading="lazy" /><figcaption>Окно <code>[5m]</code>. На оси Y максимум линии около 5,8 запроса/с, хотя шкала снова подстроилась под данные.</figcaption></figure>
+          <p>Для обзора за долгий период можно брать редкие точки. При разборе краткого инцидента пригодятся короткий период с мелким шагом и окно, подходящее для частоты сбора.</p>
+        </section>
+
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Статистика, таймаут и лимит отсчётов</h2>
+          <p>Время загрузки всей панели складывается из нескольких ожиданий. Чтобы проверить Prometheus отдельно, повторите запрос с тем же периодом и шагом через <code>/api/v1/query_range</code>, добавив <code>stats=all</code>. Даты в команде соответствуют третьей строке таблицы.</p>
+          <figure class="code"><figcaption><span>Shell</span><span>Запрос к локальному Prometheus</span></figcaption><pre><code>curl -sG 'http://localhost:9090/api/v1/query_range' \
+  --data-urlencode 'query=sum(rate(http_requests_total{env="prod",service="orders"}[5m]))' \
+  --data-urlencode 'start=2026-12-11T11:30:00Z' \
+  --data-urlencode 'end=2026-12-11T12:30:00Z' \
+  -d 'step=60&amp;stats=all' | jq '.data.stats'</code></pre></figure>
+          <p><code>-G</code> передаёт параметры в GET-запросе, а <code>jq</code> показывает только статистику ответа. В ней есть длительности в секундах и счётчики работы с отсчётами. Для частых медленных запросов те же параметры и времена можно собирать в журнал запросов. Путь задаётся через <code>global.query_log_file</code> в конфигурации Prometheus.</p>
+          <div class="scheme">
+            <dl class="flow">
+              <div><dt><code>execQueueTime</code></dt><dd>Время ожидания слота выполнения. При большом значении проверьте, какие панели и правила запускаются одновременно.</dd></div>
+              <div><dt><code>innerEvalTime</code></dt><dd>Время вычисления выражения. Сравните запросы с разным числом рядов при одинаковой сетке времени.</dd></div>
+              <div><dt><code>peakSamples</code></dt><dd>Максимум отсчётов, учтённых движком одновременно при выполнении. Сумма отсчётов по всем окнам может быть выше.</dd></div>
+            </dl>
+          </div>
+          <p><code>--query.timeout</code> ограничивает длительность запроса. Для ошибки про слишком большое число отсчётов действует отдельный лимит <code>--query.max-samples</code>. На стенде с лимитом 30 000 исходный запрос падает. Нужной панели хватает фильтра по сервису и среде. При одинаковом шаге 15 секунд фильтр даёт <code>peakSamples=11588</code> и запрос завершается успешно.</p>
+          <figure class="shot-fig"><img src="assets/4-9-sample-limit.png" alt="Prometheus отклоняет широкий запрос с сообщением о слишком большом числе загружаемых отсчётов" loading="lazy" /><figcaption>На вкладке Graph широкий запрос завершился ошибкой <code>too many samples</code>. Здесь интерфейс сам выбрал шаг при построении графика. Проверку с фиксированным шагом 15 секунд выполнили через API.</figcaption></figure>
+          <p>Если нужная панель всё ещё регулярно выполняет одно тяжёлое выражение, проверьте, подходит ли <a href="4-8-recording-rules.html">recording rule из лекции 4.8</a>. Оно вычисляет результат по расписанию и хранит его отдельным рядом. У панели остаётся частота сохранённых точек правила, а у Prometheus появляется периодический запуск выражения.</p>
+        </section>
+
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Две ошибки, которые меняют результат</h2>
+          <h3>Окно совпало с интервалом сбора</h3>
+          <p>Для расчёта скорости нужны хотя бы два отсчёта одного счётчика. В точке 12:30:00 окно <code>[15s]</code> исключает отсчёт в 12:29:45 и оставляет только отсчёт в 12:30:00. На этом стенде результат запроса пуст. На реальном сборе запас окна также помогает пережить запоздавший или пропущенный отсчёт.</p>
+          <figure class="shot-fig"><img src="assets/4-9-no-data.png" alt="Запрос sum rate по окну 15 секунд возвращает No data" loading="lazy" /><figcaption>Окно <code>[15s]</code> при сборе раз в 15 секунд. В выбранный момент Prometheus показывает <strong>No data</strong>.</figcaption></figure>
+          <figure class="shot-fig"><img src="assets/4-9-five-minutes.png" alt="Запрос с окном 5 минут возвращает около 150,4 запроса в секунду" loading="lazy" /><figcaption>У того же селектора окно <code>[5m]</code> содержит 20 отсчётов на ряд. Общая скорость в 12:30 около <strong>150,4 запроса/с</strong>.</figcaption></figure>
+          <h3>Сумма скрыла сброс счётчика</h3>
+          <p>Отдельный счётчик <code>checkout_requests_total</code> показывает запросы на двух репликах. В 12:27 реплика <code>a</code> перезапустилась и сбросила счётчик. Реплика <code>b</code> за ту же минуту обработала достаточно запросов, чтобы общая сумма продолжила расти.</p>
+          <div class="scheme">
+            <table>
+              <caption>Отсчёты в окне (12:25, 12:30] UTC</caption>
+              <thead><tr><th scope="col">Время</th><th scope="col">Реплика a</th><th scope="col">Реплика b</th><th scope="col">Сумма</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">12:26</th><td>110</td><td>810</td><td>920</td></tr>
+                <tr><th scope="row">12:27</th><td><strong>0</strong></td><td>930</td><td>930</td></tr>
+                <tr><th scope="row">12:28</th><td>10</td><td>940</td><td>950</td></tr>
+                <tr><th scope="row">12:29</th><td>20</td><td>950</td><td>970</td></tr>
+                <tr><th scope="row">12:30</th><td>30</td><td>960</td><td>990</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Выражение <code>rate((sum(checkout_requests_total))[5m:1m])</code> строит через подзапрос ряд сумм и считает скорость по нему. Сумма выросла с 920 до 990, поэтому <code>rate()</code> использует прирост 70 за 240 секунд между первым и последним отсчётом.</p>
+          <figure class="shot-fig"><img src="assets/4-9-sum-first.png" alt="Сначала sum, потом rate, результат примерно 0,292 запроса в секунду" loading="lazy" /><figcaption><strong>Сначала сумма.</strong> Переход с 110 на 0 исчезает в общей линии. Результат около 0,292 запроса/с.</figcaption></figure>
+          <p>В выражении <code>sum(rate(checkout_requests_total[5m]))</code> падение с 110 до 0 учитывается как сброс ряда <code>a</code>. На данных окна приросты составляют 30 и 150. Сумма скоростей даёт 180 ÷ 240 = 0,75 запроса/с.</p>
+          <figure class="shot-fig"><img src="assets/4-9-rate-first.png" alt="Сначала rate для каждого счётчика, потом sum, результат 0,75 запроса в секунду" loading="lazy" /><figcaption><strong>Сначала скорости отдельных счётчиков.</strong> После сложения Prometheus возвращает 0,75 запроса/с.</figcaption></figure>
+          <p>При оптимизации панели оставьте вычисление скорости на уровне исходных счётчиков. Если нужна сохранённая метрика, правило может хранить уже рассчитанную сумму скоростей.</p>
+        </section>
+
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Проверьте себя</h2>
+          <details class="more"><summary>Уменьшить число точек и сохранить окно [5m]</summary><p>Для Orders в production, 1 часа и шага 15 секунд измените один параметр, чтобы получить 61 точку. Сколько отсчётов будет в статистике?</p><details class="more"><summary>Ответ</summary><p>Шаг 1 минута. Окно по-прежнему содержит 20 отсчётов на ряд, поэтому получается 48 × 61 × 20 = 58 560 отсчётов.</p></details></details>
+          <details class="more"><summary>Найти исчезнувший пик</summary><p>Для Orders /create, HTTP 500, периода 1 час и окна 1 минута сравните шаги 15 секунд и 5 минут. Почему меняется максимум?</p><details class="more"><summary>Ответ</summary><p>При шаге 15 секунд пик равен 10,4 запроса/с. При шаге 5 минут ни одна вычисленная точка не использует отсчёты всплеска в своём минутном окне, поэтому максимум равен 2,4.</p></details></details>
+          <details class="more"><summary>Разобрать пустой ответ</summary><p>Запрос <code>sum(rate(http_requests_total[15s]))</code> вернул пустой результат в 12:30. С чего начать проверку?</p><details class="more"><summary>Ответ</summary><p>Посмотреть, сколько отсчётов каждого счётчика попало в окно. При сборе раз в 15 секунд найден один. Выберите более широкое окно и проверьте результат при том же времени. Пустой ответ нельзя интерпретировать как нулевой трафик.</p></details></details>
+        </section>
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Порядок проверки</h2>
+          <ol>
+            <li>Запишите выражение, период и шаг проблемной панели. Через <code>count()</code> проверьте, сколько рядов даёт селектор в выбранный момент.</li>
+            <li>Уточните метки по назначению панели. Подберите шаг для требуемой детализации и проверьте, как он влияет на видимые пики.</li>
+            <li>При пустом ответе проверьте число точек в окне. При расхождении после перезапуска проверьте порядок <code>rate()</code> и <code>sum()</code>.</li>
+            <li>Повторите запрос с <code>stats=all</code>. Сопоставьте времена и счётчики до и после изменения. Для регулярно повторяемого выражения рассмотрите сохранение результата по расписанию.</li>
+          </ol>
+          <ul class="sources">
+            <li><a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">Prometheus · Селекторы и запросы по диапазону</a></li>
+            <li><a href="https://prometheus.io/docs/prometheus/latest/querying/api/">Prometheus · HTTP API и статистика запросов</a></li>
+            <li><a href="https://prometheus.io/docs/guides/query-log/">Prometheus · Журнал запросов</a></li>
+            <li><a href="https://prometheus.io/docs/prometheus/latest/command-line/prometheus/">Prometheus · Параметры запуска и лимиты</a></li>
+            <li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#rate">Prometheus · Сбросы счётчиков в rate()</a></li>
+          </ul>
+        </section>
+        <div class="pager"><a href="4-8-recording-rules.html">← 4.8 Recording rules</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.1 Источник данных Prometheus →</span></div>
+        <div class="colophon"><span>Лекция 4.9 · PromQL</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>
