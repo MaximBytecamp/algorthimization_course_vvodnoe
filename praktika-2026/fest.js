@@ -1,5 +1,5 @@
-const cardSheet='maxim.webp';
-const yearImages=["https://opis-cdn.tinkoffjournal.ru/mercury/in-out-nihilist-penguin-meme.jpg","https://opis-cdn.tinkoffjournal.ru/mercury/001_explain_this_obizhaiut_obezianku_pancha_v_iaponskom_zooparke.jpg","https://opis-cdn.tinkoffjournal.ru/mercury/01-upd-best-memes-2026.jpg","https://opis-cdn.tinkoffjournal.ru/mercury/in-out-pibble-serf.jpg","https://opis-cdn.tinkoffjournal.ru/mercury/5_ZBhuEPL8.9b9b6122-5f1f-4215-9a34-e4ca0396acbc.png","https://opis-cdn.tinkoffjournal.ru/mercury/qwdMe1LkMk.mini-brain-fly-meme.png"];
+const cardSheet='postcards-2027.webp';
+const yearImages=["year-0.webp","year-1.webp","year-2.webp","year-3.webp","year-4.webp","year-5.webp"];
 // The adventure schedule is independent from lesson releases.
 const houseDays={0:1,1:9,2:2,3:3,4:4,5:7,6:6,7:0,8:8,9:5,10:1};
 let demoDay=preview?1:0;
@@ -48,10 +48,10 @@ function markWinter(key){
 }
 function has(key){return state.found.includes(key);}
 const letters=[
-  ['В мастерской','Напротив мастерской','Я вам желаю в 2027 году всё-таки доделать тот самый проект, который вы несколько раз начинали с нуля) Пусть у него появится хотя бы один настоящий пользователь. Потом расскажете, что он первым делом попросил переделать.'],
-  ['Свет у озера','Перед аркой на озеро','Если в новом году вы пока не будете понимать, в каком направлении хотите развиваться, ничего страшного. Попробуйте одно, второе, третье. Иногда одной практики хватает, чтобы наконец понять, чем хочется заниматься.'],
-  ['Снеговик','Справа от ёлки','Желаю вам почаще собираться с друзьями просто так. Без дедлайнов, защиты проекта и фразы «а давайте быстренько созвонимся». В общем, вышли на улицу и слепили снеговика)'],
-  ['Подарок под ёлкой','Напротив Дома желаний','В преддверии Нового года хочу пожелать вам здоровья, спокойствия и побольше времени с близкими. Ну и чтобы фраза «я на пять минут за компьютер» хотя бы иногда действительно означала пять минут)']
+  ["Ну всё, заработало)","Напротив мастерской","Я очень хочу, чтобы в следующем году вы как-нибудь подошли ко мне на перемене со словами «Максим Николаевич, а можно я вам кое-что покажу?»\n\nИ я уже заранее понимаю, что перемена у меня на этом закончилась) Но вы даже не представляете, как мне приятно, когда вы сами что-то придумали, сидели, разбирались и теперь вам прям не терпится это кому-нибудь показать. Пусть у вас в 2027 году появится такой проект. Я посмотрю, подходите)","Максим Николаевич в мастерской с маленьким красным роботом"],
+  ["У маяка","Перед аркой на озеро","Если вы сейчас на 3-м или 4-м курсе и до сих пор не понимаете, чем конкретно хотите заниматься, я вас очень прошу, не накручивайте себя.\n\nВы же знаете, я сам каждый год что-то новое пробую. В этот раз вот сел готовить вам практику и в итоге построил город) Желаю вам в следующем году найти то, за чем вы сами захотите засидеться до двух ночи. Ну и чтобы на следующий день занятия начинались со второй пары)","Максим Николаевич смотрит на северное сияние над озером"],
+  ["Пока снег не растаял","Справа от ёлки","Вот интересно, когда вы последний раз всей компанией выходили во двор лепить снеговика?)\n\nЯ вам искренне желаю, чтобы через несколько лет вы всё так же могли написать в беседу группы «А пойдёмте куда-нибудь» и вечером уже сидели все вместе. Берегите тех, с кем вы сейчас на последней парте пытаетесь тихо смеяться. Вас, кстати, слышно)","Максим Николаевич и снеговик на заснеженной улице"],
+  ["С наступающим!","Напротив Дома желаний","А тут я хотел вам ещё что-то написать про учёбу, работу, стажировки… В общем, хватит уже с вас на сегодня)\n\nЯ очень хочу, чтобы у вас дома все были здоровы. Чтобы за новогодним столом собрались те, по кому вы соскучились. И чтобы вам самим в следующем году было хорошо и спокойно.\n\nРебят, я правда очень рад, что мне довелось вас учить. С наступающим вас!","Максим Николаевич протягивает подарок у новогодней ёлки"]
 ];
 const exhibits=[
   ['Пингвин-нигилист','У всех уже запустилось. Я иду выяснять, какой Python у меня стоит.','Кадр с пингвином, который уходит к горам, стал поводом шутить о своём пути и усталости.','https://t-j.ru/nihilist-penguin-meme/'],
@@ -95,9 +95,9 @@ function openStand(i){
   panel('Пожелание на 2027 год · '+(n+1)+' из 4',letters[n][0],'');
   const pic=appendText(content,'div','','newCard');
   pic.style.backgroundImage='url("'+cardSheet+'")';
-  pic.style.backgroundSize='cover';pic.style.backgroundPosition='50% 24%';
-  pic.setAttribute('role','img');pic.setAttribute('aria-label',letters[n][0]);
-  appendText(content,'p',letters[n][2]);
+  pic.style.backgroundPosition=(n%2?'100%':'0')+' '+(n>1?'100%':'0');
+  pic.setAttribute('role','img');pic.setAttribute('aria-label',letters[n][3]);
+  for(const paragraph of letters[n][2].split('\n\n'))appendText(content,'p',paragraph);
   appendText(content,'div','Максим Макаров','signed');
   button('К доске города',cityBoard,actions());
 }
@@ -106,14 +106,18 @@ function memeShelf(i=0){
   const [name,caption,origin,url]=exhibits[i];
   panel('Мемы 2026 · '+(i+1)+' из '+exhibits.length,name,'');
   const img=appendText(content,'img','','memeImage');
-  img.referrerPolicy='no-referrer';
-  img.onerror=()=>{img.replaceWith(document.createTextNode('Фото доступно по ссылке на Т—Ж под описанием.'));};
-  img.src=yearImages[i];img.alt=name;
+  img.alt=name;
+  img.onerror=()=>{
+    img.onerror=null;
+    const retry=button('Загрузить картинку ещё раз',()=>memeShelf(i),content);
+    img.replaceWith(retry);
+  };
+  img.src=yearImages[i];
   appendText(content,'p',caption,'memeCaption');
   appendText(content,'p',origin,'muted');
   const bar=actions();
-  button('← Назад',()=>memeShelf((i+5)%6),bar);
-  button(i===5?'К первому мему':'Дальше →',()=>memeShelf((i+1)%6),bar,'primary');
+  button('← Назад',()=>memeShelf((i+exhibits.length-1)%exhibits.length),bar);
+  button(i===exhibits.length-1?'К первому мему':'Дальше →',()=>memeShelf((i+1)%exhibits.length),bar,'primary');
   button('К доске',cityBoard,bar);
   const source=appendText(content,'p','','sources');
   link('Иллюстрация и история · Т—Ж',url||'https://t-j.ru/best-memes-2026/',source);
@@ -364,20 +368,14 @@ function streetFair(scene,marker,glow){
     if(i===3){c.font='170px serif';c.fillText('✉',360,270);c.font='56px Marck Script';c.fillText('Сове нужна помощь!',360,365);}
     if(small){
       const tex=loader.load(cardSheet);
-      tex.repeat.set(1,.8);tex.offset.set(0,.15);
+      tex.repeat.set(.494,.494);tex.offset.set(n%2*.5+.003,n<2?.503:.003);
       display(g,0,1.71,.89,.89,tex);
       c.font='104px Marck Script';c.fillText('С 2027 годом!',360,330);
       display(g,0,1.06,.87,.31,signMap);
     }else{
       display(g,0,1.58,w-.16,1.32,signMap);
       if(i===1)[2,4].forEach((index,j)=>{
-        const badge=document.createElement('canvas');
-        badge.width=300;badge.height=200;
-        const ink=badge.getContext('2d');
-        ink.fillStyle='#ffebae';ink.fillRect(0,0,300,200);
-        ink.fillStyle=j?'#832931':'#185551';ink.fillRect(9,9,282,182);
-        ink.font='121px sans-serif';ink.textAlign='center';ink.fillText(j?'🐒':'🐧',150,144);
-        const tex=new T.CanvasTexture(badge);
+        const tex=loader.load(yearImages[index]);
         const picture=new T.Mesh(new T.PlaneGeometry(.96,.65),new T.MeshBasicMaterial({map:tex}));
         tex.colorSpace=T.SRGBColorSpace;picture.userData.sign=true;
         picture.rotation.z=j?-.048:.048;picture.position.set((j-.5)*1.03,1.43,.144);g.add(picture);
