@@ -13,8 +13,8 @@ function toggle(attr,onSelect){
 $('#print').onclick=()=>window.print();
 function track(){
   const nodes=all('main section');
-  let active=nodes.filter(n=>n.getBoundingClientRect().top<=100).length-1;
-  all('nav a:not(.return)').forEach((a,i)=>a.classList.toggle('active',i===Math.max(0,active)));
+  let active=nodes.findLastIndex(n=>!n.hidden&&n.getBoundingClientRect().top<=100);
+  all('nav a:not(.return)').forEach((a,i)=>a.classList.toggle('active',i===(active<0?nodes.findIndex(n=>!n.hidden):active)));
   $('.meter i').style.width=Math.min(100,100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+'%';
 }
 addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
@@ -283,6 +283,7 @@ $('#export').onclick=()=>{
     if(r.raw.trim())lines.push(r.summary,...r.findings);
   }
   lines.push('### Два собственных письма',$('#counter').value||'Не заполнено','### Решение о допуске',$('#verdict').value||'Не заполнено');
+  if($('#techNote').value.trim())lines.push('## Технический опыт',$('#techNote').value.trim());
   download('winter-review-01.md',lines.join('\n\n'));
   out.textContent=complete?'Отчёт подготовлен. Сохраните его ко второй паре.':'Скачан черновик. Проверьте режим, первые пять решений, вывод, Б и В на новой партии, свои письма и допуск.';
 };
