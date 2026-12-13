@@ -60,8 +60,9 @@ toggle('screen',i=>{
   a.href=i?desktop.replace('screen-chat-alice-gpt','onboarding-alice-app'):desktop;
   img.src=a.href;
   img.alt=i?'Алиса AI на телефоне. Меню вверху слева, поле запроса внизу.':'Алиса AI на компьютере. Слева вверху Новый чат, в центре поле ввода.';
-  $('#caption').textContent=i?'На телефоне откройте список чатов через меню слева вверху. Вставьте запрос в нижнее поле над кнопками.':'На компьютере левая рамка отмечает новый чат. В большую рамку по центру вставьте весь запрос вместе с письмами.';
+  $('#caption').textContent=i?'Нажмите на меню слева вверху и создайте новый чат. Вставьте запрос в поле внизу экрана.':'Нажмите «Новый чат» слева. Вставьте запрос в поле по центру.';
 });
+if(window.matchMedia('(max-width: 640px)').matches) $('[data-screen="1"]').click();
 const ready='Готово',hold='Уточнить';
 const mail=[
   ['Для Лиса. Нужны две гирлянды. Доставьте 16 декабря 2026 года по адресу Еловая, 7.','Еловая, 7','Еловая, 16','В тексте указан один адрес. Число 16 относится к дате.'],
@@ -114,7 +115,7 @@ const names=['А','Б'];
 let current=0;
 toggle('prompt',i=>{
   current=i;$('#prompt').textContent=prompts[i];$('#copy').textContent='Скопировать запрос '+names[i];
-  $('#copyhint').textContent='В запрос включены все пять писем. Проверьте, что в конце есть № 05.';
+  $('#copyhint').textContent='В конце запроса должно быть письмо № 05.';
 });
 $('#copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(prompts[current]);$('#copyhint').textContent='Запрос скопирован. Вставьте его в новый чат.'}
