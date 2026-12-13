@@ -17,7 +17,6 @@ const state = {
   course: [3,4].includes(saved?.course) ? saved.course : null,
   beacons: Array.isArray(saved?.beacons) ? saved.beacons : [],
   letter: Boolean(saved?.letter),
-  welcomeSeen: Boolean(saved?.welcomeSeen),
   firstPerson: Boolean(saved?.firstPerson),
   found:Array.isArray(saved?.found)?saved.found:[],
   carry:Number.isInteger(saved?.carry)&&parcels[saved.carry]?saved.carry:null,
@@ -249,7 +248,7 @@ function showWelcome(){
 }
 function startMovie(replay=false){
   world?.freeMouse();
-  if(movie.error || (!replay && matchMedia('(prefers-reduced-motion: reduce)').matches)){
+  if(movie.error){
     showWelcome();
     return;
   }
@@ -301,22 +300,17 @@ byId('host').onclick=()=>{
 };
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape' && !film.hidden)showWelcome();
-  else if(e.key==='Escape' && !greeting.hidden && state.course)hideIntro();
+  else if(e.key==='Escape' && !greeting.hidden && state.course)openRoute();
 });
-function openRoute() {
+function openRoute(chosenCourse) {
   const match = /^#day-(10|[1-9])(?:\/course-([34]))?$/.exec(location.hash);
   hideIntro();
-  if (match?.[2]) selectCourse(Number(match[2]));
+  if (chosenCourse || match?.[2]) selectCourse(chosenCourse || Number(match[2]));
   if(match && state.course)return showDay(Number(match[1]));
-  if(!state.welcomeSeen)return startMovie();
   if(!state.course)showWelcome();
 }
 document.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>{
-  hideIntro();
-  state.welcomeSeen=true;
-  selectCourse(Number(b.dataset.course));
-  save();
-  openRoute();
+  openRoute(Number(b.dataset.course));
   if(!dialog.open)byId('program').focus({preventScroll:true});
 });
 byId('program').onclick = showCalendar;
@@ -328,7 +322,9 @@ dialog.onclick = e => {
   const r = dialog.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 };
-window.addEventListener('hashchange', openRoute);
+window.addEventListener('hashchange', () => {
+  if(!isGreeting())openRoute();
+});
 byId('map').onclick = () => {
   const walking=world && state.firstPerson;
   panel(walking?'Посещено домов · '+state.visits.length+' из 9':'Быстрый переход', 'Карта академии','');
@@ -607,7 +603,8 @@ async function start() {
   if (location.protocol==='file:' || document.documentElement.hasAttribute('data-standalone')) byId('back').hidden=true;
   enter(square);
   save();
-  openRoute();
+  // Play once per page load, including reloads with a day in the URL.
+  startMovie();
   try {
     await script('three.min.js');
     await Promise.all(['village.js','interior.js','square.js','walk.js','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));

@@ -7,7 +7,7 @@ const dayMs=86400000;
 function cityDates(config=cityConfig){
   const dates=[];
   let t=Date.parse(config.start+'T00:00:00Z');
-  if(!Number.isFinite(t))t=Date.UTC(2026,11,15);
+  if(!Number.isFinite(t))t=Date.UTC(2026,11,14);
   for(;dates.length<10;t+=dayMs){
     if(!config.weekdays||![0,6].includes(new Date(t).getUTCDay()))dates.push(t);
   }
