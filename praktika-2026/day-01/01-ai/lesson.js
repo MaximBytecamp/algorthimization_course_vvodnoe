@@ -284,6 +284,7 @@ $('#export').onclick=()=>{
   }
   lines.push('### Два собственных письма',$('#counter').value||'Не заполнено','### Решение о допуске',$('#verdict').value||'Не заполнено');
   if($('#techNote').value.trim())lines.push('## Технический опыт',$('#techNote').value.trim());
+  if(window.studioReport17)lines.push(...window.studioReport17());
   download('winter-review-01.md',lines.join('\n\n'));
   out.textContent=complete?'Отчёт подготовлен. Сохраните его ко второй паре.':'Скачан черновик. Проверьте режим, первые пять решений, вывод, Б и В на новой партии, свои письма и допуск.';
 };
@@ -295,6 +296,6 @@ $('#clear').onclick=()=>{
   all('select,textarea,#service').forEach(el=>el.value='');
   all('#results,#why,#checked,#origin,#exportStatus,#inbox article>div:last-child').forEach(el=>el.replaceChildren());
   all('#quiz button').forEach(el=>el.removeAttribute('aria-pressed'));
-  $('#exportStatus').textContent='Черновик очищен.';
+  window.resetStudio17?.();$('#exportStatus').textContent='Черновик очищен.';
 };
 track();
