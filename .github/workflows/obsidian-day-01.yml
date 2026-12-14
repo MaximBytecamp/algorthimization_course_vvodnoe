@@ -1,0 +1,24 @@
+name: Check Obsidian lesson screenshots
+on:
+  push:
+    branches: ['qa/obsidian-day-01-2026']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            praktika-2026/day-01
+            lesson-qa
+      - run: |
+          cd lesson-qa
+          npm install --ignore-scripts --no-save playwright-core@1.56.1
+          curl -fsSL --retry 2 -o obs.deb https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/obsidian_1.15.1_amd64.deb
+          echo 'f77b6dfc8c040214f2febad2b1b9b051b6a838a47b0f4fb90a31cfcb79b8fcec  obs.deb' | sha256sum -c -
+          dpkg-deb -x obs.deb obs
+          xvfb-run -a node test.cjs
