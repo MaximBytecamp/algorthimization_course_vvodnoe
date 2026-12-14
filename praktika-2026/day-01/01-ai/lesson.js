@@ -15,18 +15,15 @@ function track(){
   const nodes=all('main section');
   let active=nodes.findLastIndex(n=>!n.hidden&&n.getBoundingClientRect().top<=100);
   all('nav a:not(.return)').forEach((a,i)=>a.classList.toggle('active',i===(active<0?nodes.findIndex(n=>!n.hidden):active)));
-  const sec=nodes.find(s=>!s.hidden&&s.getBoundingClientRect().bottom>100);const n=sec?.querySelector('.part16 span')?.textContent.match(/Шаг (\d+)/);$('.meter i').style.width=(n&&scrollY>250?Number(n[1])/12*100:0)+'%';
+  const sec=nodes.find(s=>!s.hidden&&s.getBoundingClientRect().bottom>100);const n=sec?.querySelector('.part16 span')?.textContent.match(/Шаг (\d+)/);$('.meter i').style.width=(scrollY>250?Number(n?.[1]||({mail:10,chat:11,independent:12}[sec?.id])||0)/12*100:0)+'%';
 }
 addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
-all('[data-claim]').forEach((b,i)=>b.onclick=()=>{
-  all('[data-claim]').forEach(v=>v.setAttribute('aria-pressed',String(v===b)));
-  $('#clue').textContent=['«Совушке» указывает на получателя. Проверьте остальные поля.','В письме прямо назван атлас. Какое значение добавлено без источника?','Слово «один» подтверждает количество. Проверьте другие поля.','17 декабря совпадает с заявкой. Какой детали в письме нет?','Верно. «Номер дома и улицу сообщу позже» означает, что адрес пока неизвестен. Курьеру такую заявку передавать рано.'][i];
-});
 toggle('unit',i=>{
   const out=$('#pieces');out.replaceChildren();
   if(!i)out.textContent='Доставьте атлас в библиотеку.';
   else (i===1?['Достав','ьте','␣атлас','␣в','␣библиотеку','.']:['41','13','83','9','72','5']).forEach(v=>put(out,'b',v));
 });
+all('[data-unit]')[1].click();
 let mode=0,step=0;
 const sequences=[
   [[['Книжная',53],['Лесная',29],['—',18]],[[',',84],[' ',12],['.',4]],[[' 4',48],[' 7',32],[' 9',20]]],
@@ -162,9 +159,11 @@ function compare(){
   return answers().map((s,i)=>{
     const r=evaluateMail(s),column=put(target,'div','');
     put(column,'h3','Ответ '+names[i]+' · '+r.score);
-    put(column,'p','Строк со статусом «Готово», которые нужно перепроверить, — '+r.risk+'.');
+    put(column,'p','Опасных отправок — '+r.risk+'.');
     r.errors.forEach(msg=>put(column,'p',msg,'bad'));
-    r.rows.forEach(o=>put(column,'p',o.text,o.ok?'ok':'bad'));
+    const wrong=r.rows.filter(o=>!o.ok);
+    if(!wrong.length&&!r.errors.length)put(column,'p','Адреса и статусы совпали во всех пяти строках.','ok');
+    wrong.forEach(o=>put(column,'p',o.text,'bad'));
     return r;
   })
 }
@@ -178,10 +177,6 @@ $('#demo').onclick=()=>{
 all('textarea,#service').forEach(el=>el.oninput=()=>{
   save();$('#exportStatus').textContent='';
   if(['service','answer0','answer1'].includes(el.id)){$('#results').replaceChildren();$('#origin').textContent='Сравните обновлённые ответы.'}
-});
-all('#quiz button').forEach((b,i)=>b.onclick=()=>{
-  all('#quiz button').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));
-  $('#why').textContent=['Отправитель подтверждает прежний дом. Проверьте адрес ещё раз.','Верно. Изменилось только количество открыток. Адрес подтверждён словами «Дом тот же».','Три — количество открыток. Найдите номер после названия улицы.'][i]
 });
 const threshold=$('#threshold');
 function cutoff(){
@@ -300,8 +295,7 @@ $('#clear').onclick=()=>{
   all('#delta,#hintTrial0,#hintTrial1').forEach(el=>el.replaceChildren());
   try{localStorage.removeItem(key)}catch{}
   all('select,textarea,#service').forEach(el=>el.value='');
-  all('#results,#why,#checked,#origin,#exportStatus,#inbox article>div:last-child').forEach(el=>el.replaceChildren());
-  all('#quiz button').forEach(el=>el.removeAttribute('aria-pressed'));
+  all('#results,#checked,#origin,#exportStatus,#inbox article>div:last-child').forEach(el=>el.replaceChildren());
   window.resetStudio17?.();$('#exportStatus').textContent='Черновик очищен.';
 };
 track();
