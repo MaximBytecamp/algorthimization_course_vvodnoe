@@ -73,7 +73,7 @@ all('.switches button').forEach((b,i)=>b.onclick=()=>run(i));run(0);
 if(n===2){
  const box=document.createElement('div');box.className='paperlab';
  box.innerHTML='<h3>Проверка всех шести строк</h3><p>Сохраните исправления. Выберите свой <b>fixed.csv</b> с заголовком id,source,url. Если найдена ошибка, исправьте строку в редакторе и выберите файл ещё раз. Проверка выполняется в браузере.</p><input type="file" id="csv" accept=".csv,text/csv" aria-label="Выбрать fixed.csv"><p role="status" id="csvResult"></p>';
- $('#urlcheck').after(box);
+ document.querySelector('figure img[src$="fixed-ok.jpg"]').closest('figure').before(box);
  $('#csv').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value='';
  const out=$('#csvResult');if(f.size>100000)return out.textContent='Выберите таблицу из архива второй пары.';
@@ -92,8 +92,9 @@ if(n===2){
  };
 }
 const topics=all('main>section'),modes=all('[data-mode]');
-let mode=[0,1,2].includes(state.viewPractice7)?state.viewPractice7:2,current=topics[0];
+let mode=[0,1,2].includes(state.viewGuide8)?state.viewGuide8:2,current=topics[0];
 function show(el,scroll){
+ if(el.id==='screens')el.open=true;
  current=el.closest('main>section')||current;
  const directory=el.closest('.directory');
  $('#plan').hidden=!!directory;
@@ -106,7 +107,7 @@ function show(el,scroll){
  update();
 }
 function locate(){const el=document.getElementById(location.hash.slice(1));show(el||topics[0],!!el)}
-modes.forEach((b,i)=>b.onclick=()=>{mode=state.viewPractice7=i;keep();show($('#chapters'),false)});
+modes.forEach((b,i)=>b.onclick=()=>{mode=state.viewGuide8=i;keep();show($('#chapters'),false)});
 window.addEventListener('hashchange',locate);
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');if(!a)return;

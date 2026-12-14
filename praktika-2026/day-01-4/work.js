@@ -37,7 +37,7 @@ dial.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefaul
 dial.onclick=e=>{if(e.target===dial)dial.close()};
 
 for(const [i,li] of all('ol>li').entries()){
- const b=document.createElement('button'),v=li.parentElement.start+[...li.parentElement.children].indexOf(li),k='task7-'+i;
+ const b=document.createElement('button'),v=li.parentElement.start+[...li.parentElement.children].indexOf(li),k='task8-'+i;
  b.className='step';b.setAttribute('aria-label','Отметить шаг '+v);
  function draw(){b.textContent=state[k]?'✓':v;b.setAttribute('aria-pressed',String(!!state[k]))}
  b.onclick=()=>{state[k]=!state[k];keep();draw()};draw();li.prepend(b)
