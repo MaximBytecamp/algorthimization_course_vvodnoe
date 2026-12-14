@@ -52,3 +52,4 @@ function setWeather(on){
 }
 setWeather(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 weather.onclick=()=>setWeather(!snow.childElementCount);
+
