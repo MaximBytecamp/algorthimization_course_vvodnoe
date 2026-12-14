@@ -155,6 +155,22 @@
    '4.22':['У меня только stream.json →',50],
    '4.49':['Проверить файлы локально →',50]
  };
+ const units=[...document.querySelectorAll('#start .theoryUnit')],begin=-units.length;
+ const board=document.createElement('div');board.className='theoryStage';board.hidden=true;
+ get('.deckBody').after(board);
+ if(units.length){
+   const menu=document.createElement('optgroup');menu.label='Вступительная лекция';
+   units.forEach((unit,m)=>menu.append(new Option('Лекция · '+unit.querySelector('h3').textContent,begin+m)));chooser.prepend(menu);
+ }
+ function theory(k){
+   index=Math.max(begin,k);old=-1;chooser.value=String(index);
+   const item=units[index-begin].cloneNode(true);item.removeAttribute('id');
+   board.replaceChildren(item);board.scrollTop=0;
+   get('.counts strong').textContent='Лекция '+(index-begin+1)+' из '+units.length;
+   get('.counts span').textContent='Введение';
+   get('#backSlide').disabled=index===begin;
+   get('#forwardSlide').textContent=index===-1?'К практике →':'Дальше →';
+ }
  const backPath=[];
  function move(to){
    if(to===index||to<0||to>=steps.length)return;
@@ -217,7 +233,7 @@
    f.querySelector('[data-play]').onclick=()=>open(i);
  });
  function place(){
-   if(!dialog.open)return;
+   if(!dialog.open||index<0)return;
    const {i,mark}=steps[index],source=slides[i].querySelector('img');
    const w=source.naturalWidth||+source.getAttribute('width'),h=source.naturalHeight||+source.getAttribute('height');
    const W=stage.clientWidth,H=stage.clientHeight;
@@ -255,6 +271,9 @@
    get('.notes').hidden=!content.children.length;get('.notes').open=false;
  }
  function draw(k){
+   const intro=k<0&&units.length>0;
+   dialog.classList.toggle('introMode',intro);board.hidden=!intro;
+   if(intro)return theory(k);
    index=Math.max(0,Math.min(steps.length-1,k));
    const {i,j,count,text}=steps[index],f=slides[i];
    if(old!==i){
@@ -273,7 +292,7 @@
    get('.narration').scrollTop=0;
    get('.counts strong').textContent='Снимок '+(i+1)+' из '+slides.length;
    get('.counts span').textContent='Действие '+(index+1)+' из '+steps.length;
-   get('#backSlide').disabled=index===0&&!backPath.length;
+   get('#backSlide').disabled=index===begin&&!backPath.length;
    get('#forwardSlide').textContent=index===steps.length-1?'К отчёту →':direct(i)==='4.49'&&j===count-1?'К протоколу →':'Дальше →';
    place();
  }
@@ -281,17 +300,17 @@
    if(dialog.open)return;
    old=-1;large=false;
    handoff.hidden=true;backPath.length=0;
-   dialog.showModal();draw(first[i]+j);
+   dialog.showModal();draw(i<0?begin:first[i]+j);
    get('#forwardSlide').focus({preventScroll:true});
  }
  function close(returnToStep=true,end=false){
    if(!dialog.open)return;
-   const target=end?'lab':slides[steps[index].i].id;
+   const target=end?'lab':index<0?units[index-begin].id:slides[steps[index].i].id;
    if(document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});
    dialog.close();
    if(fromLink){const url=new URL(location.href);url.searchParams.delete('show');url.searchParams.delete('step');try{history.replaceState(null,'',url)}catch{}fromLink=false}
    document.querySelectorAll('main .instruction.currentAction').forEach(e=>e.classList.remove('currentAction'));
-   if(returnToStep&&!end){
+   if(returnToStep&&!end&&index>=0){
      const {i,j}=steps[index];
      slides[i].querySelectorAll('.instruction')[j].classList.add('currentAction');
    }
@@ -301,13 +320,14 @@
    }
  }
  function next(){
+   if(index<0){draw(index+1);return}
    if(index===steps.length-1){close(true,true);return}
    const {i,j,count}=steps[index];
    const skip={'3.3':5,'4.49':52}[direct(i)];
    move(skip&&j===count-1?first[skip-1]:index+1);
  }
  get('#backSlide').onclick=previous;get('#forwardSlide').onclick=next;
- chooser.onchange=()=>{backPath.length=0;draw(first[+chooser.value]);get('#forwardSlide').focus()};
+ chooser.onchange=()=>{backPath.length=0;draw(+chooser.value<0?+chooser.value:first[+chooser.value]);get('#forwardSlide').focus()};
  get('#quit').onclick=()=>close();
  dialog.oncancel=e=>{e.preventDefault();close()};
  get('#enlarge').onclick=stage.onclick=()=>{large=!large;place()};
@@ -318,16 +338,16 @@
    if(e.altKey||e.ctrlKey||e.metaKey||e.target===chooser)return;
    if(['ArrowRight','PageDown','ArrowLeft','PageUp','Home','End'].includes(e.key)){
      e.preventDefault();
-     if(e.key==='Home'){backPath.length=0;draw(0)}else if(e.key==='End'){backPath.length=0;draw(steps.length-1)}
+     if(e.key==='Home'){backPath.length=0;draw(begin)}else if(e.key==='End'){backPath.length=0;draw(steps.length-1)}
      else if(['ArrowRight','PageDown'].includes(e.key))next();else previous();
    }
  };
  new ResizeObserver(place).observe(stage);
- document.querySelector('[data-play="1"]').onclick=()=>open(0);
+ document.querySelector('[data-play="1"]').onclick=()=>open(begin);
  const requested=Number(new URLSearchParams(location.search).get('show'));
  if(requested>0&&first[requested-1]!==undefined){
    const sub=Number(new URLSearchParams(location.search).get('step'));
    const total=steps[first[requested-1]].count;
-   fromLink=true;open(requested-1,Number.isInteger(sub)&&sub>0&&sub<=total?sub-1:0);
+   fromLink=true;open(requested===1&&!sub?begin:requested-1,Number.isInteger(sub)&&sub>0&&sub<=total?sub-1:0);
  }
 })();
