@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path');
 const { _electron: electron, chromium }=require('playwright-core');
-const root=path.resolve('winter-practice-2026/work/day-01'),cfg=path.resolve('profile');
+const root=path.resolve('winter-practice-2026/work/day-01'),cfg=path.resolve('obsidian');
 const put=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text)};
 const note=(name,body,dir='pair-02')=>put(path.join(root,dir,name+'.md'),body);
 for(let id=1; id<5;id++)fs.mkdirSync(path.join(root,'pair-0'+id),{recursive:true});
@@ -9,17 +9,20 @@ note('Смена','Отчёт за утро — [[winter-review-01]]');
 put(cfg+'/obsidian.json',JSON.stringify({vaults:{'1234567890abcdef':{path:root,ts:Date.now(),open:true}}}));
 async function shot(page,name){
  await page.waitForTimeout(380);let b=await page.screenshot({type:'jpeg',quality:84});
- console.log('FRAME_'+name+' '+b.toString('base64')+' END_FRAME');
+ for(const s of b.toString('base64').match(/.{1,6000}/g))console.log('FRAME_'+name+' '+s+' END_FRAME');
 }
 async function run(){
- const app=await electron.launch({executablePath:path.resolve('obs/opt/Obsidian/obsidian'),args:['--user-data-dir='+cfg,'--lang=en-US'],timeout:18000});
+ const exec=require('child_process');
+ const app=exec.spawn(path.resolve('obs/opt/Obsidian/obsidian'),['--no-sandbox','--user-data-dir='+cfg,'--lang=en-US','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9333'],{stdio:'inherit',env:{...process.env,XDG_CONFIG_HOME:path.dirname(cfg) }});
  try{
- const w=await app.firstWindow({timeout:15000});
- await w.waitForTimeout(3600);
- for(const p of app.windows()){
-  console.log((await p.locator('body').innerText()).slice(0,480));
-  await shot(p,'test');
- }
- }finally{await app.close()}
+ let browser;
+ for(let a=0;a<15;a++){await new Promise(r=>setTimeout(r,500));try{browser=await chromium.connectOverCDP('http://127.0.0.1:9333');break}catch{}}
+ if(!browser)throw Error('Missing window');
+ await new Promise(r=>setTimeout(r,3300));
+ let w=browser.contexts()[0].pages().at(-1);w.setDefaultTimeout(2600);
+ console.log('WINDOW', (await w.locator('body').innerText()).slice(0,480));
+ await shot(w,'test');
+ await browser.close();
+ }finally{app.kill()}
 }
-run().catch(e=>{console.error(e.message.slice(0,1800));process.exitCode=1});
+run().catch(e=>{console.error(e.message.slice(0,1300));process.exitCode=1});
