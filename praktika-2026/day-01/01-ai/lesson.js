@@ -112,15 +112,14 @@ function check(){
 }
 $('#check').onclick=check;
 const names=['А','Б'];
-let current=0;
-toggle('prompt',i=>{
-  current=i;$('#prompt').textContent=prompts[i];$('#copy').textContent='Скопировать запрос '+names[i];
-  $('#copyhint').textContent='В конце запроса должно быть письмо № 05.';
+prompts.forEach((v,i)=>{
+ const text=$(i?'#promptB19':'#prompt'),hint=$(i?'#hintB19':'#copyhint');
+ text.textContent=v;
+ $(i?'#copyB19':'#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(v);hint.textContent='Запрос '+names[i]+' скопирован. Вставьте в новый чат.'}
+  catch{const selection=getSelection();selection.removeAllRanges();selection.selectAllChildren(text);hint.textContent='Скопируйте выделенный запрос с помощью Ctrl + C или ⌘ + C.'}
+ };
 });
-$('#copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(prompts[current]);$('#copyhint').textContent='Запрос скопирован. Вставьте его в новый чат.'}
-  catch{const r=document.createRange(),s=window.getSelection();r.selectNodeContents($('#prompt'));s.removeAllRanges();s.addRange(r);$('#copyhint').textContent='Текст выделен. Скопируйте его с помощью Ctrl + C или ⌘ + C.'}
-};
 function download(name,data){
   const url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));
   const a=document.createElement('a');a.download=name;a.href=url;document.body.append(a);a.click();a.remove();
@@ -163,11 +162,11 @@ function compare(){
   if(answers().some(s=>!s.trim())){$('#origin').textContent='Заполните оба ответа или возьмите два примера.';return}
   $('#origin').textContent=basedOnDemo()?'Результат на готовых примерах.':'Результат проверки введённых строк.';
   return answers().map((s,i)=>{
-    const r=evaluateMail(s);
-    put(target,'h3','Ответ '+names[i]+' · '+r.score);
-    put(target,'p','Строк со статусом «Готово», которые нужно перепроверить, — '+r.risk+'.');
-    r.errors.forEach(msg=>put(target,'p',msg,'bad'));
-    r.rows.forEach(o=>put(target,'p',o.text,o.ok?'ok':'bad'));
+    const r=evaluateMail(s),column=put(target,'div','');
+    put(column,'h3','Ответ '+names[i]+' · '+r.score);
+    put(column,'p','Строк со статусом «Готово», которые нужно перепроверить, — '+r.risk+'.');
+    r.errors.forEach(msg=>put(column,'p',msg,'bad'));
+    r.rows.forEach(o=>put(column,'p',o.text,o.ok?'ok':'bad'));
     return r;
   })
 }
@@ -299,3 +298,23 @@ $('#clear').onclick=()=>{
   window.resetStudio17?.();$('#exportStatus').textContent='Черновик очищен.';
 };
 track();
+
+function todo19(){
+ const dest=$('#todo19');dest.replaceChildren();
+ const gaps=[];
+ if(mail.some(m=>{const [,a,s]=manual(m);return a!==m.addr||s!==m.status}))gaps.push(['mail','Проверить пять решений']);
+ if(!$('#service').value.trim())gaps.push(['service','Указать сервис']);
+ if(answers().some(s=>!s.trim()))gaps.push(['bench19','Добавить оба ответа']);
+ if(!$('#takeaway').value.trim())gaps.push(['takeaway','Записать вывод']);
+ if(!locked)gaps.push(['policyV','Зафиксировать правила В']);
+ else if(!$('#trial0').value.trim()||!$('#trial1').value.trim())gaps.push(['trial','Добавить результаты на 12 письмах']);
+ if(!$('#counter').value.trim())gaps.push(['counter','Привести два своих письма']);
+ if(!$('#verdict').value.trim())gaps.push(['verdict','Обосновать решение']);
+ put(dest,'b',gaps.length?'Что осталось для полного отчёта':'Все обязательные поля заполнены. Перед сдачей перечитайте вывод.');
+ if(gaps.length)dest.append(document.createElement('br'));
+ gaps.forEach(([id,label])=>{put(dest,'a',label).href='#'+id});
+}
+document.addEventListener('change',todo19);
+document.addEventListener('input',ev=>{if(ev.target.matches('textarea,#service'))todo19()});
+document.addEventListener('click',ev=>{if(ev.target.closest('#demo,#clear,#freeze,#export,#check'))todo19()});
+todo19();

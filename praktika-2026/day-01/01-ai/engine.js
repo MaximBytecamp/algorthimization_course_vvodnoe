@@ -157,6 +157,8 @@ function showChapters(target){
 function jump16(){
  const id=location.hash.slice(1),target=el(id);
  if(!target){showChapters(sections[0]);return}
+ if(target.closest('section')&&el('chapters').open)el('chapters').open=false;
+ if(target.closest('section')&&glossary.open)glossary.open=false;
  showChapters(target);
  for(let e=target;e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;
  anchor();
@@ -171,6 +173,7 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  const target=el(a.hash.slice(1));
+ if(a.hash==='#chapters'&&el('chapters').open){e.preventDefault();jump16();return}
  if(a.hash===location.hash){e.preventDefault();jump16()}
  else if(target)showChapters(target);
 });
