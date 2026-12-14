@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],n=
 let state={};
 try{state=JSON.parse(localStorage.getItem(key))||{}}catch{}
 function keep(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
-$('#print').onclick=()=>print();
+
 const dial=$('dialog'),viewer=$('#viewer'),frames=all('figure.walkthrough');
 let position=0;
 function zoomFrame(){
@@ -45,8 +45,8 @@ for(const [i,li] of all('ol>li').entries()){
 const nav=all('nav a[href^="#"]');
 function update(){
  $('.meter i').style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%';
- const current=nav.filter(a=>!$(a.hash).closest("[hidden]")&&$(a.hash).getBoundingClientRect().top<120).pop();
- nav.forEach(a=>a.classList.toggle('active',a===current))
+ const current=nav.filter(a=>!$(a.hash).closest("[hidden]")&&$(a.hash).getBoundingClientRect().top<120).sort((a,b)=>$(b.hash).getBoundingClientRect().top-$(a.hash).getBoundingClientRect().top)[0];
+ nav.forEach(a=>a.classList.toggle('active',a===current||a.hash==='#chapters'&&!!document.querySelector('.directory:not([hidden])')))
 }
 addEventListener('scroll',update,{passive:true});update();
 const lab=$('#lab'),qs=questions[n-1];
@@ -137,3 +137,4 @@ function report(save){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));a.download='report-0'+n+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);out.textContent='Проверьте '+a.download+' в загрузках. Убедитесь, что все строки читаются.'
 }
 $('#check').onclick=()=>report(false);$('#download').onclick=()=>report(true)
+

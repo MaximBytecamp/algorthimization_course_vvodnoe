@@ -98,7 +98,9 @@ function show(el,scroll){
  if(el.closest('details'))el.closest('details').open=true;
  current=el.closest('main>section')||current;
  const directory=el.closest('.directory');
- $('#plan').hidden=!!directory;
+ $('#plan').hidden=!el.closest('#plan');
+ $('.schedule').hidden=el.id!=='plan';
+ $('#screens').hidden=el.id!=='screens';
  document.querySelector('.further').hidden=!!directory;
  if(el.id!=='screens'&&!el.closest('#plan'))$('#screens').open=false;
  document.querySelectorAll('main>section').forEach(t=>t.classList.toggle('reading',t===current));
@@ -107,7 +109,7 @@ function show(el,scroll){
  all('.returnTo').forEach(a=>a.href='#'+current.id);
  for(const topic of topics)topic.hidden=!!directory||(mode===0?topic!==current:mode===1&&topic.dataset.ch!==current.dataset.ch);
  modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
- all('nav a').forEach(a=>a.classList.toggle('here',a.hash==='#'+(directory||current).id));
+ 
  if(scroll)el.scrollIntoView({behavior:'instant',block:'start'});
  update();
 }
