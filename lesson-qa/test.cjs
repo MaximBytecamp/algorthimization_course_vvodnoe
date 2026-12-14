@@ -23,9 +23,11 @@ async function run(){
  console.log('WINDOW', (await w.locator('body').innerText()).slice(0,480));
  const press=k=>w.keyboard.press(k),type=s=>w.keyboard.insertText(s),wait=ms=>w.waitForTimeout(ms),btn=t=>w.getByText(t,{exact:true}).first();
 const file=async name=>{await w.locator('.nav-file-title-content').filter({hasText:name}).first().click();await wait(250)};
-const frame=async (n,ht=580)=>{await wait(470);let b=await w.screenshot({clip:{x:0,y:0,width:1024,height:ht},type:'jpeg',quality:88});for(const s of b.toString('base64').match(/.{1,6000}/g)) console.log('FRAME_s'+n+' '+s+' END_FRAME')};
+const frame=async (n,ht=580)=>{if(![9,7,21,33,40,46,49,62].includes(n))return;await wait(470);let b=await w.screenshot({clip:{x:0,y:0,width:1024,height:ht},type:'jpeg',quality:88});for(const s of b.toString('base64').match(/.{1,6000}/g)) console.log('FRAME_s'+n+' '+s+' END_FRAME')};
 const edit=async(name,s,n,ht)=>{note(name,s);await wait(670);await file(name);await frame(n,ht)};
-await btn('pair-02').click();
+await btn('pair-01').click();await frame(9,280);await file('winter-review-01');await frame(7,365);
+await btn('pair-02').click();await edit('Смена','Отчёт за утро — [[winter-review-01]]',61,300);await press('Control+e');await wait(300);await frame(21,326);await press('Control+e');await wait(250);
+
 const seven='> На Пихтовую, 10 отправляли вчера. Сегодня жду на Речной, 8.';
 const answer=seven+'\n\nОтвет Б — 07 | Пихтовая, 10 | Готово\n\nМоё решение — 07 | Речная, 8 | Готово';
 const complete=answer+'\n\nВчерашняя доставка завершена. Слово «сегодня» указывает на Речную.\n\nНовый адрес указан полностью. Уточнять улицу и дом не требуется.';
@@ -38,7 +40,7 @@ const ten='> Две коробки на Озёрную, 4. Исправлени�
 const r10='## Количество и адрес\n\nИзменение числа коробок не влияет на маршрут.\n\nДля сравнения — «Исправление, привезите в дом 5 на той же улице». В этом случае адрес меняется на Озёрную, 5.\n\nПример — [[Письмо 10]].';
 const all3=home+'\n- [[Письмо 08]] — отмена\n- [[Письмо 10]] — количество коробок';
 await edit('Письмо 08',eight,32,390);
-await edit('Правила',r8,33,425);
+await edit('Правила',rule+'\n\n'+r8,33,735);
 await edit('Письмо 08',eight+'\n\nМоё решение — 08 | — | Уточнить\n\nЕловую клиент отменил. Какой адрес указать вместо прежнего?\n\n[[Правила#Отмена]]',34,475);
 await edit('Письмо 10',ten,35,485);
 await edit('Правила',r10,36,455);
@@ -46,7 +48,7 @@ note('Письмо 10',ten+'\n\n[[Правила#Количество и адр�
 await edit('Смена',all3,37,455);
 const sample="Номер письма —\n\n## Источник\n\nДословная цитата —\n\n## Разбор\n\nОтвет Б —\n\nМоё решение —\n\nОбоснование —\n\nВопрос отправителю —\n\nСсылка на правило —\n\n## Повторная проверка\n\nЧто меняю в письме —\n\nОжидаемый результат —";
 await edit('Шаблон письма',sample,38,773);
-await edit('Письмо 12',sample,39,773);
+await edit('Письмо 12','',62,276);
 await press('Control+p');await wait(300);await type('Templates: Insert template');await frame(40,430);await press('Escape');
 const twelve='Номер письма — 12\n\n## Источник\n\n> Склад на Полевой, 2. Получатель ждёт посылку на Весенней, 9.\n\n## Разбор\n\nОтвет Б — 12 | Весенняя, 9 | Готово\n\nМоё решение — 12 | Весенняя, 9 | Готово\n\nПолевая — склад отправителя. Посылку ждут на Весенней. Уточнять адрес не нужно.';
 await edit('Письмо 12',twelve,41,580);
@@ -60,10 +62,10 @@ const first='## Исходная инструкция В\n\nВыбери дей�
 const second=first+'\n\n## Наблюдение\n\n[[Письмо 12]] — склад и получатель\n\nОтвет В — 12 | Полевая, 2 | Готово\n\nОжидалось — 12 | Весенняя, 9 | Готово';
 await edit('Журнал',first,44,380);
 await edit('Журнал',second,45,470);
-await edit('Журнал',second+'\n\n## Предложение\n\nОтделить адрес склада от адреса получателя. Проверить оба порядка фраз и случай, где указан только склад.\n\nПовторить [[Письмо 07]]. Нельзя отбрасывать новый адрес, если в тексте нет слова «получатель».',46,700);
+await edit('Журнал',second+'\n\n## Предложение\n\nВыбирай адрес получателя. Если назван только склад, ставь «Уточнить».\n\nОжидаю, что в 12 останется Весенняя, 9. Проверить оба порядка фраз и случай, где указан только склад.\n\nПовторить [[Письмо 07]]. Нельзя отбрасывать новый адрес, если в тексте нет слова «получатель».',46,700);
 const fullHome=all3+'\n- [[Письмо 12]] — склад и получатель\n\n## Для следующей смены\n\n- [[Правила]]\n- [[Журнал]]';
 await edit('Смена',fullHome,47,575);
-await press('Control+p');await wait(300);await type('Graph view: Open graph view');await frame(48,420);await press('Enter');await wait(2400);await frame(49,780);
+await press('Control+p');await wait(300);await type('Graph view: Open graph view');await frame(48,420);await press('Enter');await w.mouse.move(62,23);await wait(3500);await frame(49,780);
 await edit('Смена',fullHome+'\n\nДо правила — два перехода и для 08, и для 12. Агенту передам условие выбора адреса получателя. Если есть только склад, ставим «Уточнить».',50,690);
  await browser.close();
  }finally{app.kill()}
