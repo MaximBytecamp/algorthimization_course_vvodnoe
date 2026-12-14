@@ -147,7 +147,6 @@ function showChapters(target){
  document.querySelectorAll('.navChapter20').forEach(n=>n.classList.toggle('on20',n.dataset.part===current.dataset.part));
  document.querySelectorAll('section.noteView20').forEach(n=>n.classList.remove('noteView20'));
  if(note&&sec)sec.classList.add('noteView20');
- el('overview19').hidden=!!(directory||note);
  sections.forEach((s,i)=>{
    const active=s===current;
    s.hidden=!!directory||((note||reading===0)?!active:reading===1&&s.dataset.part!==current.dataset.part);
@@ -161,7 +160,7 @@ function showChapters(target){
  track();
 }
 function jump16(){
- const id=location.hash.slice(1),target=el(id);
+ const id=location.hash.slice(1),target=el(id==='overview19'?'incident':id);
  if(!target){showChapters(sections[0]);return}
  showChapters(target);
  anchor();

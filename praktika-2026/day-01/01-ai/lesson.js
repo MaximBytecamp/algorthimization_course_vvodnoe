@@ -15,7 +15,6 @@ function track(){
   const nodes=all('main section');
   let active=nodes.findLastIndex(n=>!n.hidden&&n.getBoundingClientRect().top<=100);
   all('nav a:not(.return)').forEach((a,i)=>a.classList.toggle('active',i===(active<0?nodes.findIndex(n=>!n.hidden):active)));
-  const sec=nodes.find(s=>!s.hidden&&s.getBoundingClientRect().bottom>100);const n=sec?.querySelector('.part16 span')?.textContent.match(/Шаг (\d+)/);$('.meter i').style.width=(scrollY>250?Number(n?.[1]||({mail:10,chat:11,independent:12}[sec?.id])||0)/12*100:0)+'%';
 }
 addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
 toggle('unit',i=>{
