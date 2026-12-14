@@ -37,7 +37,7 @@ dial.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefaul
 dial.onclick=e=>{if(e.target===dial)dial.close()};
 
 for(const [i,li] of all('ol>li').entries()){
- const b=document.createElement('button'),v=li.parentElement.start+[...li.parentElement.children].indexOf(li),k='task8-'+i;
+ const b=document.createElement('button'),v=li.parentElement.start+[...li.parentElement.children].indexOf(li),k='flow15-'+i;
  b.className='step';b.setAttribute('aria-label','Отметить шаг '+v);
  function draw(){b.textContent=state[k]?'✓':v;b.setAttribute('aria-pressed',String(!!state[k]))}
  b.onclick=()=>{state[k]=!state[k];keep();draw()};draw();li.prepend(b)
@@ -55,11 +55,9 @@ function field(i){
  let input=choices?'<select><option value="">Выберите вариант</option>'+choices.map(s=>'<option>'+s+'</option>').join('')+'</select>':i===qs.length-1||n===4&&i>4?'<textarea rows="4"></textarea>':'<input autocomplete="off">';
  return '<label>'+qs[i]+input.replace(/^<(\w+)/,'<$1 id="q'+i+'"')+'</label>'
 }
-const urls='<div class="paperlab"><h3>Проверка разметки</h3>'+field(0)+field(1)+'<button id="checkURL">Проверить ссылки</button><p role="status" id="urlStatus"></p></div>';
-if(n===2)$('#urlcheck').innerHTML=urls;
 lab.innerHTML='<h3>'+['Сверка десяти визитов','Отчёт по разметке','Настройки веб-потока','Проверка GA4 Lab'][n-1]+'</h3>'+
-(n===1?'<p>Введите пять количеств и процент без знака %. Укажите визит в формате V и номер. Сверьте результат по диаграмме.</p><div id="graph"></div>':n===2?'<a href="#urlcheck">Проверить обе ссылки выше ↑</a>':n===3?'<p>Возьмите данные своего веб-потока из GA4 и сравните Measurement ID с идентификатором в коде тега.</p>':'<p>Для двух ссылок сохраните общие social и winter_post. Во второй замените telegram на vk. Укажите результаты до и после исправления.</p>')+
-qs.map((q,i)=>n===2&&i<2?'':field(i)).join('')+
+(n===1?'<p>Введите пять количеств и процент без знака %. Укажите визит в формате V и номер. Сверьте результат по диаграмме.</p><div id="graph"></div>':n===2?'<p>Адреса из строк A и B проверяются вместе с выводом.</p>':n===3?'<p>Возьмите данные своего веб-потока из GA4 и сравните Measurement ID с идентификатором в коде тега.</p>':'<p>Для двух ссылок сохраните общие social и winter_post. Во второй замените telegram на vk. Укажите результаты до и после исправления.</p>')+
+qs.map((q,i)=>field(i)).join('')+
 '<button id="check">Проверить поля</button><button class="primary" id="download">Скачать отчёт ↓</button><p role="status" id="feedback"></p>';
 const inputs=qs.map((q,i)=>$('#q'+i)),values=()=>inputs.map(f=>f.value.trim());
 function chart(){
@@ -67,7 +65,7 @@ function chart(){
  $('#graph').replaceChildren();values().slice(0,5).forEach((v,i)=>{
  const r=document.createElement('div');r.style.width=10*Math.min(10,Math.max(0,+v||0))+'%';$('#graph').append(qs[i]+' · '+(v||'—'),r)})
 }
-inputs.forEach((f,i)=>{f.value=state['q'+i]||'';if(n===3&&i===0&&['Свой поток GA4','Тренажёр'].includes(f.value))f.value='';f.oninput=()=>{state['q'+i]=f.value;keep();chart();$('#feedback').textContent='';if(n===2)$('#urlStatus').textContent=''}});chart();
+inputs.forEach((f,i)=>{f.value=state['q'+i]||'';if(n===3&&i===0&&['Свой поток GA4','Тренажёр'].includes(f.value))f.value='';f.oninput=()=>{state['q'+i]=f.value;keep();chart();$('#feedback').textContent='';}});chart();
 function urlError(arr,origin){
  for(let i=0;i<2;i++){
  const src=['telegram','vk'][i],problem=src+' — ';
@@ -80,7 +78,6 @@ function urlError(arr,origin){
  if([...u.searchParams].length!==3)return problem+'оставьте три поля из справочника.'
  }return ''
 }
-if(n===2)$('#checkURL').onclick=()=>$('#urlStatus').textContent=urlError(values(),'https://example.com')||'Обе ссылки размечены верно. Проверьте их на стенде.';
 function validate(v){
  const missing=v.findIndex(a=>!a);if(missing!==-1)return 'Заполните поле «'+qs[missing]+'».';
  if(n===1){

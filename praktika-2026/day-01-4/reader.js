@@ -40,31 +40,6 @@ function filterTerms(){
  list.innerHTML=items.map(([t,d])=>'<p><b>'+t+'</b><br>'+d+'</p>').join('')||'<p>Совпадений нет. Попробуйте часть слова.</p>';
 }
 filterTerms();search.oninput=filterTerms;
-const ex=$('#exercise'),example=$('#example');
-if(ex){
-const demos=[
-['Два журнала одного визита','Кнопки меняют пример на экране. Запросов в сеть здесь нет. Нажмите «Места есть», запомните номер справа, затем «Сбой счётчика». Заявка R1 осталась в реестре, а слева исчезло событие generate_lead.',['Места есть','Мест нет','Сбой счётчика'],[
-['generate_lead','R1 · принято','Место занято. Запись и событие подтверждают один результат.'],
-['form_error','Пусто','Запрос отклонён. В журнале появилась ошибка, место осталось свободным.'],
-['form_start','R1 · принято','Место уже занято. Потеряна отметка об успехе. Найдите эту ситуацию в выгрузке по номеру визита.']],['Конец журнала','Реестр заявок']],
-['Что прочитает браузер?','Нажмите «Верная ссылка», затем «Опечатка». Сравните написание utm_source в адресе и значение под ним. Надпись (not set) означает, что ожидаемый параметр не найден. Нажмите «После #» и посмотрите, какие ещё данные исчезли.',['Верная ссылка','Опечатка','После #'],[],['Источник','Кампания']],
-
-];
-const [title,hint,options,states,headers]=demos[n-1];
-ex.innerHTML='<div class="tag">Демонстрация · '+n+' / 4</div><h3>'+title+'</h3><p>'+hint+'</p><div class="switches">'+options.map(t=>'<button>'+t+'</button>').join('')+'</div><div class="case" aria-live="polite"><code></code><div class="compare">'+headers.map(t=>'<div>'+t+'<strong></strong></div>').join('')+'</div><p></p></div>';
-function run(i){
- let row=states[i],url='';
- if(n===2){
-  const u=new URL('https://example.com/'+['?utm_source','?utm_sorce','#utm_source'][i]+'=vk&utm_medium=social&utm_campaign=winter_post');
-  url=u.href;
-  row=['utm_source','utm_campaign'].map(k=>u.searchParams.get(k)||'(not set)');
-  row.push(['Оба поля прочитаны. Сохраните эти значения перед переходом к программе.','В ключе utm_source пропущена буква u. Кампания видна, источник потерян.','После решётки браузер видит фрагмент. Все метки оказались за пределами строки запроса.'][i])
- }
- all('.switches button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
- $('.case code').textContent=url;all('.compare strong').forEach((s,j)=>s.textContent=row[j]);$('.case p').textContent=row[2];
-}
-all('.switches button').forEach((b,i)=>b.onclick=()=>run(i));run(0);
-}
 if(n===2){
  const box=document.createElement('div');box.className='paperlab';
  box.innerHTML='<h3>Проверка всех шести строк</h3><p>Сохраните исправления. Выберите свой <b>fixed.csv</b> с заголовком id,source,url. Если найдена ошибка, исправьте строку в редакторе и выберите файл ещё раз. Проверка выполняется в браузере.</p><input type="file" id="csv" accept=".csv,text/csv" aria-label="Выбрать fixed.csv"><p role="status" id="csvResult"></p>';
@@ -83,7 +58,10 @@ if(n===2){
  const error=urlError(i%2?[other,url]:[url,other],'https://example.com');if(error)problems.push(letter+' · '+error);
  }
  });
- out.textContent=problems.join('\n')||'Все шесть строк верны. Приложите fixed.csv к отчёту.';
+ if(!problems.length){
+   rows.slice(0,2).forEach((row,i)=>{inputs[i].value=row.split(',')[2];inputs[i].dispatchEvent(new Event('input'))})
+ }
+ out.textContent=problems.join('\n')||'Все шесть строк верны. Ссылки A и B добавлены в отчёт. Приложите fixed.csv.';
  };
 }
 const topics=all('main>section'),modes=all('[data-mode]');
