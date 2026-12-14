@@ -4,15 +4,38 @@ let state={};
 try{state=JSON.parse(localStorage.getItem(key))||{}}catch{}
 function keep(){try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
 $('#print').onclick=()=>print();
-const dial=$('dialog'),big=$('dialog img');
-for(const img of all('figure img')){
- img.tabIndex=0;img.setAttribute('role','button');img.title='Увеличить';
- img.onclick=()=>{big.src=img.src;big.alt=img.alt;big.className='';dial.showModal();dial.scrollTo(0,0)};
- img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}}
+const dial=$('dialog'),viewer=$('#viewer'),frames=all('figure.walkthrough');
+let position=0;
+function zoomFrame(){
+ const wide=viewer.classList.toggle('wide');
+ $('#zoom').textContent=wide?'Уместить':'Увеличить';
 }
-big.onclick=()=>big.classList.toggle('large');
+function renderScreen(i){
+ position=Math.max(0,Math.min(frames.length-1,i));
+ const copy=frames[position].cloneNode(true);copy.removeAttribute('id');
+ copy.querySelector('.expand').remove();copy.querySelector('.frameLinks').remove();
+ const img=copy.querySelector('img');img.removeAttribute('tabindex');img.removeAttribute('role');img.removeAttribute('title');
+ viewer.className='';$('#zoom').textContent='Увеличить';$('#toggle').setAttribute('aria-pressed','true');
+ const area=document.createElement('div');area.className='zoomArea';
+ const picture=copy.querySelector('.picture');picture.replaceWith(area);area.append(picture);picture.onclick=zoomFrame;
+ viewer.replaceChildren(copy);
+ $('#counter').textContent=(position+1)+' / '+frames.length;
+ $('#prev').disabled=!position;$('#after').disabled=position===frames.length-1;
+ if(!dial.open)dial.showModal();
+ dial.scrollTop=0;
+}
+frames.forEach((f,i)=>{
+ const img=f.querySelector('img');img.tabIndex=0;img.setAttribute('role','button');img.title='Открыть с подсказками';
+ img.onclick=f.querySelector('.expand').onclick=()=>renderScreen(i);
+ img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}};
+});
+$('#zoom').onclick=zoomFrame;
+$('#toggle').onclick=()=>$('#toggle').setAttribute('aria-pressed',String(!viewer.classList.toggle('plain')));
+$('#prev').onclick=()=>renderScreen(position-1);$('#after').onclick=()=>renderScreen(position+1);
 $('#close').onclick=()=>dial.close();
+dial.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();renderScreen(position+(e.key==='ArrowRight'?1:-1))}};
 dial.onclick=e=>{if(e.target===dial)dial.close()};
+
 for(const [i,li] of all('ol>li').entries()){
  const b=document.createElement('button'),v=li.parentElement.start+[...li.parentElement.children].indexOf(li),k='s'+i;
  b.className='step';b.setAttribute('aria-label','Отметить шаг '+v);
