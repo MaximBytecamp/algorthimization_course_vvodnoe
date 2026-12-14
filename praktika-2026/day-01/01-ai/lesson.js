@@ -15,7 +15,7 @@ function track(){
   const nodes=all('main section');
   let active=nodes.findLastIndex(n=>!n.hidden&&n.getBoundingClientRect().top<=100);
   all('nav a:not(.return)').forEach((a,i)=>a.classList.toggle('active',i===(active<0?nodes.findIndex(n=>!n.hidden):active)));
-  $('.meter i').style.width=Math.min(100,100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+'%';
+  const sec=nodes.find(s=>!s.hidden&&s.getBoundingClientRect().bottom>100);const n=sec?.querySelector('.part16 span')?.textContent.match(/Шаг (\d+)/);$('.meter i').style.width=(n&&scrollY>250?Number(n[1])/12*100:0)+'%';
 }
 addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
 all('[data-claim]').forEach((b,i)=>b.onclick=()=>{
@@ -89,22 +89,20 @@ for(const m of mail){
   const card=put($('#inbox'),'article','');
   put(card,'div','Письмо № '+m.id,'tag');put(card,'p',m.body);
   const fields=put(card,'div','','fields');
-  function select(title,k,opts){
-    const l=put(fields,'label',title),s=put(l,'select','');
-    s.id=k+m.id;s.add(new Option('Выберите',''));opts.forEach(o=>s.add(new Option(o,o)));
-    s.onchange=()=>{card.lastElementChild.textContent='';$('#checked').textContent='';save()};
-  }
-  select('Адрес','a',m.options);select('Статус','s',[ready,hold]);
+  const label=put(fields,'label','Решение'),s=put(label,'select','');
+  s.id='a'+m.id;s.add(new Option('Выберите действие',''));
+  for(const a of m.options)s.add(new Option(a==='—'?'Уточнить адрес':'Отправить · '+a,a));
+  s.onchange=()=>{card.lastElementChild.textContent='';$('#checked').textContent='';save()};
   put(card,'div','').id='f'+m.id;
 }
 for(const el of all('select,textarea,#service'))if(saved[el.id])el.value=saved[el.id];
-function manual(m){return [m.id,$('#a'+m.id).value,$('#s'+m.id).value]}
+function manual(m){const a=$('#a'+m.id).value;return [m.id,a,a?(a==='—'?hold:ready):'']}
 function check(){
   let score=0;
   for(const m of mail){
     const [,a,s]=manual(m),ok=a===m.addr&&s===m.status,fb=$('#f'+m.id);
     fb.className=ok?'ok':'bad';
-    fb.textContent=!a||!s?'Выберите оба значения.':(ok?'Верно. ':'Проверьте решение. ')+m.note;
+    fb.textContent=!a||!s?'Выберите действие.':(ok?'Верно. ':'Проверьте решение. ')+m.note;
     score+=Number(ok);
   }
   $('#checked').textContent='Совпало с эталоном '+score+' из 5. '+(score===5?'Теперь сравните свои решения с ответами модели.':'Исправьте отмеченные строки и проверьте снова.');
@@ -160,7 +158,7 @@ const basedOnDemo=()=>$('#service').value==='Разбор примеров'||ans
 function compare(){
   const target=$('#results');target.replaceChildren();
   if(answers().some(s=>!s.trim())){$('#origin').textContent='Заполните оба ответа или возьмите два примера.';return}
-  $('#origin').textContent=basedOnDemo()?'Результат на готовых примерах.':'Результат проверки введённых строк.';
+  $('#origin').textContent=basedOnDemo()?'В отчёте будет отмечен разбор готовых примеров.':'Результат проверки введённых строк.';
   return answers().map((s,i)=>{
     const r=evaluateMail(s),column=put(target,'div','');
     put(column,'h3','Ответ '+names[i]+' · '+r.score);
@@ -217,7 +215,7 @@ $('#freeze').onclick=()=>{
    if(!confirm('Сначала скачайте текущий отчёт. При изменении В будут очищены ответ В и вывод о допуске. Повторный запуск на знакомых письмах уже не будет независимым. Продолжить?'))return;
    $('#trial1').value='';$('#verdict').value='';$('#delta').replaceChildren();$('#hintTrial1').textContent='';
  }
- lockTrial(!locked);save();$('#exportStatus').textContent='';
+ lockTrial(!locked);openPhase20(locked?'inputs20':'rules20',true);save();$('#exportStatus').textContent='';
 };
 const projectPrompt=i=>[fixed,i?$('#policyV').value.trim():baseline,letters].join('\n\n');
 for(const i of [0,1])$('#copyTrial'+i).onclick=async()=>{
@@ -260,12 +258,21 @@ function showControl(){
    const r=assess(i);
    put(target,'h3',(i?'В':'Б')+' · '+(r.ok?'Прошёл на этой партии':'Нужна доработка'));
    put(target,'p',r.summary);
-   const detail=put(target,'details','');put(detail,'summary','Решения по письмам');
-   for(const f of r.findings)put(detail,'p',f);
+   const issues=r.findings.filter(f=>!/^\d{2} · Верно\.\s*$/.test(f));
+   for(const f of issues.slice(0,2))put(target,'p',f,'issue20');
+   if(issues.length>2)put(target,'p','Остальные замечания есть в файле отчёта.');
    return r;
  });
 }
-$('#gradeBoth').onclick=showControl;
+
+
+function openPhase20(id,scroll=false){
+ if(scroll)$('#'+id).scrollIntoView({block:'start',behavior:'instant'});
+}
+if(locked&&$('#trial0').value.trim()&&$('#trial1').value.trim())showControl();
+$('#gradeBoth').onclick=()=>{
+ showControl();$('#delta').scrollIntoView({block:'start',behavior:'instant'});
+};
 for(const n of [0,1])$('#trial'+n).addEventListener('input',()=>$('#delta').replaceChildren());
 
 $('#export').onclick=()=>{
@@ -289,7 +296,7 @@ $('#export').onclick=()=>{
 };
 $('#clear').onclick=()=>{
   if(!confirm('Очистить только черновик этой пары на этом устройстве?'))return;
-  lockTrial(false);
+  lockTrial(false);openPhase20('rules20');
   all('#delta,#hintTrial0,#hintTrial1').forEach(el=>el.replaceChildren());
   try{localStorage.removeItem(key)}catch{}
   all('select,textarea,#service').forEach(el=>el.value='');
@@ -307,12 +314,14 @@ function todo19(){
  if(answers().some(s=>!s.trim()))gaps.push(['bench19','Добавить оба ответа']);
  if(!$('#takeaway').value.trim())gaps.push(['takeaway','Записать вывод']);
  if(!locked)gaps.push(['policyV','Зафиксировать правила В']);
- else if(!$('#trial0').value.trim()||!$('#trial1').value.trim())gaps.push(['trial','Добавить результаты на 12 письмах']);
+ else if(!$('#trial0').value.trim()||!$('#trial1').value.trim())gaps.push(['inputs20','Добавить результаты на 12 письмах']);
  if(!$('#counter').value.trim())gaps.push(['counter','Привести два своих письма']);
  if(!$('#verdict').value.trim())gaps.push(['verdict','Обосновать решение']);
- put(dest,'b',gaps.length?'Что осталось для полного отчёта':'Все обязательные поля заполнены. Перед сдачей перечитайте вывод.');
+ put(dest,'b',gaps.length?'Осталось выполнить — '+gaps.length:'Отчёт заполнен. Перед сдачей перечитайте вывод.');
  if(gaps.length)dest.append(document.createElement('br'));
- gaps.forEach(([id,label])=>{put(dest,'a',label).href='#'+id});
+ if(gaps.length)put(dest,'a',gaps[0][1]+' →').href='#'+gaps[0][0];
+ $('#export').textContent=gaps.length?'Скачать черновик .md':'Скачать отчёт .md';
+ $('#export').disabled=answers().some(s=>!s.trim());
 }
 document.addEventListener('change',todo19);
 document.addEventListener('input',ev=>{if(ev.target.matches('textarea,#service'))todo19()});

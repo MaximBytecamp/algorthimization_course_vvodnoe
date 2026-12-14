@@ -25,13 +25,13 @@ filter();
 function anchor(){
  const hash=location.hash.slice(1);
  if(hash==='glossary'||hash.startsWith('term-')){
-   glossary.open=true;
+   glossary.hidden=false;
    if(hash!=='glossary'){el('termSearch').value='';filter()}
    el(hash)?.scrollIntoView();
  }
 }
 
-document.querySelectorAll('a[href="#glossary"]').forEach(a=>a.addEventListener('click',()=>{glossary.open=true}));
+
 const vocab=[['Достав',41],['ьте',13],[' атлас',83],[' в',9],[' библиотеку',72],['.',5],[' ',7],['в',8],['атлас',82],['библиотеку',71],['7Б',93],['7',90],['Б',92]];
 const vec={41:[0.2,-0.6,0.1],13:[0.3,0.7,-0.2],83:[0.4,-0.1,0.9],9:[0.1,0.2,0.1],72:[0.7,0.6,-0.2],5:[-0.1,0,0.7],7:[0.1,-0.5,0.8],8:[0.6,-0.7,0.1],82:[0.5,-0.1,0.8],71:[0.7,0.5,-0.1],93:[0.4,0.1,0.2],90:[0.3,0.2,0.1],92:[-0.3,0.1,0.5]};
 function tokenize(){
@@ -141,39 +141,41 @@ let reading=0,current=sections[0];
 function showChapters(target){
  const sec=target?.closest('section');
  if(sec)current=sec;
+ const directory=target?.closest('.directory20'),note=target?.closest('.reading20');
+ document.querySelectorAll('.directory20,.reading20').forEach(node=>node.hidden=node!==directory&&node!==note);
+ document.querySelectorAll('.directory20 .back20').forEach(a=>a.href='#'+current.id);
+ document.querySelectorAll('.navChapter20').forEach(n=>n.classList.toggle('on20',n.dataset.part===current.dataset.part));
+ document.querySelectorAll('section.noteView20').forEach(n=>n.classList.remove('noteView20'));
+ if(note&&sec)sec.classList.add('noteView20');
+ el('overview19').hidden=!!(directory||note);
  sections.forEach((s,i)=>{
    const active=s===current;
-   s.hidden=reading===0?!active:reading===1&&s.dataset.part!==current.dataset.part;
+   s.hidden=!!directory||((note||reading===0)?!active:reading===1&&s.dataset.part!==current.dataset.part);
    sectionLinks[i].classList.toggle('here',active);
  });
  for(const a of document.querySelectorAll('.chapLinks a')){
    if(a.hash==='#'+current.id)a.setAttribute('aria-current','page');
    else a.removeAttribute('aria-current');
  }
- for(const d of document.querySelectorAll('details[data-topic-group]'))d.open=d.dataset.topicGroup===current.dataset.part;
  document.querySelectorAll('[data-read17]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.read17===reading)));
  track();
 }
 function jump16(){
  const id=location.hash.slice(1),target=el(id);
  if(!target){showChapters(sections[0]);return}
- if(target.closest('section')&&el('chapters').open)el('chapters').open=false;
- if(target.closest('section')&&glossary.open)glossary.open=false;
  showChapters(target);
- for(let e=target;e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;
  anchor();
  target.scrollIntoView({behavior:'instant'});
  track();
 }
 document.querySelectorAll('[data-read17]').forEach(b=>b.onclick=()=>{
- reading=+b.dataset.read17;showChapters();current.scrollIntoView({behavior:'instant'});
+ reading=+b.dataset.read17;history.replaceState(null,"","#"+current.id);showChapters(current);current.scrollIntoView({behavior:'instant'});
 });
 window.addEventListener('hashchange',jump16);
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  const target=el(a.hash.slice(1));
- if(a.hash==='#chapters'&&el('chapters').open){e.preventDefault();jump16();return}
  if(a.hash===location.hash){e.preventDefault();jump16()}
  else if(target)showChapters(target);
 });
