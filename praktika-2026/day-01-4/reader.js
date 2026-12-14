@@ -57,14 +57,14 @@ const demos=[
 ['Коммит b4e21','b4e21 · тег везде','Сверьте G-ID в исходном коде и карточке потока. Откройте Realtime в этом ресурсе. Запишите время теста и результат, даже если на экране ноль.']],['GitHub','На сайте']]
 ];
 const [title,hint,options,states,headers]=demos[n-1];
-ex.innerHTML='<div class="tag">Опыт · '+n+' / 4</div><h3>'+title+'</h3><p>'+hint+'</p><div class="switches">'+options.map(t=>'<button>'+t+'</button>').join('')+'</div><div class="case" aria-live="polite"><code></code><div class="compare">'+headers.map(t=>'<div>'+t+'<strong></strong></div>').join('')+'</div><p></p></div>';
+ex.innerHTML='<div class="tag">Демонстрация · '+n+' / 4</div><h3>'+title+'</h3><p>'+hint+'</p><div class="switches">'+options.map(t=>'<button>'+t+'</button>').join('')+'</div><div class="case" aria-live="polite"><code></code><div class="compare">'+headers.map(t=>'<div>'+t+'<strong></strong></div>').join('')+'</div><p></p></div>';
 function run(i){
  let row=states[i],url='';
  if(n===2){
   const u=new URL('https://example.com/'+['?utm_source','?utm_sorce','#utm_source'][i]+'=vk&utm_medium=social&utm_campaign=winter_post');
   url=u.href;
   row=['utm_source','utm_campaign'].map(k=>u.searchParams.get(k)||'(not set)');
-  row.push(['Оба поля прочитаны. Сохраните эти значения перед переходом к программе.','В имени source пропущена буква u. Кампания видна, источник потерян.','После решётки браузер видит фрагмент. Все метки оказались за пределами строки запроса.'][i])
+  row.push(['Оба поля прочитаны. Сохраните эти значения перед переходом к программе.','В ключе utm_source пропущена буква u. Кампания видна, источник потерян.','После решётки браузер видит фрагмент. Все метки оказались за пределами строки запроса.'][i])
  }
  all('.switches button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
  $('.case code').textContent=url;all('.compare strong').forEach((s,j)=>s.textContent=row[j]);$('.case p').textContent=row[2];
@@ -92,7 +92,7 @@ if(n===2){
  };
 }
 const topics=all('main>section'),modes=all('[data-mode]');
-let mode=[0,1,2].includes(state.viewSteps)?state.viewSteps:2,current=topics[0];
+let mode=[0,1,2].includes(state.viewPractice7)?state.viewPractice7:2,current=topics[0];
 function show(el,scroll){
  current=el.closest('main>section')||current;
  const directory=el.closest('.directory');
@@ -106,7 +106,7 @@ function show(el,scroll){
  update();
 }
 function locate(){const el=document.getElementById(location.hash.slice(1));show(el||topics[0],!!el)}
-modes.forEach((b,i)=>b.onclick=()=>{mode=state.viewSteps=i;keep();show($('#chapters'),false)});
+modes.forEach((b,i)=>b.onclick=()=>{mode=state.viewPractice7=i;keep();show($('#chapters'),false)});
 window.addEventListener('hashchange',locate);
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');if(!a)return;
