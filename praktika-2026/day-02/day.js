@@ -1,5 +1,11 @@
-const sections=[...document.querySelectorAll('.lesson')],steps=[...document.querySelectorAll('.lesson .stage')],ctrl=document.querySelector('.controls'),box=document.querySelector('dialog'),form=document.querySelector('form');
-let pos=0;
+const sections=[...document.querySelectorAll('.lesson')],allSteps=[...document.querySelectorAll('.lesson .stage')],ctrl=document.querySelector('.controls'),box=document.querySelector('dialog'),form=document.querySelector('form');
+const baseSteps=allSteps.filter(step=>!step.closest('#extension')),extraSteps=allSteps.filter(step=>step.closest('#extension'));
+let steps=baseSteps,pos=0;
+function launchDeck(item){
+ steps=item?.closest('#extension')?extraSteps:baseSteps;
+ allSteps.forEach(s=>s.classList.remove('current'));
+ present(Math.max(0,steps.indexOf(item)));
+}
 function present(i){
 pos=Math.max(0,Math.min(i,steps.length-1));
 const item=steps[pos],sec=item.closest('.lesson');
@@ -14,7 +20,7 @@ window.scrollTo(0,0);
 function closeDeck(finish=false){ctrl.hidden=true;document.body.classList.remove('deck');history.replaceState(null,'',location.pathname+'#'+(finish?'report':steps[pos].id));document.querySelector(location.hash).scrollIntoView()}
 function next(){if(pos===steps.length-1)closeDeck(true);else present(pos+1)}
 ctrl.firstElementChild.onclick=()=>present(pos-1);ctrl.querySelector('.next').onclick=next;ctrl.lastElementChild.onclick=()=>closeDeck();
-document.querySelector('.launch').onclick=()=>present(0);document.querySelectorAll('.fromHere').forEach(b=>b.onclick=()=>present(steps.indexOf(b.closest('.stage'))));
+document.querySelector('.launch').onclick=()=>launchDeck();document.querySelectorAll('.fromHere').forEach(b=>b.onclick=()=>launchDeck(b.closest('.stage')));
 const switcher=document.querySelector('.markSwitch');
 switcher.onclick=()=>{
  const hidden=document.body.classList.toggle('noMarks');
