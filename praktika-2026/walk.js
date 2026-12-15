@@ -100,42 +100,42 @@ function createWorld() {
       part.position.set(x,0,z);
       book.add(part);
     };
-    block(1,1.33,.18,0,0,0xf6d9a1);
-    for(const z of [-.11,.11])block(1.07,1.4,.04,0,z,0x0d4147);
-    block(.085,1.4,.27,-.51,0,0xad6d36);
-    const cover=document.createElement('canvas');
-    cover.width=384;cover.height=512;
-    const pen=cover.getContext('2d');
-    const sky=pen.createLinearGradient(0,0,225,480);
-    sky.addColorStop(0,'#1b6666');sky.addColorStop(1,'#061d31');
-    pen.fillStyle=sky;pen.fillRect(0,0,384,512);
-    pen.strokeStyle='#e7ae60';pen.lineWidth=7;pen.strokeRect(12,12,360,488);
-    pen.lineWidth=2;pen.strokeRect(22,22,340,468);
-    pen.fillStyle='#ffdf95';
-    pen.beginPath();pen.arc(192,97,47,0,Math.PI*2);pen.fill();
-    pen.fillStyle='#155155';
-    pen.beginPath();pen.arc(210,82,43,0,Math.PI*2);pen.fill();
-    pen.fillStyle='#ffdf95';pen.textAlign='center';pen.font='bold 298px Georgia, serif';
-    pen.fillText('3',192,369);
-    pen.font='36px serif';
-    for(const [x,y] of [[66,91],[294,144],[315,64],[77,179],[60,345],[316,313],[200,450]])pen.fillText('✦',x,y);
-    for(const x of [57,102,282,327]){
-      const bottom=489,top=x===57||x===327?370:404;
-      pen.beginPath();pen.moveTo(x,top);pen.lineTo(x-28,bottom);pen.lineTo(x+28,bottom);pen.fill();
+    block(.94,1.37,.236,.015,0,0xe5ca9f);
+    for(const z of [-.135,.135])block(1,1.44,.034,0,z,0x552032);
+    block(.065,1.44,.31,-.48,0,0x491e30);
+    const art=new Image();
+    const faces=[];
+    function face(start,width,w,angle,x,z){
+      const cover=document.createElement('canvas');
+      cover.width=width;cover.height=695;
+      const pen=cover.getContext('2d');
+      pen.fillStyle='#742939';pen.fillRect(0,0,width,695);
+      const map=new T.CanvasTexture(cover);
+      if(T.SRGBColorSpace)map.colorSpace=T.SRGBColorSpace;
+      else if(T.sRGBEncoding)map.encoding=T.sRGBEncoding;
+      map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      const panel=new T.Mesh(new T.PlaneGeometry(w,1.44),new T.MeshBasicMaterial({map}));
+      panel.position.set(x,0,z);panel.rotation.y=angle;
+      panel.userData.sign=true;
+      book.add(panel);
+      faces.push(()=>{pen.drawImage(art,start,0,width,695,0,0,width,695);map.needsUpdate=true;});
     }
-    const map=new T.CanvasTexture(cover);
-    if(T.SRGBColorSpace)map.colorSpace=T.SRGBColorSpace;
-    const front=new T.Mesh(new T.PlaneGeometry(1.01,1.39),new T.MeshBasicMaterial({map}));
-    front.position.set(.03,0,.133);
-    front.userData.sign=true;
-    book.add(front);
+    face(586,438,1,0,0,.155);
+    face(0,435,1,Math.PI,0,-.155);
+    face(435,151,.31,-Math.PI/2,-.514,0);
+    art.onload=()=>{if(journalBody===book)faces.forEach(draw=>draw());};
+    art.src='shack/cover.webp';
+    for(const [x,y,a] of [[.493,.49,-.28],[.487,.38,.15],[.488,-.52,.23]]){
+      const slip=new T.Mesh(new T.BoxGeometry(.13,.14,.012),new T.MeshBasicMaterial({color:0xeed7b8}));
+      slip.position.set(x,y,a*.22);slip.rotation.z=a;book.add(slip);
+    }
     glow(book,0,0,-.23,3.8,0xffd877,.73);
     for(const [x,y] of [[-.61,.5],[.62,-.37],[.35,.8]])glow(book,x,y,.16,.28,0xffe6aa,.95);
     return t=>{
       book.position.set(-1.6,1.48+Math.sin(1.65*t)*.09,8.35);
       book.lookAt(camera.position);
       book.rotateZ(-.09+.045*Math.sin(1.3*t));
-      book.rotateY(.16*Math.cos(.92*t));
+      book.rotateY(.21+.21*Math.cos(.92*t));
     };
   }
   function load(room){
@@ -555,6 +555,11 @@ function createWorld() {
   }
   const projected=new T.Vector3(), nearest=new T.Vector3();
   function render(dt=0){
+    if(!game && camera.aspect<.8){
+      const base=state.firstPerson?81:73;
+      const fov=meeting?Math.max(base,Math.atan(.405/camera.aspect)*360/Math.PI):base;
+      if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    }
     const choosing=!state.course;
     if(choosing){
       const mobile=camera.aspect<1;
@@ -608,8 +613,8 @@ function createWorld() {
   function meetHost(){
     meeting=true;
     const distance=camera.aspect<.8?4.1:innerHeight<560?5.7:4.16;
-    yaw=.28;
-    camera.position.set(-3.15+distance*Math.sin(yaw),1.72,8.35+distance*Math.cos(yaw));
+    yaw=camera.aspect<.8?.11:.28;
+    camera.position.set(-3.15+(camera.aspect<.8?.77:0)+distance*Math.sin(yaw),1.72,8.35+distance*Math.cos(yaw));
     pitch=-.085;
     render();
   }

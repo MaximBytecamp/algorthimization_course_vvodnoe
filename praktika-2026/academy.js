@@ -282,11 +282,11 @@ byId('skip').onclick=showWelcome;
 byId('again').onclick=()=>startMovie(true);
 function openJournal(){
   if(!state.course)return;
-  panel('Дневник № 3','Чернильное озеро','');
+  panel('Дневник № 3','Хижина Чудес','');
   dialog.classList.add('inkGate');
   const frame=document.createElement('iframe');
-  frame.title='Чернильное озеро · Итоги первого дня';
-  frame.src='ink-lake.html?course='+state.course;
+  frame.title='Хижина Чудес · Итоги первого дня';
+  frame.src='ink-lake.html?v=shack3&course='+state.course;
   frame.onload=()=>{if(dialog.open && frame.isConnected)frame.focus();};
   content.append(frame);
 }
@@ -632,7 +632,7 @@ async function start() {
   startMovie();
   try {
     await script('three.min.js');
-    await Promise.all(['village.js','interior.js','square.js','walk.js?v=ink1','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
+    await Promise.all(['village.js','interior.js','square.js','walk.js?v=shack3','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
     world = createWorld();
     world.load(locationId);
   } catch (error) {
