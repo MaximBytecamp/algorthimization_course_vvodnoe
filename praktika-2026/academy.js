@@ -309,11 +309,11 @@ function openJournal(e){
   const fallback=()=>{
     if(session!==riftSession||session.flat)return;
     session.flat=true;
-    frame.src='ink-lake.html?v=atlas3a&course='+course;
+    frame.src='ink-lake.html?v=atlas4b&course='+course;
     frame.onload=()=>session.animation?.signal();
   };
   frame.title='Хижина Чудес · Итоги первого дня';
-  frame.src='shack-3d.html?v=atlas3a&course='+course;
+  frame.src='shack-3d.html?v=atlas4b&course='+course;
   content.append(frame);
   try{
     session.animation=journalRift({container:content,frame,origin,leave:returnToTree,fallback});
