@@ -8,8 +8,10 @@
 #tasks{color:#ffe8b0}
 @media(max-width:850px){header{align-items:flex-start}#overlook{flex-direction:column;align-items:flex-start;gap:12px}#overlook h1{font-size:23px}#overlook small{font-size:9px}.tools{flex-direction:column;align-items:flex-end;gap:7px}header button{font-size:13px;padding:8px 11px}#toast{top:26%}}
 @media(max-height:500px){#overlook div{display:none}.tools{flex-direction:row}header{padding:10px 12px}#tip{bottom:68px;max-width:60%;left:58%}}
+#readBook{position:fixed;transform:translate(-50%,-100%);background:#571e2c;color:#ffe4ac;box-shadow:0 3px #24111d,0 0 16px #fbc56091;padding:6px 12px;font-size:14px;white-space:nowrap}#readBook[hidden]{display:none}
+@media(max-width:600px){#readBook{font-size:12px;padding:5px 8px}}
 </style></head>
-<body><header><div id="overlook"><button id="tree">← К ёлке</button><div><small>Гравити Фолз　/　Дело № 3</small><h1>Хижина Чудес</h1></div></div><div class="tools"><button id="tasks">Дневник № 3</button><button id="night">☾ Ночь</button><button id="reset">⌂ На поляну</button></div></header>
+<body><button id="readBook" hidden>✦ Книга дня</button><header><div id="overlook"><button id="tree">← К ёлке</button><div><small>Гравити Фолз　/　Дело № 3</small><h1>Хижина Чудес</h1></div></div><div class="tools"><button id="tasks">В хижину</button><button id="night">☾ Ночь</button><button id="reset">⌂ На поляну</button></div></header>
 <footer><span class="mini"><kbd>W A S D</kbd>　Ходить</span><div id="pad"><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><button id="go">Поговорить с Биллом</button><span class="mini">Зажмите мышь и осмотритесь</span></footer>
 <div id="toast" hidden role="status"></div><div id="tip"></div><dialog id="page"><button id="close" aria-label="Закрыть">×</button><small id="who"></small><h2 id="title"></h2><p id="quote"></p><div id="answers" class="row"></div><p id="out"></p></dialog>
 <script>
@@ -19,12 +21,12 @@ function treeExit(){
   if(window.parent!==window)parent.postMessage('ink:close',location.origin);
   else location.replace('index.html#tree-'+course);
 }
-function visitShack(){location.replace('ink-lake.html?v=rift1&course='+course)}
+function visitShack(){location.replace('ink-lake.html?v=attic1&course='+course)}
 document.getElementById('tree').onclick=treeExit;
 document.getElementById('tasks').onclick=visitShack;
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog').open){e.preventDefault();treeExit()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();treeExit()}});
 </script>
-<script src="three.min.js" onerror="visitShack()"></script>
+<script src="fieldbook.js?v=1"></script><script src="three.min.js" onerror="visitShack()"></script>
 <script>
 'use strict';
 const $=s=>document.getElementById(s),T=THREE,V=(...a)=>new T.Vector3(...a),pi=Math.PI,tau=2*pi,sin=Math.sin,cos=Math.cos,clamp=T.MathUtils.clamp;
@@ -203,6 +205,50 @@ for(let [x,z] of [[-7,7],[7,6],[-4,8],[6,-4]])for(let j=0;j<4;j++){
 }
 for(let j of [-7,7,-4,6])block(j,j===-7?7:j===7?6:j===-4?8:-4,1.98,1.96);
 const light=new T.PointLight(0xff9b3b,9,7);light.position.set(-1.75,2.6,3.2);scene.add(light);
+
+// The outdoor reference book sits on a carved stand facing the path.
+const folio=group(scene,-1.43,0,7.56);folio.rotation.y=.93;
+block(-1.43,7.56,2,2);
+for(let s of [-1,1]){
+ log(folio,wood,s*.77,.62,0,.148,1.32);
+ box(folio,oak,s*.77,.09,0,.38,.16,1.12);
+ rod(folio,oak,[s*.77,.22,0],[s*1.16,1.12,0],.089)
+}
+box(folio,wood,0,.6,0,1.65,.18,.18);
+const tome=group(folio,0,1.58,0);tome.rotation.x=-.57;
+const leafTex=(left)=>imageTex(460,612,(c,w,h)=>{
+ c.fillStyle='#ffe1a0';c.fillRect(0,0,w,h);
+ c.strokeStyle='#6b3027';c.lineWidth=7;c.strokeRect(17,17,w-34,h-34);
+ c.fillStyle='#713323';c.font='bold 59px Georgia';c.textAlign='center';c.fillText(left?'ДЕНЬ I':'№ 3',230,99);
+ c.lineWidth=5;c.beginPath();c.arc(230,265,121,0,tau);c.stroke();
+ if(left){c.beginPath();c.moveTo(132,294);c.lineTo(185,221);c.lineTo(240,273);c.lineTo(323,189);c.stroke();for(let x of [126,185,240,323])c.fillRect(x-9,309,18,16)}
+ else{c.font='bold 180px Georgia';c.fillText('?',230,321)}
+ for(let i=0;i<6;i++)c.fillRect(52,427+i*23,265+rand()*80,7)
+});
+for(let s of [-1,1]){
+ const leaf=group(tome);leaf.rotation.y=-s*.18;
+ box(leaf,0x762636,s*.805,0,-.06,1.65,2.1,.14);
+ box(leaf,cream,s*.806,0,.074,1.53,1.99,.186);
+ for(let i=0;i<4;i++)box(leaf,0xb47c40,s*1.573,0,.014+i*.038,.015,1.94,.008);
+ panel(leaf,leafTex(s<0),s*.8,0,.172,1.5,1.96,true);
+ for(let y of [-.97,.97])box(leaf,0xe8a43f,s*1.54,y,-.023,.2,.17,.16)
+}
+box(tome,0x951e28,.12,-.74,.19,.108,.97,.019);
+glow(tome,0,0,.3,3.8,0xffc64a,.26);
+const readingSpot=V(-1.43,2.78,7.56);
+function readOutside(){
+ keys.clear();drag=null;travel=null;
+ readFieldbook(course)
+}
+function folioPrompt(){
+ const el=$('readBook'),v=readingSpot.clone().project(camera),near=pos.distanceTo(readingSpot)<3.6;
+ const x=(v.x+1)*innerWidth/2,y=(1-v.y)*innerHeight/2;
+ el.hidden=!!travel||page.open||v.z>1||v.z<0||x<0||x>innerWidth||y>innerHeight-65||y<0;
+ if(!el.hidden){el.style.left=clamp(x,74,innerWidth-74)+'px';el.style.top=clamp(y,97,innerHeight-100)+'px'}
+ if(near&&!travel&&!page.open){$('go').textContent='Читать книгу';$('go').dataset.book='yes'}
+ else if($('go').dataset.book){delete $('go').dataset.book;updateUI()}
+}
+$('readBook').onclick=readOutside;
 // Batch repeated static geometry while keeping interactive meshes separate.
 set.updateMatrixWorld(true);
 const batches=new Map(),tmp=[];
@@ -271,7 +317,7 @@ function resize(){
 resize();addEventListener('resize',resize);
 function home(){
  let d=clamp(16.1/Math.min(1,camera.aspect*1.48),16.1,23);
- pos.set(.56*d,4.4,.829*d+1.4);yaw=.591;pitch=camera.aspect<.8?-.054:-.012;walk=false;travel=null;keys.clear();drag=null;if(phase===4){phase=3;updateUI()}
+ pos.set(.56*d,4.4,.829*d+1.4);yaw=camera.aspect<.55?.633:.591;pitch=camera.aspect<.8?-.054:-.012;walk=false;travel=null;keys.clear();drag=null;if(phase===4){phase=3;updateUI()}
 }
 home();
 let timer;
@@ -297,9 +343,10 @@ function talk(){
 function found(){
  if(phase>=3)return;
  phase=2;updateUI();
- dialog('Дневник № 3','Одна буква, два сигнала','Ты нажал на S один раз. В журнале два одинаковых события с номером клика 47. Сколько разных кликов можно подтвердить?');
- choice('Один',()=>{page.close();home();phase=3;try{localStorage.setItem(unlockKey,'1')}catch{}flight=.001;updateUI();sky(true);toast('Верно! Два сигнала, один клик. Билл открыл дверь.')},'gold');
- choice('Два',()=>{$('out').textContent='Посмотри на номер. Оба события относятся к одному клику.'})
+ dialog('Дневник № 3','Кто дёрнул вывеску?','В журнале три строки. Первая — визит A, клик 47. Вторая — визит B, клик 47. Третья — визит A, клик 47. Нумерация кликов начинается заново в каждом визите. Сколько разных кликов можно подтвердить?');
+ choice('Один',()=>{$('out').textContent='Одинаковые номера в разных визитах могут означать разные действия.'});
+ choice('Два',()=>{page.close();home();phase=3;try{localStorage.setItem(unlockKey,'1')}catch{}flight=.001;updateUI();sky(true);toast('A–47 и B–47. Третья строка повторяет первую. Дверь открыта!')});
+ choice('Три',()=>{$('out').textContent='Проверь, у каких строк совпадают и визит, и номер клика.'})
 }
 
 function porch(){
@@ -313,10 +360,10 @@ function door(){
  if(pos.distanceTo(V(-1.81,2.36,3.8))>2){porch();return}
  visitShack();
 }
-$('go').onclick=()=>{if(phase<3)talk();else porch()};
+$('go').onclick=()=>{if(pos.distanceTo(readingSpot)<3.6)readOutside();else if(phase<3)talk();else porch()};
 function check(x,z){return Math.hypot(x,z)<24.5&&!colliders.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)}
 addEventListener('keydown',e=>{
- if(page.open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(document.getElementById('atlas3')?.open||page.open||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='KeyE'&&!e.repeat)$('go').click();
  if(e.code==='KeyN'&&!e.repeat)sky(!night);
  if(e.code==='KeyR')home();
@@ -328,6 +375,7 @@ const ray=new T.Raycaster();
 function act(e){
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
  function hit(g){return ray.intersectObject(g,true).some(h=>h.object.isMesh)}
+ if(hit(folio))return readOutside();
  if(hit(bill))return talk();
  if(hit(loose))return phase<3?found():toast('MYSTERY SHACK. Все буквы на месте.');
  let p=ray.ray.closestPointToPoint(V(-1.8,1.94,2.17),new T.Vector3());
@@ -379,7 +427,7 @@ function frame(now){
  if(flight){flight=Math.min(1,flight+dt*(reduced?40:.67));loose.position.lerpVectors(letterStart,signGoal,flight);loose.position.x+=1.36*sin(flight*pi);loose.rotation.z=-.53+flight*(tau+.48);if(flight===1)flight=0}
  smoke.forEach((s,i)=>{let a=(t*.16+i/9)%1;s.position.x=-3.55-a*1.8;s.position.y=7+a*5;s.scale.setScalar(.9+a*2.9);s.material.opacity=.36*(1-a)});
  flies.forEach(([s,y,k])=>{s.position.y=y+.5*sin(t+k);s.material.opacity=(night?.78:.3)*(.72+.28*sin(k*6+t*3))});
- renderer.render(scene,camera);
+ renderer.render(scene,camera);folioPrompt();
  if(!announced){announced=true;if(parent!==window)parent.postMessage('rift:ready',location.origin)}
 }
 requestAnimationFrame(frame);
