@@ -11,7 +11,7 @@ function createWorld() {
   const lakeObstacles=[[0,-8,2.45],[6,1,1.2],[7.6,1,.56]];
   for(let x=-8.5;x<=-3.5;x+=.5)lakeObstacles.push([x,2,.38],[x,4,.38]);
   let game, parade, returnPose, lightShow;
-  const obstacles=[[0,0,4],[-4.65,5.25,.84],[4.2,5,.95],[5,-4.8,.85],[-3.15,8.35,.8]];
+  const obstacles=[[0,0,4],[-4.65,5.25,.84],[4.2,5,.95],[5,-4.8,.85],[-3.15,8.35,.8],[-1.6,8.35,.74]];
   for(const s of [-1,1]){
     for (const z of [-6.5,6,15]) obstacles.push([10*s,z,1.3]);
     for(const z of [17,25,30,34])obstacles.push([s*(z===17?5:3.5),z,.54]);
@@ -90,7 +90,56 @@ function createWorld() {
     markers.length=0;
     byId('pins').replaceChildren();
   }
+  let journalBody;
+  function floatingJournal(){
+    const book=new T.Group();
+    journalBody=book;
+    scene.add(book);
+    const block=(w,h,d,x,z,color)=>{
+      const part=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
+      part.position.set(x,0,z);
+      book.add(part);
+    };
+    block(1,1.33,.18,0,0,0xf6d9a1);
+    for(const z of [-.11,.11])block(1.07,1.4,.04,0,z,0x0d4147);
+    block(.085,1.4,.27,-.51,0,0xad6d36);
+    const cover=document.createElement('canvas');
+    cover.width=384;cover.height=512;
+    const pen=cover.getContext('2d');
+    const sky=pen.createLinearGradient(0,0,225,480);
+    sky.addColorStop(0,'#1b6666');sky.addColorStop(1,'#061d31');
+    pen.fillStyle=sky;pen.fillRect(0,0,384,512);
+    pen.strokeStyle='#e7ae60';pen.lineWidth=7;pen.strokeRect(12,12,360,488);
+    pen.lineWidth=2;pen.strokeRect(22,22,340,468);
+    pen.fillStyle='#ffdf95';
+    pen.beginPath();pen.arc(192,97,47,0,Math.PI*2);pen.fill();
+    pen.fillStyle='#155155';
+    pen.beginPath();pen.arc(210,82,43,0,Math.PI*2);pen.fill();
+    pen.fillStyle='#ffdf95';pen.textAlign='center';pen.font='bold 298px Georgia, serif';
+    pen.fillText('3',192,369);
+    pen.font='36px serif';
+    for(const [x,y] of [[66,91],[294,144],[315,64],[77,179],[60,345],[316,313],[200,450]])pen.fillText('✦',x,y);
+    for(const x of [57,102,282,327]){
+      const bottom=489,top=x===57||x===327?370:404;
+      pen.beginPath();pen.moveTo(x,top);pen.lineTo(x-28,bottom);pen.lineTo(x+28,bottom);pen.fill();
+    }
+    const map=new T.CanvasTexture(cover);
+    if(T.SRGBColorSpace)map.colorSpace=T.SRGBColorSpace;
+    const front=new T.Mesh(new T.PlaneGeometry(1.01,1.39),new T.MeshBasicMaterial({map}));
+    front.position.set(.03,0,.133);
+    front.userData.sign=true;
+    book.add(front);
+    glow(book,0,0,-.23,3.8,0xffd877,.73);
+    for(const [x,y] of [[-.61,.5],[.62,-.37],[.35,.8]])glow(book,x,y,.16,.28,0xffe6aa,.95);
+    return t=>{
+      book.position.set(-1.6,1.48+Math.sin(1.65*t)*.09,8.35);
+      book.lookAt(camera.position);
+      book.rotateZ(-.09+.045*Math.sin(1.3*t));
+      book.rotateY(.16*Math.cos(.92*t));
+    };
+  }
   function load(room){
+    journalBody=null;
     meeting=false;
     route.onclick();
     target=null;prompt.hidden=true;lastStreet='';walking=false;
@@ -107,7 +156,8 @@ function createWorld() {
       camera.position.set(0,state.firstPerson?1.66:5.85,state.firstPerson?18.75:15.8);
       if(state.firstPerson)pitch=.105;
       const squareScene=buildSquare(scene,glow,state);
-      animate=squareScene.update;
+      const animateBook=floatingJournal();
+      animate=(t,dt,c)=>{squareScene.update(t,dt,c);animateBook(t);};
       parade=squareScene.parade;
       lightShow=squareScene.lightShow;
       streetFair(scene,marker,glow);
@@ -130,6 +180,7 @@ function createWorld() {
         }
       }
       marker('Максим Николаевич',[-3.15,2.64,8.35],talkToHost,7,'mentor');
+      marker('Дневник № 3',[-1.6,2.4,8.35],openJournal,14,'inkPin');
       marker('Лис',[-4.65,2.59,5.25],()=>speak('fox'),16);
       marker('Сова',[5,2.87,-4.8],()=>speak('owl'),10);
       marker('Гирлянда',[-3.18,1.08,2.22],()=>play(7),9);
@@ -398,7 +449,15 @@ function createWorld() {
     pitch=clamp(pitch-e.movementY*.00235,-1.23,1.18);
   });
   canvas.onpointerup=e=>{
-    if(!drag||!state.firstPerson||game||e.button!==0||Math.hypot(drag.x-e.clientX,drag.y-e.clientY)>5)return;
+    if(!drag||dialog.open||game||e.button!==0||Math.hypot(drag.x-e.clientX,drag.y-e.clientY)>5)return;
+    if(journalBody){
+      const ray=new T.Raycaster();
+      ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
+      if(ray.intersectObjects(journalBody.children.filter(o=>o.isMesh),false).some(hit=>hit.distance<15)){
+        openJournal();return;
+      }
+    }
+    if(!state.firstPerson)return;
     if(target){useTarget();return;}
     if(e.pointerType==='mouse' && canvas.requestPointerLock && !document.pointerLockElement){
       try{canvas.requestPointerLock()?.catch(()=>notify('Потяните мышью, чтобы повернуться.'));}catch{}
@@ -517,7 +576,7 @@ function createWorld() {
     }
     const used=[];
     for(const {pos,range,el} of markers) {
-      if(meeting && !el.classList.contains('mentor')){el.hidden=true;continue;}
+      if(meeting && !el.classList.contains('mentor') && !el.classList.contains('inkPin')){el.hidden=true;continue;}
       projected.copy(pos).project(camera);
       const x=(1+projected.x)*innerWidth/2, y=(1-projected.y)*innerHeight/2;
       const toy=el.classList.contains('toy');

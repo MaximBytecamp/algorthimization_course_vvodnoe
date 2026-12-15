@@ -42,6 +42,7 @@ function save() {
   catch { notify('В этом браузере находки сохранятся только до закрытия страницы.'); }
 }
 function panel(kicker, title, body) {
+  dialog.classList.remove('inkGate');
   world?.freeMouse();
   world?.leaveActivity();
   byId('kicker').textContent = kicker;
@@ -202,6 +203,7 @@ function showDay(n) {
     if(item.description)appendText(content,'p',item.description,'assignment');
     if(state.course===3 && n===1 && item.intro)link('Открыть программу дня ↗',introUrl());
     if(item.url)link('Открыть материалы',item.url);
+    if(n===1)button('Дневник № 3 · Итоги первого дня',openJournal);
     if(item.tools) appendText(content,'p',item.tools,'muted');
     if(item.pairs){
       appendText(content,'small','План дня · 4 пары по 90 минут');
@@ -278,6 +280,26 @@ byId('filmSound').onclick=()=>{
 byId('filmToggle').onclick=()=>movie.paused?movie.play().catch(showWelcome):movie.pause();
 byId('skip').onclick=showWelcome;
 byId('again').onclick=()=>startMovie(true);
+function openJournal(){
+  if(!state.course)return;
+  panel('Дневник № 3','Чернильное озеро','');
+  dialog.classList.add('inkGate');
+  const frame=document.createElement('iframe');
+  frame.title='Чернильное озеро · Итоги первого дня';
+  frame.src='ink-lake.html?course='+state.course;
+  frame.onload=()=>{if(dialog.open && frame.isConnected)frame.focus();};
+  content.append(frame);
+}
+byId('chronicle').onclick=openJournal;
+window.addEventListener('message',e=>{
+  if(e.origin===location.origin && e.data==='ink:close' && dialog.classList.contains('inkGate') &&
+    e.source===content.querySelector('iframe')?.contentWindow)dialog.close();
+});
+dialog.addEventListener('close',()=>{
+  if(dialog.open || !dialog.classList.contains('inkGate'))return;
+  dialog.classList.remove('inkGate');
+  content.replaceChildren();
+});
 function talkToHost(){
   if(deliver('mentor'))return;
   const latest=availableDays(state.course).at(-1);
@@ -290,6 +312,7 @@ function talkToHost(){
     button('Что есть в городе?',cityBoard,content,'primary');
   }
   const bar=actions();
+  button('Дневник № 3 · Итоги первого дня',openJournal,bar);
   button('Моё приветствие',()=>{dialog.close();showWelcome();},bar);
   button('Календарь',showCalendar,bar);
 }
@@ -540,6 +563,7 @@ function enter(id) {
   if(lockedHouse(id))return waitForDay(houseDays[id],rooms[id]);
   dialog.close();
   locationId = id;
+  byId('chronicle').hidden=id!==square;
   if(doors[id] && !state.visits.includes(id)){
     state.visits.push(id);
     save();
@@ -555,6 +579,7 @@ function flatView() {
   document.body.classList.add('flat');
   byId('view').innerHTML = '<article><h2>' + rooms[locationId] + '</h2><p>Доступен текстовый режим прогулки.</p></article>';
   const article = document.querySelector('article');
+  if(locationId===square)button('Дневник № 3 · Итоги первого дня',openJournal,article,'primary');
   if(locationId===lake)button('К маяку',showStory,article);
   if(locationId>lake)button('Заглянуть внутрь',()=>winterShop(locationId),article);
   chores.forEach(([name],i) => {
@@ -607,7 +632,7 @@ async function start() {
   startMovie();
   try {
     await script('three.min.js');
-    await Promise.all(['village.js','interior.js','square.js','walk.js','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
+    await Promise.all(['village.js','interior.js','square.js','walk.js?v=ink1','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
     world = createWorld();
     world.load(locationId);
   } catch (error) {
