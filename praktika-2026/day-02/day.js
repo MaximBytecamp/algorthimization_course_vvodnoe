@@ -64,3 +64,19 @@ inputs.forEach((f,i)=>{const k=location.pathname+'#answer'+i;try{f.value=localSt
 form.onsubmit=e=>{e.preventDefault();for(const f of inputs){if(!f.value.trim()){f.focus();return}}
 const md='# День 2 · '+document.title+'\n\n'+inputs.map(f=>'## '+f.labels[0].textContent+'\n\n'+f.value.trim()).join('\n\n');
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));a.download='report-0'+document.body.dataset.n+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+// Supplementary examples stay with their section and load only when opened.
+document.querySelectorAll('.labReel').forEach(reel=>{
+ const select=reel.querySelector('select'),[prev,next]=reel.querySelectorAll('button'),pic=reel.querySelector('.photo'),img=pic.querySelector('img');
+ const change=i=>{
+  select.selectedIndex=Math.min(select.length-1,Math.max(0,i));
+  const opt=select.selectedOptions[0],root='../../op03-informacionnye-tehnologii/lessons/';
+  prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===select.length-1;
+  img.alt=opt.textContent;reel.querySelector('figcaption').textContent=opt.textContent;
+  img.onload=()=>{img.width=img.naturalWidth;img.height=img.naturalHeight;pic.style.setProperty('--ratio',img.width/img.height)};
+  pic.href=root+opt.value;img.src=pic.href;
+  reel.querySelector('.labSource').href=root+opt.value.split('/')[0]+'/index.html#'+opt.dataset.id;
+ };
+ reel.ontoggle=()=>{if(reel.open&&!img.hasAttribute('src'))change(0)};
+ prev.onclick=()=>change(select.selectedIndex-1);next.onclick=()=>change(select.selectedIndex+1);select.onchange=()=>change(select.selectedIndex);
+ reel.onkeydown=e=>{if(e.key.startsWith('Arrow'))e.stopPropagation()}
+});
