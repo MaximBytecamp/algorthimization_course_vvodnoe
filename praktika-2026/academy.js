@@ -42,6 +42,7 @@ function save() {
   catch { notify('В этом браузере находки сохранятся только до закрытия страницы.'); }
 }
 function panel(kicker, title, body) {
+  disposeRift();
   dialog.classList.remove('inkGate');
   world?.freeMouse();
   world?.leaveActivity();
@@ -280,25 +281,60 @@ byId('filmSound').onclick=()=>{
 byId('filmToggle').onclick=()=>movie.paused?movie.play().catch(showWelcome):movie.pause();
 byId('skip').onclick=showWelcome;
 byId('again').onclick=()=>startMovie(true);
-function openJournal(){
-  if(!state.course)return;
+let riftSession=null;
+function disposeRift(){
+  if(!riftSession)return;
+  riftSession.animation?.stop();
+  riftSession.frame.remove();
+  riftSession=null;
+}
+function returnToTree(){
+  if(!riftSession)return;
+  disposeRift();
+  dialog.classList.remove('inkGate');
+  if(location.hash.startsWith('#day-'))setDay();
+  enter(square);
+  byId('program').focus({preventScroll:true});
+}
+function openJournal(e){
+  if(!state.course||riftSession)return;
+  const rect=e?.currentTarget?.getBoundingClientRect?.();
+  let origin=rect?.width?{x:rect.x+rect.width/2,y:rect.y+rect.height/2}:null;
+  if(!origin||e?.currentTarget?.classList.contains('inkPin'))origin=world?.journalPoint?.()||origin;
+  origin??={x:innerWidth/2,y:innerHeight/2};
   panel('Дневник № 3','Хижина Чудес','');
   dialog.classList.add('inkGate');
-  const frame=document.createElement('iframe');
+  const frame=document.createElement('iframe'),course=state.course;
+  const session=riftSession={frame,flat:false};
+  const fallback=()=>{
+    if(session!==riftSession||session.flat)return;
+    session.flat=true;
+    frame.src='ink-lake.html?v=rift1&course='+course;
+    frame.onload=()=>session.animation?.signal();
+  };
   frame.title='Хижина Чудес · Итоги первого дня';
-  frame.src='ink-lake.html?v=shack3&course='+state.course;
-  frame.onload=()=>{if(dialog.open && frame.isConnected)frame.focus();};
+  frame.src='shack-3d.html?v=rift1&course='+course;
   content.append(frame);
+  try{
+    session.animation=journalRift({container:content,frame,origin,leave:returnToTree,fallback});
+  }catch(err){
+    content.querySelector('#rift')?.remove();frame.inert=false;frame.style.opacity=1;
+  }
+  if(!world)fallback();
 }
 byId('chronicle').onclick=openJournal;
 window.addEventListener('message',e=>{
-  if(e.origin===location.origin && e.data==='ink:close' && dialog.classList.contains('inkGate') &&
-    e.source===content.querySelector('iframe')?.contentWindow)dialog.close();
+  if(!riftSession || e.origin!==location.origin || e.source!==riftSession.frame.contentWindow || !dialog.classList.contains('inkGate'))return;
+  if(e.data==='ink:close')returnToTree();
+  if(e.data==='rift:ready')riftSession.animation?.signal();
+});
+dialog.addEventListener('cancel',e=>{
+  if(!riftSession)return;
+  e.preventDefault();returnToTree();
 });
 dialog.addEventListener('close',()=>{
-  if(dialog.open || !dialog.classList.contains('inkGate'))return;
-  dialog.classList.remove('inkGate');
-  content.replaceChildren();
+  if(dialog.open||!riftSession)return;
+  returnToTree();
 });
 function talkToHost(){
   if(deliver('mentor'))return;
@@ -345,7 +381,17 @@ dialog.onclick = e => {
   const r = dialog.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
 };
+function treeRoute(){
+  const target=/^#tree-([34])$/.exec(location.hash);
+  if(!target)return false;
+  hideIntro();selectCourse(Number(target[1]));setDay();
+  return true;
+}
 window.addEventListener('hashchange', () => {
+  if(treeRoute()){
+    if(riftSession)returnToTree();else enter(square);
+    return;
+  }
   if(!isGreeting())openRoute();
 });
 byId('map').onclick = () => {
@@ -628,11 +674,10 @@ async function start() {
   if (location.protocol==='file:' || document.documentElement.hasAttribute('data-standalone')) byId('back').hidden=true;
   enter(square);
   save();
-  // Play once per page load, including reloads with a day in the URL.
-  startMovie();
+  if(!treeRoute())startMovie();
   try {
     await script('three.min.js');
-    await Promise.all(['village.js','interior.js','square.js','walk.js?v=shack3','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
+    await Promise.all(['village.js','interior.js','square.js','walk.js?v=rift1','friends.js','parade.js','activities.js','lake.js','stroll.js'].map(script));
     world = createWorld();
     world.load(locationId);
   } catch (error) {

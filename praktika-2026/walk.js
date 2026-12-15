@@ -618,6 +618,12 @@ function createWorld() {
     pitch=-.085;
     render();
   }
+  function journalPoint(){
+    if(!journalBody)return;
+    const p=journalBody.position.clone().project(camera);
+    if(p.z>1||p.z<0||Math.abs(p.x)>1||Math.abs(p.y)>1)return;
+    return {x:(1+p.x)*innerWidth/2,y:(1-p.y)*innerHeight/2};
+  }
   function position(){return {x:camera.position.x,z:camera.position.z,yaw};}
-  return {guide,findFlake,updateCount,load,activity,leaveActivity,refreshCourse,focusLake,meetHost,freeMouse,goOut,approach,position};
+  return {journalPoint,guide,findFlake,updateCount,load,activity,leaveActivity,refreshCourse,focusLake,meetHost,freeMouse,goOut,approach,position};
 }
