@@ -204,6 +204,7 @@ function showDay(n) {
     if(item.description)appendText(content,'p',item.description,'assignment');
     if(state.course===3 && n===1 && item.intro)link('Открыть программу дня ↗',introUrl());
     if(item.url)link('Открыть материалы',item.url);
+    if(item.store)link('Магазин расширений ↗',item.store);
     if(n===1)button('Дневник № 3 · Итоги первого дня',openJournal);
     if(item.tools) appendText(content,'p',item.tools,'muted');
     if(item.pairs){
