@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.5 Переменные дашборда в Grafana · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-55 .eyebrow a { color: inherit; }
+    .chapter-55 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-55 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-55 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-55 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-55 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-55 #s6 .more { margin-block: 12px; }
+    .chapter-55 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-55 .gl { display: block; padding: 10px 14px; }
+    .chapter-55 .gl dt { font-weight: 700; }
+    .chapter-55 .gl dd { margin: 3px 0 0; }
+    .chapter-55 .panel-scheme { --muted-foreground: var(--ink-soft); --border: var(--rule); --muted: var(--tint); --foreground: var(--ink); --green: #2f784c; --yellow: #ab7900; --red: #b62d3d; }
+    .chapter-55 .panel-scheme select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff; color: var(--ink); font: inherit; border: 1px solid var(--ink-soft); }
+    .chapter-55 .panel-scheme .text-small { font-size: 12px; }
+    .chapter-55 .panel-scheme .form-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+    .chapter-55 .panel-scheme .form-check-input { margin: 0; flex: none; }
+    @media (max-width: 430px) { .chapter-55 .chapter-head h1 { font-size: clamp(25px, 7vw, 34px); overflow-wrap: anywhere; } }
+  #lab55 label {display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:12px;cursor:pointer} #lab55 input {accent-color:#0c6076;width:18px;height:18px} #lab55 output {display:block;font:600 1.3em Inter,sans-serif;margin:12px 0} #lab55 .track{height:13px;background:#e6edef;margin:5px 0 12px} #lab55 .track div{height:100%;background:#116579} #lab55 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px} #lab55 button{font:inherit;padding:5px 12px;color:inherit;background:white;border:1px solid;cursor:pointer} .chapter-55 .code pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head>
+<body class="chapter-55">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.5</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.5</span>
+          <h1>Переменные дашборда</h1>
+          <p class="lead">В 12:12 сервис orders возвращал в среднем 15,2 ответа HTTP 500 в секунду. Сколько ошибок останется, если исключить создание заказа? Добавим на дашборд выбор маршрутов и проверим это на двух панелях.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>HTTP 500 сервиса orders</dd></div>
+          <div><dt>История графика</dt><dd>11 декабря 2026, 12:00–12:12 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции">
+          <b>В этой лекции</b>
+          <ol>
+            <li><a href="#s1"><span class="csec">§1</span>Сколько ошибок приходится на создание заказа</a></li>
+            <li><a href="#s2"><span class="csec">§2</span>Как выбор меняет запрос</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Дашборд для проверки</a></li>
+            <li><a href="#s4"><span class="csec">§4</span>Откуда берутся пункты списка</a></li>
+            <li><a href="#s5"><span class="csec">§5</span>Один маршрут, несколько или все</a></li>
+            <li><a href="#s6"><span class="csec">§6</span>Две панели с общей переменной</a></li>
+            <li><a href="#s7"><span class="csec">§7</span>Почему один маршрут работает, а два дают No data</a></li>
+            <li><a href="#s8"><span class="csec">§8</span>Глоссарий</a></li>
+          </ol>
+        </nav>
+        <section class="part" id="s1">
+          <h2><span class="sec">§1</span>Сколько ошибок приходится на создание заказа</h2>
+<p>В <a href="5-4-grafana-field-options.html">прошлой лекции</a> мы выделили <code>/create</code> цветом. Теперь посмотрим на два соседних маршрута. На снимке найдите строки <code>/health</code> и <code>/list</code>. Слева и справа показаны одни и те же измерения, поэтому для расчёта достаточно одной панели.</p>
+<figure class="shot-fig"><img src="assets/5-4-override-result.png" alt="Две панели Bar gauge с тремя маршрутами orders до и после настройки поля create"><figcaption>В каждой панели у /health и /list видно одно и то же значение — 2,4 ответа HTTP 500 в секунду.</figcaption></figure>
+<p>Вместе эти два маршрута дают 4,8 ошибки в секунду. Значит, даже если устранить все ошибки создания заказа, при прочих равных останется почти треть ошибок сервиса. По этим данным пока нельзя сказать, общая ли у них причина.</p>
+<p>Сейчас мы сложили две строки вручную. Когда маршрутов десятки, удобнее отметить нужные в списке и сразу увидеть сумму. Для этого свяжем список с двумя панелями. <strong>Stat</strong> покажет сумму, а <strong>Bar gauge</strong> сохранит разбивку по маршрутам.</p>
+        </section>
+        <section class="part" id="s2">
+          <h2><span class="sec">§2</span>Как выбор меняет запрос</h2>
+<p>Снимите отметку с <code>/create</code>. Сравните условие внутри фигурных скобок со списком оставшихся полос. Затем оставьте только <code>/list</code>. Здесь расчёт идёт по сохранённому срезу данных из <a href="5-1-grafana-prometheus.html">лекции 5.1</a>.</p>
+<div class="scheme" id="lab55">
+<strong>orders · prod · 12:12 UTC</strong>
+<div><label><input type="checkbox" checked value="/create">/create</label><label><input type="checkbox" checked value="/health">/health</label><label><input type="checkbox" checked value="/list">/list</label><button type="button">Выбрать все</button></div>
+<pre></pre><output aria-live="polite"></output><div class="bars"></div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('lab55'), boxes=[...root.querySelectorAll('input')], values={'/create':104,'/health':24,'/list':24};
+ const fmt=n=>(n/10).toFixed(1).replace('.',',');
+ function redraw(){
+  const routes=boxes.filter(b=>b.checked).map(b=>b.value), bars=root.querySelector('.bars');
+  bars.replaceChildren();
+  const pattern=routes.length>1?'('+routes.join('|')+')':routes[0];
+  root.querySelector('pre').textContent=routes.length?'sum(rate(http_requests_total{service="orders",env="prod",status="500",route=~"'+pattern+'"}[1m]))':'Выберите хотя бы один маршрут.';
+  root.querySelector('output').textContent=routes.length?fmt(routes.reduce((n,r)=>n+values[r],0))+' HTTP 500/с':'';
+  for(const route of routes){
+   const line=document.createElement('div'),bar=document.createElement('div');
+   line.className='track'; bar.style.width=values[route]/1.2+'%';line.append(bar);
+   bars.append(route+' · '+fmt(values[route]),line);
+  }
+ }
+ root.addEventListener('change',redraw);
+ root.querySelector('button').onclick=()=>{boxes.forEach(b=>b.checked=true);redraw()};
+ redraw();
+})();
+</script>
+<p>Числа у оставшихся маршрутов не изменились. Изменился набор рядов, которые попали в сумму. В Grafana такой список называется <strong>переменной дашборда</strong>. Дадим ей имя <code>route</code>. В запросе панели запишем <code>$route</code>, а Grafana перед отправкой запроса подставит выбранные значения.</p>
+<details class="simple more"><summary>По-простому · что получает Prometheus</summary><p>В журнале запросов вы отметили два маршрута и передали коллеге уже заполненный фильтр. Коллеге достаточно прочитать условие. Так же Prometheus получает готовое выражение с маршрутами. Имя переменной остаётся в Grafana.</p></details>
+        </section>
+        <section class="part" id="s3">
+          <h2><span class="sec">§3</span>Дашборд для проверки</h2>
+<p>Для повторения нужен источник <strong>Prometheus Lab</strong> с загруженными данными из <a href="5-1-grafana-prometheus.html">5.1</a>. В файле ниже уже настроены обе панели и переменная. Откроем готовый пример, а затем разберём его настройки.</p>
+<p><a href="assets/5-5-orders.json" download="5-5-orders.json"><strong>Скачать дашборд Orders для Grafana (.json)</strong></a></p>
+<ol class="steps"><li>В Grafana откройте <strong>Dashboards → New → Import</strong>. Перетащите файл в область загрузки JSON.</li><li>В поле источника Prometheus выберите <strong>Prometheus Lab</strong>. Нажмите <strong>Import</strong>.</li><li>Проверьте период в правом верхнем углу. В файле задано 11 декабря 2026 года с 12:00 до 12:12 UTC. Обе панели работают в режиме <strong>Instant</strong>, поэтому важна правая граница.</li><li>В списке <strong>Маршрут</strong> выберите <strong>All</strong>. Сверьте общую скорость 15,2 с тремя строками справа. Затем выберите только <code>/create</code>. Обе панели должны показать 10,4.</li></ol>
+<p>Если в списке нет маршрутов, сначала проверьте данные в <strong>Explore</strong>. Выберите тот же источник и период, включите <strong>Instant</strong> и выполните запрос без переменных.</p>
+<figure class="code"><figcaption><span>PromQL</span><span>Проверка данных</span></figcaption><pre><code>count by (route) (
+  http_requests_total{service="orders",env="prod"}
+)</code></pre></figure>
+<p>В результате должны быть три строки. Число рядом с каждой показывает, сколько рядов есть у маршрута. Оно включает разные коды ответа и экземпляры сервиса. Скорость ошибок мы посчитаем отдельно.</p>
+        </section>
+        <section class="part" id="s4">
+          <h2><span class="sec">§4</span>Откуда берутся пункты списка</h2>
+<p>Откройте <strong>Edit → Settings → Variables</strong> и выберите <strong>route</strong>. Если собираете собственную копию с нуля, на пустой вкладке нажмите <strong>Add variable</strong>. При наличии других переменных кнопка называется <strong>New variable</strong>.</p>
+<p>У переменной типа <strong>Query</strong> список значений формируется запросом к источнику. В нашем примере он должен вернуть названия маршрутов сервиса orders в рабочем окружении.</p>
+<div class="scheme"><table><caption>Настройки переменной</caption><thead><tr><th>Поле</th><th>Значение</th></tr></thead><tbody>
+<tr><td>Name</td><td><code>route</code></td></tr><tr><td>Label</td><td>Маршрут</td></tr><tr><td>Data source</td><td>Prometheus Lab</td></tr><tr><td>Query type</td><td>Label values</td></tr><tr><td>Label в запросе</td><td><code>route</code></td></tr><tr><td>Metric</td><td><code>http_requests_total</code></td></tr><tr><td>Label filters</td><td><code>service="orders"</code> и <code>env="prod"</code></td></tr><tr><td>Refresh</td><td>On time range change</td></tr></tbody></table></div>
+<p>Поле <strong>Label</strong> встречается дважды. В общих настройках это подпись над списком, её можно написать по-русски. В запросе это точное имя метки в Prometheus. Если там указать <code>pod</code>, список заполнится именами экземпляров.</p>
+<p>В режиме <strong>Classic query</strong> те же условия записываются одной строкой. В файле примера используется эта запись.</p>
+<figure class="code"><figcaption><span>Grafana</span><span>Classic query</span></figcaption><pre><code>label_values(http_requests_total{service="orders",env="prod"}, route)</code></pre></figure>
+<p>Команду <code>label_values</code> разбирает плагин Prometheus в Grafana. В редакторе PromQL она вызовет ошибку. Нажмите <strong>Run query</strong> в настройках переменной и проверьте <strong>Preview of values</strong>. Среди значений должны быть <code>/create</code>, <code>/health</code> и <code>/list</code>.</p>
+        </section>
+        <section class="part" id="s5">
+          <h2><span class="sec">§5</span>Один маршрут, несколько или все</h2>
+<p>В разделе <strong>Selection options</strong> включите <strong>Multi-value</strong> и <strong>Include All option</strong>. Поле <strong>Custom all value</strong> оставьте пустым. Вернитесь через <strong>Back to dashboard</strong> и сохраните дашборд.</p>
+<p>При одном фиксированном маршруте достаточно точного сравнения <code>route="/create"</code>. Когда можно выбрать несколько, Grafana объединяет варианты в регулярное выражение. Оператор <code>=~</code> позволяет Prometheus прочитать вертикальную черту как «или».</p>
+<div class="scheme"><table><caption>Условие после подстановки</caption><thead><tr><th>Выбор</th><th>Фильтр в PromQL</th></tr></thead><tbody><tr><td>/list</td><td><code>route=~"/list"</code></td></tr><tr><td>/health и /list</td><td><code>route=~"(/health|/list)"</code></td></tr><tr><td>All</td><td><code>route=~"(/create|/health|/list)"</code></td></tr></tbody></table></div>
+<p>Здесь <strong>All</strong> охватывает значения, которые вернул запрос переменной. Если вписать в <strong>Custom all value</strong> выражение <code>.*</code>, оно совпадёт и с пустой строкой. Тогда в выборку могут попасть даже ряды без метки <code>route</code>. Поэтому в примере мы перечисляем найденные маршруты.</p>
+        </section>
+        <section class="part" id="s6">
+          <h2><span class="sec">§6</span>Две панели с общей переменной</h2>
+<p>В меню панели <strong>Stat</strong> выберите <strong>Edit</strong>. На вкладке <strong>Queries</strong> откройте режим <strong>Code</strong>. В запросе A найдите фильтр <code>route=~"$route"</code>.</p>
+<figure class="code"><figcaption><span>PromQL</span><span>Всего HTTP 500 в секунду</span></figcaption><pre><code>sum (
+  rate(http_requests_total{service="orders",env="prod",status="500",
+    route=~"$route"}[1m])
+)</code></pre></figure>
+<p>Слева от <code>=~</code> стоит имя метки, справа — место подстановки. Фильтр <code>status="500"</code> оставляет только ответы с кодом 500. Функция <code>rate</code> вычисляет среднюю скорость роста каждого счётчика за последнюю минуту. Затем <code>sum</code> складывает скорости всех выбранных рядов.</p>
+<p>Вернитесь на дашборд и откройте редактор <strong>Bar gauge</strong>. Сравните начало второго запроса с первым.</p>
+<figure class="code"><figcaption><span>PromQL</span><span>HTTP 500 в секунду по маршрутам</span></figcaption><pre><code>sum by (route) (
+  rate(http_requests_total{service="orders",env="prod",status="500",
+    route=~"$route"}[1m])
+)</code></pre></figure>
+<p>Выражение <code>by (route)</code> сохраняет отдельную сумму для каждого маршрута. Укажите в <strong>Legend → Custom</strong> шаблон <code>{{route}}</code>. Теперь у каждой полосы есть имя. В обеих панелях задайте <strong>Type → Instant</strong> и <strong>Decimals → 1</strong>.</p>
+<div class="scheme"><table><caption>Один фильтр, две группировки в 12:12</caption><thead><tr><th>Выбраны</th><th>Stat</th><th>Bar gauge</th></tr></thead><tbody><tr><td>Все</td><td>15,2</td><td>10,4 + 2,4 + 2,4</td></tr><tr><td>/create и /list</td><td>12,8</td><td>10,4 + 2,4</td></tr><tr><td>/list</td><td>2,4</td><td>2,4</td></tr></tbody></table></div>
+<details class="more"><summary>Почему сначала rate, потом sum</summary><p>После перезапуска одного экземпляра его счётчик начинается заново. По отдельному ряду функция rate распознаёт сброс. Если предварительно сложить счётчики, рост соседнего экземпляра может скрыть падение. Этот случай разобран в <a href="4-3-rate-irate-increase.html">лекции 4.3</a>.</p></details>
+        </section>
+        <section class="part" id="s7">
+          <h2><span class="sec">§7</span>Почему один маршрут работает, а два дают No data</h2>
+<p>Вернитесь в <a href="#s2">интерактивный пример</a> и выберите <code>/health</code> и <code>/list</code>. Скопируйте получившееся выражение в Explore на момент 12:12 UTC. Сначала выполните его без изменений, затем замените <code>=~</code> у метки route на <code>=</code>.</p>
+<p>В первом случае получим 4,8. Во втором Prometheus ищет один маршрут с буквальным именем <code>(/health|/list)</code>. Такого значения нет, поэтому результат пустой. Ноль означал бы, что подходящие счётчики есть и за минуту они не выросли.</p>
+<div class="scheme"><table><caption>Результат для /health и /list</caption><thead><tr><th>Условие</th><th>Что вернулось</th></tr></thead><tbody><tr><td><code>route=~"(/health|/list)"</code></td><td>4,8 HTTP 500/с</td></tr><tr><td><code>route="(/health|/list)"</code></td><td>Нет рядов</td></tr></tbody></table></div>
+<p>Чтобы увидеть, что отправила сама панель, откройте её меню и выберите <strong>Inspect → Query</strong>. Нажмите <strong>Refresh</strong>, разверните запрос и найдите поле <code>expr</code>. Сопоставьте значения маршрутов с выбором в верхней части дашборда.</p>
+<details class="more"><summary>В Stat по-прежнему 15,2, а справа осталась одна полоса</summary><p>При выборе только /create обе панели должны показать 10,4. Проверьте запрос Stat. Если в нём остались только service, env и status, он продолжает суммировать весь сервис. Добавьте условие <code>route=~"$route"</code> и снова переключите список.</p></details>
+<details class="more"><summary>Как проверить результат на другом участке</summary><p>Передвиньте конец периода на 12:30 UTC того же дня. Выберите All. Теперь у каждого маршрута по 2,4 ошибки в секунду, всего 7,2. Исключите /create. Осталось 4,8, как и в 12:12. Между этими двумя срезами изменилась только скорость ошибок на /create. Чтобы установить причину, понадобятся дополнительные данные.</p></details>
+        </section>
+        <section class="part" id="s8">
+          <h2><span class="sec">§8</span>Глоссарий</h2>
+<dl class="glossary">
+<div class="gl"><dt>Query variable</dt><dd>Переменная, для которой Grafana получает варианты выбора из источника данных.</dd></div>
+<div class="gl"><dt>Интерполяция</dt><dd>Подстановка выбранных значений в текст запроса перед отправкой источнику.</dd></div>
+<div class="gl"><dt>Multi-value</dt><dd>Выбор нескольких значений одновременно. Для маршрутов в PromQL мы используем сравнение по регулярному выражению.</dd></div>
+<div class="gl"><dt>Include All option</dt><dd>Добавляет пункт All. При пустом Custom all value Grafana объединяет доступные варианты.</dd></div>
+</dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/template-variables/">Grafana · Переменные Prometheus</a></li><li><a href="https://grafana.com/docs/grafana/latest/visualizations/dashboards/variables/add-template-variables/">Grafana · Настройка переменных</a></li></ul>        </section>
+        <div class="pager"><a href="5-4-grafana-field-options.html">← 5.4 Настройки полей</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.6 Дашборд сервиса по RED →</span></div>
+        <div class="colophon"><span>Лекция 5.5 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="reader.js"></script>
+</body>
+</html>
