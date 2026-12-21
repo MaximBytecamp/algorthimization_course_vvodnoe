@@ -1,0 +1,139 @@
+const el = id => document.getElementById(id)
+const video = document.querySelector('video')
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const mode = el('mode')
+const report = text => el('status').textContent = text
+let stream, frame, model
+let processFrame = () => {}
+let release = () => {}
+report('Скрипт подключён')
+let session = 0
+function stop() {
+  session++
+  cancelAnimationFrame(frame)
+  stream?.getTracks().forEach(track => track.stop())
+  stream = null
+  video.srcObject = null
+  ctx.clearRect(0, 0, 800, 600)
+  release()
+  report('Камера выключена')
+}
+let prepare = async () => {}
+let render = () => {}
+async function start() {
+  stop()
+  const id = session
+  try {
+    report('Запрашиваем камеру…')
+    const source = await navigator.mediaDevices.getUserMedia({
+      video: { width: 800, height: 600 }, audio: false
+    })
+    if (session !== id) {
+      source.getTracks().forEach(t => t.stop())
+      return
+    }
+    stream = source
+    video.srcObject = source
+    await video.play()
+    if (id !== session) return
+    report('Камера включена')
+    await prepare()
+    if (id === session) render()
+  } catch (error) {
+    if (id !== session) return
+    stop()
+    report(error.name + ' ' + error.message)
+  }
+}
+el('start').onclick = start
+el('stop').onclick = stop
+window.addEventListener('pagehide', stop)
+let previous = -1
+render = () => {
+  if (!stream) return
+  if (video.readyState >= 2 && video.currentTime !== previous) {
+    previous = video.currentTime
+    ctx.save()
+    ctx.translate(800, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, 0, 0, 800, 600)
+    ctx.restore()
+    processFrame(performance.now())
+  }
+  frame = requestAnimationFrame(render)
+}
+import {
+  FilesetResolver, HandLandmarker,
+  PoseLandmarker, FaceLandmarker
+} from '../../lib/vision_bundle.mjs'
+
+const lib = new URL('../../lib/', import.meta.url)
+const engine = await FilesetResolver.forVisionTasks(
+  lib.href.slice(0, -1)
+)
+report('MediaPipe подключён')
+const types = {
+  hand: HandLandmarker,
+  pose: PoseLandmarker,
+  face: FaceLandmarker
+}
+const cache = {}
+const labs = {}
+function register(name, type, draw, action = () => {}) {
+  labs[name] = { type, draw, action }
+  mode.add(new Option(name, name))
+}
+mode.onchange = stop
+el('action').onclick = () => {
+  if (stream) labs[mode.value]?.action()
+}
+prepare = async () => {
+  const { type } = labs[mode.value]
+  report('Загрузка ' + type)
+  const path = new URL(type + '_landmarker.task', lib)
+  cache[type] ??= types[type].createFromOptions(engine, {
+    baseOptions: { modelAssetPath: path.href },
+    runningMode: 'VIDEO',
+    ...(type === 'hand' ? { numHands: 2 } : {})
+  })
+  model = await cache[type]
+  report('Модель готова • ' + type)
+}
+register('Точки', 'hand', () => {})
+function dot(p, r = 5, color = '#baff59') {
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+  ctx.fill()
+}
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y)
+let lost = () => {}
+processFrame = time => {
+  const result = model.detectForVideo(canvas, time)
+  const raw = result.faceLandmarks ?? result.landmarks
+  const sets = raw.map(points => points.map(p => ({
+    x: p.x * 800, y: p.y * 600,
+    visible: p.visibility ?? 1
+  })))
+  if (!sets.length) {
+    lost()
+    report('Выйдите в кадр')
+    return
+  }
+  labs[mode.value].draw(sets, time)
+}
+labs['Точки'].draw = sets => {
+  for (const hand of sets) hand.forEach(p => dot(p))
+  report('Кистей ' + sets.length + ' • точек ' + sets[0].length)
+}
+function measure(p) {
+  const gap = dist(p[4], p[8])
+  const palm = Math.max(1, dist(p[0], p[9]))
+  return gap / palm
+}
+register('JARVIS', 'hand', ([p]) => {
+  dot(p[8], 12)
+  dot(p[4], 6, 'white')
+  report('Зазор ' + measure(p).toFixed(2))
+})

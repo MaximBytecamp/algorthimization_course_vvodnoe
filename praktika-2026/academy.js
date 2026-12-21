@@ -208,7 +208,7 @@ function showDay(n) {
     if(n===1)button('Дневник № 3 · Итоги первого дня',openJournal);
     if(item.tools) appendText(content,'p',item.tools,'muted');
     if(item.pairs){
-      appendText(content,'small','План дня · 4 пары по 90 минут');
+      appendText(content,'small',item.pairs.length===1?'Первая пара · 90 минут':'План дня · 4 пары по 90 минут');
       item.pairs.forEach(([name,task,links],i)=>{
         const pair=appendText(content,'details','','pair');
         pair.open=i===0;

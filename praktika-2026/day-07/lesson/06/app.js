@@ -1,0 +1,65 @@
+const el = id => document.getElementById(id)
+const video = document.querySelector('video')
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const mode = el('mode')
+const report = text => el('status').textContent = text
+let stream, frame, model
+let processFrame = () => {}
+let release = () => {}
+report('Скрипт подключён')
+let session = 0
+function stop() {
+  session++
+  cancelAnimationFrame(frame)
+  stream?.getTracks().forEach(track => track.stop())
+  stream = null
+  video.srcObject = null
+  ctx.clearRect(0, 0, 800, 600)
+  release()
+  report('Камера выключена')
+}
+let prepare = async () => {}
+let render = () => {}
+async function start() {
+  stop()
+  const id = session
+  try {
+    report('Запрашиваем камеру…')
+    const source = await navigator.mediaDevices.getUserMedia({
+      video: { width: 800, height: 600 }, audio: false
+    })
+    if (session !== id) {
+      source.getTracks().forEach(t => t.stop())
+      return
+    }
+    stream = source
+    video.srcObject = source
+    await video.play()
+    if (id !== session) return
+    report('Камера включена')
+    await prepare()
+    if (id === session) render()
+  } catch (error) {
+    if (id !== session) return
+    stop()
+    report(error.name + ' ' + error.message)
+  }
+}
+el('start').onclick = start
+el('stop').onclick = stop
+window.addEventListener('pagehide', stop)
+let previous = -1
+render = () => {
+  if (!stream) return
+  if (video.readyState >= 2 && video.currentTime !== previous) {
+    previous = video.currentTime
+    ctx.save()
+    ctx.translate(800, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, 0, 0, 800, 600)
+    ctx.restore()
+    processFrame(performance.now())
+  }
+  frame = requestAnimationFrame(render)
+}

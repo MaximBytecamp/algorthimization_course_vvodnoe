@@ -1,0 +1,283 @@
+const el = id => document.getElementById(id)
+const video = document.querySelector('video')
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const mode = el('mode')
+const report = text => el('status').textContent = text
+let stream, frame, model
+let processFrame = () => {}
+let release = () => {}
+report('Скрипт подключён')
+let session = 0
+function stop() {
+  session++
+  cancelAnimationFrame(frame)
+  stream?.getTracks().forEach(track => track.stop())
+  stream = null
+  video.srcObject = null
+  ctx.clearRect(0, 0, 800, 600)
+  release()
+  report('Камера выключена')
+}
+let prepare = async () => {}
+let render = () => {}
+async function start() {
+  stop()
+  const id = session
+  try {
+    report('Запрашиваем камеру…')
+    const source = await navigator.mediaDevices.getUserMedia({
+      video: { width: 800, height: 600 }, audio: false
+    })
+    if (session !== id) {
+      source.getTracks().forEach(t => t.stop())
+      return
+    }
+    stream = source
+    video.srcObject = source
+    await video.play()
+    if (id !== session) return
+    report('Камера включена')
+    await prepare()
+    if (id === session) render()
+  } catch (error) {
+    if (id !== session) return
+    stop()
+    report(error.name + ' ' + error.message)
+  }
+}
+el('start').onclick = start
+el('stop').onclick = stop
+window.addEventListener('pagehide', stop)
+let previous = -1
+render = () => {
+  if (!stream) return
+  if (video.readyState >= 2 && video.currentTime !== previous) {
+    previous = video.currentTime
+    ctx.save()
+    ctx.translate(800, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, 0, 0, 800, 600)
+    ctx.restore()
+    processFrame(performance.now())
+  }
+  frame = requestAnimationFrame(render)
+}
+import {
+  FilesetResolver, HandLandmarker,
+  PoseLandmarker, FaceLandmarker
+} from '../../lib/vision_bundle.mjs'
+
+const lib = new URL('../../lib/', import.meta.url)
+const engine = await FilesetResolver.forVisionTasks(
+  lib.href.slice(0, -1)
+)
+report('MediaPipe подключён')
+const types = {
+  hand: HandLandmarker,
+  pose: PoseLandmarker,
+  face: FaceLandmarker
+}
+const cache = {}
+const labs = {}
+function register(name, type, draw, action = () => {}) {
+  labs[name] = { type, draw, action }
+  mode.add(new Option(name, name))
+}
+mode.onchange = stop
+el('action').onclick = () => {
+  if (stream) labs[mode.value]?.action()
+}
+prepare = async () => {
+  const { type } = labs[mode.value]
+  report('Загрузка ' + type)
+  const path = new URL(type + '_landmarker.task', lib)
+  cache[type] ??= types[type].createFromOptions(engine, {
+    baseOptions: { modelAssetPath: path.href },
+    runningMode: 'VIDEO',
+    ...(type === 'hand' ? { numHands: 2 } : {})
+  })
+  model = await cache[type]
+  report('Модель готова • ' + type)
+}
+register('Точки', 'hand', () => {})
+function dot(p, r = 5, color = '#baff59') {
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+  ctx.fill()
+}
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y)
+let lost = () => {}
+processFrame = time => {
+  const result = model.detectForVideo(canvas, time)
+  const raw = result.faceLandmarks ?? result.landmarks
+  const sets = raw.map(points => points.map(p => ({
+    x: p.x * 800, y: p.y * 600,
+    visible: p.visibility ?? 1
+  })))
+  if (!sets.length) {
+    lost()
+    report('Выйдите в кадр')
+    return
+  }
+  labs[mode.value].draw(sets, time)
+}
+labs['Точки'].draw = sets => {
+  for (const hand of sets) hand.forEach(p => dot(p))
+  report('Кистей ' + sets.length + ' • точек ' + sets[0].length)
+}
+function measure(p) {
+  const gap = dist(p[4], p[8])
+  const palm = Math.max(1, dist(p[0], p[9]))
+  return gap / palm
+}
+register('JARVIS', 'hand', ([p]) => {
+  dot(p[8], 12)
+  dot(p[4], 6, 'white')
+  report('Зазор ' + measure(p).toFixed(2))
+})
+const limit = 0.38
+const panel = { x: 270, y: 210 }
+let offset = null
+lost = () => { offset = null }
+labs.JARVIS.draw = ([p]) => {
+  const { x, y } = p[8]
+  const closed = measure(p) < limit
+  const dx = x - panel.x, dy = y - panel.y
+  const inside = dx >= 0 && dx <= 260 && dy >= 0 && dy <= 130
+  if (!closed) offset = null
+  if (closed && inside && !offset) offset = { dx, dy }
+  if (offset) {
+    panel.x = Math.max(0, Math.min(540, x - offset.dx))
+    panel.y = Math.max(0, Math.min(470, y - offset.dy))
+  }
+  ctx.fillStyle = '#0b191ddd'
+  ctx.fillRect(panel.x, panel.y, 260, 130)
+  ctx.fillStyle = 'white'
+  ctx.font = '26px Arial'
+  ctx.fillText('JARVIS', panel.x + 20, panel.y + 48)
+  dot(p[8], 12, closed ? 'white' : '#baff59')
+  report(offset ? 'Захват' : 'Свободно')
+}
+const Speech = window.SpeechRecognition ||
+               window.webkitSpeechRecognition
+let command = word => {
+  const name = Object.keys(labs).find(n =>
+    word.includes(n === 'JARVIS' ? 'джарвис' : n.toLowerCase())
+  )
+  if (!name) return 'Не знаю эту команду'
+  mode.value = name
+  start()
+  return name
+}
+const heard = document.createElement('p')
+canvas.before(heard)
+el('voice').onclick = () => {
+  if (!stream) return report('Сначала включите камеру')
+  if (!Speech) {
+    heard.textContent = 'Распознавание речи недоступно'
+    return
+  }
+  const r = new Speech()
+  r.lang = 'ru-RU'
+  el('voice').disabled = true
+  r.onstart = () => heard.textContent = 'Слушаю…'
+  r.onend = () => el('voice').disabled = false
+  r.onerror = e => heard.textContent = 'Ошибка • ' + e.error
+  r.onresult = e => {
+    if (!stream) return
+    const word = e.results[0][0].transcript.toLowerCase()
+    const reply = command(word)
+    heard.textContent = word + ' → ' + reply
+    const utterance = new SpeechSynthesisUtterance(reply)
+    utterance.lang = 'ru-RU'
+    speechSynthesis.speak(utterance)
+  }
+  r.start()
+}
+function hands([a,b]) {
+  if (!b) return null
+  const p = a[8], q = b[8]
+  return {
+    x: (p.x + q.x) / 2, y: (p.y + q.y) / 2,
+    r: Math.min(250, dist(p,q) / 2)
+  }
+}
+register('Магия', 'hand', sets => {
+  const center = hands(sets)
+  if (!center) return report('Покажите вторую руку')
+  dot(center, center.r, '#b990ff88')
+  report('Радиус ' + Math.round(center.r))
+})
+let galaxy = false
+const count = 1500
+labs['Магия'].draw = (sets, time) => {
+  const o = hands(sets)
+  if (!o) return report('Покажите обе руки')
+  ctx.fillStyle = '#c99aff'
+  for (let j = 0; j < count; j++) {
+    const k = Math.sqrt(j / count)
+    const angle = time / 1000 +
+      (galaxy ? k * 8 + j % 3 * 2.094 : j * 2.39996)
+    const x = o.x + Math.cos(angle) * o.r * k
+    const y = o.y + Math.sin(angle) * o.r * k * (galaxy ? 0.6 : 1)
+    ctx.fillRect(x, y, 2, 2)
+  }
+  report(galaxy ? 'Галактика' : 'Диск')
+}
+const switchLab = command
+command = word => {
+  if (mode.value === 'Магия') {
+    if (word.includes('галактика')) {
+      galaxy = true
+      return 'Галактика'
+    }
+    if (word.includes('диск')) {
+      galaxy = false
+      return 'Диск'
+    }
+  }
+  return switchLab(word)
+}
+let audio, gain, timer, tone, track = 0
+const songs = [[220,330,440,330], [262,330,392,523]]
+function pause() {
+  clearInterval(timer)
+  timer = null
+  if (tone) tone.stop()
+  tone = null
+}
+function play() {
+  pause()
+  audio ??= new AudioContext()
+  audio.resume()
+  gain = audio.createGain()
+  gain.gain.value = 0.03
+  tone = audio.createOscillator()
+  tone.connect(gain).connect(audio.destination)
+  let n = 0
+  const note = () => tone.frequency.value = songs[track][n++ % 4]
+  note()
+  tone.start()
+  timer = setInterval(note, 280)
+}
+release = () => { pause(); lost() }
+register('Плеер', 'hand', ([p]) => {
+  dot(p[8])
+  report(timer ? 'Играет' : 'Пауза')
+}, () => timer ? pause() : play())
+const previousLost = lost
+lost = () => {
+  previousLost()
+  if (gain) gain.gain.value = 0
+}
+labs['Плеер'].draw = ([p]) => {
+  const volume = Math.min(1, measure(p) / 0.95)
+  if (timer) gain.gain.setTargetAtTime(
+    volume * 0.08, audio.currentTime, 0.04
+  )
+  ctx.fillStyle = '#ffb667'
+  ctx.fillRect(40, 540, 720 * volume, 14)
+  report((timer ? 'Играет ' : 'Пауза ') + Math.round(volume*100) + '%')
+}
