@@ -309,6 +309,54 @@ main:has(.step){--edge:min(4vw,70px);padding-inline:var(--edge)}
  .step .focus>.sequential+.sequential:before{height:30px}
  .step .focus>.sequential{scroll-margin-top:63px}
 }
+
+/* Лабораторный журнал */
+body{background:#e2e8e7}
+.layout{--tone:#203e61;--signal:#86defa;--wash:#edf5fc;--blue:var(--tone);--ink:#14282d;--rule:#cbd6d6}
+.layout[data-lab="1"]{--tone:#103f3d;--signal:#c1fa63;--wash:#eff7e7}
+.layout[data-lab="2"]{--tone:#432e71;--signal:#dfc4ff;--wash:#f4effe}
+.layout[data-lab="3"]{--tone:#652a36;--signal:#ffb09c;--wash:#fff2ee}
+.layout[data-lab="4"]{--tone:#1d397b;--signal:#ffdb65;--wash:#eef4ff}
+.layout[data-lab="5"]{--tone:#622458;--signal:#ffb7e0;--wash:#fff0fa}
+body:has(.layout) .top{background:#14282d}
+main:has(.layout) .subjects{background:#f3f6f5}
+main:has(.layout) .subjects [aria-current=true]{color:#173939;border-color:#173939}
+.step .focus>.sequential+.sequential:before{background:#e2e8e7;border-color:#c3cecd}
+.step .sequential>.stepBand{background:var(--tone);border:0;color:white;gap:22px;margin-bottom:30px}
+.step .sequential>.stepBand strong{display:flex;align-items:center;gap:9px;padding:0 36px 0 19px;height:56px;background:var(--signal);border:none;clip-path:polygon(0 0,100% 0,calc(100% - 17px) 100%,0 100%);color:var(--tone);font:600 15px Onest,Arial,sans-serif}
+.stepBand strong b{font:700 31px/1 Onest,Arial,sans-serif;letter-spacing:-.05em}
+.step .stepBand>span{font-size:18px}
+.step .stepBand small{display:flex;align-items:center;gap:10px;font:600 15px Onest,Arial,sans-serif;color:white;margin-left:4px;padding-right:22px}
+.stepBand svg{color:var(--signal);width:25px;height:25px}
+.exposure{display:flex;align-items:center;gap:4px;margin-left:auto}
+.exposure i{height:13px;width:5px;transform:skewX(-17deg);background:#ffffff42}
+.exposure .lit{background:var(--signal)}
+.step h3,.step .spread h3{font:700 clamp(33px,3.15vw,49px)/1.07 Onest,Arial,sans-serif;letter-spacing:-.045em;color:var(--ink);text-wrap:balance;overflow-wrap:anywhere}
+.step .check,.step .verify,.step .spread>div>p.place{background:var(--wash);border:0;border-left:4px solid var(--tone);padding:16px 19px;color:var(--ink)}
+.step .check b,.step .verify b{color:var(--tone)}
+.step .check:not(:has(b)):before{content:'Что должно получиться';display:block;color:var(--tone);font-weight:700;margin-bottom:5px}
+.step .sequential>.goStep{background:var(--tone);border:0;box-shadow:0 4px 0 var(--signal);padding:14px 21px}
+.step .sequential>.goStep:hover{background:#11242b}
+.step .spread figure button[onclick^="enlarge"]{outline:1px solid #14282d26;outline-offset:3px}
+.step .spread figcaption{font-size:14px;line-height:1.45;margin-top:16px;color:#425657;border-left:3px solid var(--tone);padding-left:12px}
+.step .sequential>.model,.motionGuide{background-color:#f6f9f8;background-image:radial-gradient(#cfdcd9 .8px,transparent .9px);background-size:12px 12px;border:1px solid #cdd9d7;color:var(--tone)}
+.step .model input{accent-color:var(--tone)}
+.step .snippet .bar{background:var(--tone);color:white}
+.step .snippet .bar button{background:var(--signal);color:var(--tone)}
+.motionGuide{padding:14px 10px 12px;margin:22px 0}
+.motionGuide svg{display:block;width:100%}
+.motionGuide>div{display:grid;grid-template-columns:repeat(3,1fr);font:600 clamp(12px,1vw,15px)/1.25 Onest,Arial,sans-serif;text-align:center;margin-top:5px}
+@media(max-width:850px){
+ .step .sequential>.stepBand{gap:10px;margin-bottom:21px}
+ .step .sequential>.stepBand strong{height:45px;padding:0 24px 0 10px;font-size:13px;gap:5px}
+ .stepBand strong b{font-size:23px}
+ .step .stepBand>span{font-size:14px}
+ .step .stepBand small{font-size:0;gap:0;margin-left:auto;padding-right:10px}
+ .stepBand svg{width:21px;height:21px}
+ .exposure{display:none}
+ .step h3,.step .spread h3{font-size:32px}
+}
+@media(max-width:365px){.step .stepBand small{display:none}}
 </style></head>
 <body><div class="top"><nav id="nav"></nav></div><main id="main"></main>
 <dialog id="zoom"><div></div><button onclick="this.parentNode.close()">Закрыть ×</button></dialog>
@@ -639,7 +687,12 @@ function paper(){
   const band=group.querySelector('.over')
   const kind=group.querySelector('.goal')?'Задача':group.querySelector('.linecode')?'Код':group.querySelector('.quiz')?'Самопроверка':group.querySelector('img[alt^="Кадр "]')?'Разбор кадра':id<=2?'Подготовка':'Практика'
   band.classList.add('stepBand')
-  band.innerHTML='<strong>Шаг '+(+group.dataset.index+1)+' из '+list.length+'</strong><span>'+kind+'</span><small>Этап '+num(id)+'</small>'
+  band.innerHTML=labStrip(g,+group.dataset.index+1,list.length,kind)
+  group.closest('.layout').dataset.lab=g
+  if(id===11&&+group.dataset.index===12){
+    const check=group.querySelector('.spread .check')
+    if(check)check.insertAdjacentHTML('beforebegin',releaseSketch())
+  }
   group.prepend(band)
  }
  const blocks=[...main.querySelectorAll('.sequential')],links=[...main.querySelectorAll('.stepmap a')]
@@ -717,6 +770,20 @@ function diagram(n){
 }
 function recalc(el,n){
  let box=el.closest('.model');box.querySelector('b').textContent=el.value.replace('.',',')+' '+diagrams[n][6];box.querySelector('.draw').innerHTML=sketch(n,+el.value)
+}
+function labStrip(g,k,total,kind){
+ const ticks=Array.from({length:total},(_,i)=>'<i'+(i<k?' class="lit"':'')+'></i>').join('')
+ return '<strong>Шаг <b>'+num(k)+'</b> из '+total+'</strong><span>'+kind+'</span><div class="exposure" aria-hidden="true">'+ticks+'</div><small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">'+glyphs[g]+'</svg>'+atlasNames[g]+'</small>'
+}
+function releaseSketch(){
+ return `<div class="motionGuide"><svg role="img" aria-label="Окно перемещается вместе с точкой вниз и влево. После отпускания точка уходит вверх, окно остаётся." viewBox="0 0 360 112" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+ <path stroke-dasharray="3 5" opacity=".45" d="M118 10v92M242 10v92"/>
+ <g stroke-dasharray="3 4" opacity=".55"><rect x="34" y="13" width="70" height="42" rx="3"/></g>
+ <path d="M67 32 41 59m0-10v10h10M289 51V13m-6 7 6-7 6 7"/>
+ <g fill="currentColor"><rect x="10" y="58" width="70" height="42" rx="3"/><rect x="134" y="58" width="70" height="42" rx="3"/><rect x="254" y="58" width="70" height="42" rx="3"/></g>
+ <path stroke="white" opacity=".65" d="M17 66h9m115 0h9m111 0h9"/>
+ <circle cx="45" cy="79" r="6" fill="var(--signal)"/><circle cx="169" cy="79" r="6" fill="var(--signal)"/><circle cx="169" cy="79" r="13" stroke="white" stroke-dasharray="3 4"/><circle cx="289" cy="13" r="6" fill="var(--signal)"/>
+ </svg><div><span>Сдвиньте</span><span>Отпустите</span><span>Поднимите руку</span></div></div>`
 }
 
 onhashchange=paper;paper()
