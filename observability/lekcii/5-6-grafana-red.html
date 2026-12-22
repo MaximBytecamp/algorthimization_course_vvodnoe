@@ -52,7 +52,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.6</span>
           <h1>Дашборд сервиса по RED</h1>
-          <p class="lead">В 5.5 мы выяснили, на каком маршруте выросло число ошибок. Теперь проверим, как в эту минуту изменились нагрузка и время ответа. Добавим три графика на дашборд «Заказы».</p>
+          <p class="lead">Подключим к списку «Маршрут» три графика. На одной шкале времени сравним нагрузку, долю ошибок и время ответа сервиса orders.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -79,8 +79,8 @@
         </nav>
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>Три графика на одной шкале времени</h2>
-<p>В начале наблюдения мы насчитали в среднем 7,2 ошибки в секунду. В 12:12 их стало 15,2. Вспомните вторую панель из 5.2. Мы уже знаем, что доля ошибок выросла. А сколько времени в этот момент пользователи ждали ответа? На прежних панелях этого не видно.</p>
-<p>Проверим это методом <strong>RED</strong>. Rate показывает, сколько запросов сервис обрабатывает в секунду. Errors показывает, какая доля запросов завершилась ошибкой. Duration описывает время обработки. Для третьего графика возьмём p95 — оценку времени, в которое укладываются 95% запросов.</p>
+<p>В 5.2 мы выяснили, что с 12:00 до 12:12 доля ошибок выросла с 4,84% до 9,69%. В 5.5 научились выделять запросы одного маршрута. Для разбора задержек потребуется ещё одна метрика — время ответа.</p>
+<p>Эти три показателя объединяют под названием <strong>RED</strong>. Rate показывает число запросов в секунду. Для Errors возьмём долю запросов с ошибкой. Duration характеризует время обработки. На третьем графике покажем p95 — оценку времени, в которое укладываются 95% запросов.</p>
 <p>Начнём с примера <strong>на этой странице</strong>. Оставьте все маршруты и передвиньте ползунок с 12:12 на 12:00. Запишите три значения. Верните ползунок на 12:12. Сравните показания каждого графика со своей записью. Шкалы у графиков разные, поэтому высоту линий между собой сравнивать нельзя.</p>
 <div class="scheme" id="red56">
 <label>Маршрут <select><option value="All">Все маршруты</option><option>/create</option><option>/health</option><option>/list</option></select></label>
@@ -109,7 +109,7 @@ sel.addEventListener('change',draw);slider.addEventListener('input',draw);draw()
 })();
 </script>
 <p>Для всего сервиса поток вырос со 148,8 до 156,8 запроса в секунду, примерно на 5,4%. Доля ошибок за это время выросла с 4,84% до 9,69%. Одним увеличением нагрузки такой рост числа ошибок объяснить нельзя.</p>
-<p>Теперь выберите <code>/create</code>. Что произошло со временем ответа? Прежде чем делать вывод о причине, разберёмся, откуда взялись данные.</p>
+<p>В списке над графиками выберите <code>/create</code>. Оставьте время 12:12. Сравните p95 для всего сервиса и для одного маршрута. В первом случае получится около 934 мс, во втором — около 1,56 с.</p>
 <p>Число запросов и коды ответов мы взяли из <a href="5-1-grafana-prometheus.html">архива 5.1</a>. Времени ответа в нём нет. Для упражнения мы смоделировали задержку на <code>/create</code> в момент всплеска ошибок. По этому примеру можно научиться сопоставлять графики. Установить причину сбоя по нему нельзя.</p>
         </section>
         <section class="part" id="s2">
@@ -173,24 +173,29 @@ docker compose -f compose.yaml -f red.yaml logs red-import</code></pre>
 <ol class="steps">
 <li>Нажмите <strong>Save &amp; test</strong>. После успешной проверки откройте <strong>Dashboards → Заказы</strong>. Оставьте запущенным и прежний Prometheus Lab. Из него переменная <code>route</code> получает список маршрутов, а новые панели будут читать данные из <strong>Orders RED</strong>. Набор маршрутов в обоих источниках совпадает.</li>
 <li>Выберите <strong>Маршрут → All</strong>. В правом верхнем углу откройте период за 11 декабря 2026 года. Оставьте начало 12:00 UTC, измените конец с 12:12 на 12:30 UTC и нажмите <strong>Apply time range</strong>. Stat теперь показывает 7,2. Графики помогут увидеть всплеск, который пропал из последнего среза.</li>
-<li>Нажмите <strong>Edit → Settings → General</strong>. В разделе <strong>Graph tooltip</strong> выберите <strong>Shared crosshair</strong> и нажмите <strong>Back to dashboard</strong>. Общая вертикальная линия поможет сопоставить значения в одну минуту.</li>
+<li>Нажмите <strong>Edit → Settings → General</strong>. Прокрутите страницу до <strong>Graph tooltip</strong> и выберите <strong>Shared crosshair</strong>. Это позволит провести общую вертикальную линию через все три графика.</li>
 </ol>
-<figure class="shot-fig" style="max-width:590px;margin:1.2em auto"><img src="assets/5-6-crosshair.png" loading="lazy" alt="Shared crosshair связывает положение курсора на графиках" style="width:100%;height:auto"><figcaption>Shared crosshair связывает положение курсора на графиках · Grafana Play</figcaption></figure>
+
+<figure class="shot-fig" style="max-width:590px;margin:1.2em auto"><img src="assets/5-6-crosshair.png" loading="lazy" alt="Shared crosshair связывает положение курсора на графиках" style="width:100%;height:auto"><figcaption>В Graph tooltip выбран средний вариант Shared crosshair · Grafana Play</figcaption></figure>
+<p>Нажмите <strong>Back to dashboard → Save dashboard</strong>. Отметьте <strong>Update default time range</strong>, нажмите <strong>Save</strong> и обновите страницу. Проверьте период 12:00–12:30 UTC и выбор <strong>All</strong>.</p>
 
 <details class="more"><summary>Как открыть готовые графики отдельно</summary><p>Если хотите свериться, откройте <strong>Dashboards → New → Import</strong>, загрузите <a href="assets/5-6-red.json" download>5-6-red.json</a>, выберите <strong>Orders RED</strong> и нажмите <strong>Import</strong>. У этого примера своя переменная. Для проверки запросов открывайте <strong>⋯ → Edit</strong> на готовых панелях.</p></details>
         </section>
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Rate · сколько запросов обработал сервис</h2>
-<p>Начнём с нагрузки. В 5.5 мы считали только ответы с кодом 500. Какое условие нужно убрать, чтобы учесть и успешные запросы? Найдите в прежнем выражении <code>status="500"</code>. В запросе ниже его уже нет.</p>
-<p>На дашборде в режиме <strong>Edit</strong> нажмите <strong>Add → Visualization → Orders RED</strong>. Оставьте <strong>Time series</strong>. В <strong>Panel options → Title</strong> введите «Запросы в секунду». Откройте <strong>Queries → A → Code</strong> и вставьте выражение.</p>
+<p>В 5.5 запрос Stat учитывал только ответы с кодом 500. Для графика нагрузки нужны все обращения к сервису, поэтому уберём условие <code>status="500"</code>. Фильтр по выбранным маршрутам оставим.</p>
+<p>Нажмите <strong>Edit</strong> вверху дашборда. Выберите <strong>Add → Visualization → Orders RED</strong>. Оставьте <strong>Time series</strong>. В <strong>Panel options → Title</strong> введите «Запросы в секунду». Откройте <strong>Queries → A → Code</strong> и вставьте выражение.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>Запросы в секунду</span></figcaption><pre><code>sum(rate(http_requests_total{
     service="orders",env="prod",
     route=~"$route"
   }[1m]))</code></pre></figure>
-<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-rate.png" loading="lazy" alt="Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд" style="width:100%;height:auto"><figcaption>Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд · Grafana Play</figcaption></figure>
+
+<p>Под строкой A раскройте <strong>Options</strong>. Выберите <strong>Type → Range</strong>, задайте <strong>Min step → 15s</strong> и нажмите <strong>Run queries</strong>.</p>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-rate.png" loading="lazy" alt="Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд" style="width:100%;height:auto"><figcaption>В запросе нет фильтра по коду ответа. Под ним видны Min step 15s и Type Range · Grafana Play</figcaption></figure>
+<p>На графике должна появиться одна линия. Каждая точка показывает среднее число запросов в секунду за предыдущую минуту.</p>
 
 <ol class="steps">
-<li>Под запросом разверните <strong>Options</strong>. Выберите <strong>Type → Range</strong>, задайте <strong>Min step → 15s</strong> и нажмите <strong>Run queries</strong>. Должна появиться одна линия. Каждая точка показывает среднюю скорость за предыдущую минуту.</li>
+
 <li>В <strong>Standard options</strong> задайте <strong>Unit → requests/sec (rps)</strong>, <strong>Decimals → 1</strong> и <strong>Min → 0</strong>.</li>
 <li>Нажмите <strong>Back to dashboard</strong>. Растяните панель за правый нижний угол на всю ширину. Наведите курсор на 12:12 UTC. Сверьте общий поток с последним столбцом таблицы.</li>
 </ol>
@@ -213,7 +218,12 @@ sum(rate(http_requests_total{
     service="orders",env="prod",
     route=~"$route"
   }[1m]))</code></pre></figure>
-<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-errors.png" loading="lazy" alt="Сверьте обе строки. Фильтр статуса есть только в числителе" style="width:100%;height:auto"><figcaption>Сверьте обе строки. Фильтр статуса есть только в числителе · Grafana Play</figcaption></figure>
+
+
+<p>Перед запуском проверьте обе части выражения в редакторе. Условие <code>route=~"$route"</code> должно встретиться дважды.</p>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-errors.png" loading="lazy" alt="Сверьте обе строки. Фильтр статуса есть только в числителе" style="width:100%;height:auto"><figcaption>В запросе A две суммы разделены знаком /. Фильтр status есть только в верхней сумме, а route — в обеих · Grafana Play</figcaption></figure>
+
+
 
 <p>В <strong>Standard options → Unit</strong> замените requests/sec на <strong>Percent (0.0–1.0)</strong>. Установите <strong>Decimals → 2</strong> и нажмите <strong>Run queries</strong>. Пока в списке стоит <strong>All</strong>, в 12:12 должно быть 9,69%.</p>
 
@@ -221,21 +231,28 @@ sum(rate(http_requests_total{
 <li>Нажмите <strong>Back to dashboard</strong>. Перетащите копию за заголовок под первый график.</li>
 <li>В списке «Маршрут» выберите только <code>/create</code>. Наведите курсор на 12:12 сначала на первом, затем на втором графике.</li>
 <li>Сверьте значения. Верхний график должен показать 57,6 запроса в секунду, нижний — 18,06%. Оставьте <code>/create</code> выбранным.</li>
-</ol><p>Почему процент вырос, хотя запросов стало меньше? Мы сузили выборку до одного маршрута. Теперь делим 10,4 на 57,6. Сравните в таблице, как результат зависит от того, какие запросы попали в знаменатель.</p>
+</ol><p>При выборе <code>/create</code> мы делим 10,4 на 57,6. В расчёт входят только обращения к этому маршруту. Сравните результат с последней строкой таблицы. В ней знаменатель включает весь сервис.</p>
 <div class="scheme"><table><caption>Как знаменатель меняет смысл результата</caption><thead><tr><th>Что измеряем</th><th>Расчёт</th><th>Доля</th></tr></thead><tbody><tr><td>Ошибки среди всех запросов</td><td>15,2 / 156,8</td><td>9,69%</td></tr><tr><td>Ошибки среди запросов /create</td><td>10,4 / 57,6</td><td>18,06%</td></tr><tr><td>Ошибки /create среди всех запросов сервиса</td><td>10,4 / 156,8</td><td>6,63%</td></tr></tbody></table></div>
 <p>Третье число получится, если забыть переменную в знаменателе. При выборе All ошибка в запросе незаметна. Поэтому после настройки панели всегда проверьте ещё один маршрут отдельно.</p>
-<details class="more"><summary>Почему панель иногда пустая</summary><p>Если сервис ещё не создавал ряд с кодом 5xx, числитель может быть пустым. При нулевом потоке возникнет другая ситуация — долю вычислить нельзя. Откройте Explore и выполните обе части запроса отдельно. Проверьте, есть ли ряды, и убедитесь, что знаменатель больше нуля. Автоматическая замена любого пропуска нулём скроет разницу.</p></details>
+<details class="more"><summary>Почему панель иногда пустая</summary><p>Если у сервиса ещё не было ответов 5xx, в числителе может не оказаться ни одного ряда. При нулевом потоке запросов долю тоже нельзя вычислить.</p>
+<p>Выберите <code>/create</code> и откройте меню панели <strong>Inspect → Query → Refresh</strong>. Найдите <code>expr</code> с уже подставленным маршрутом. Скопируйте выражение в <strong>Explore</strong>, выберите источник <strong>Orders RED</strong> и тот же период. Выполните по отдельности верхнюю и нижнюю суммы. Проверьте, есть ли данные в числителе и больше ли нуля знаменатель.</p>
+<p>Если переносите текст из редактора панели, замените <code>route=~"$route"</code> на <code>route="/create"</code> в обеих суммах. Переменная дашборда в Explore недоступна.</p></details>
         </section>
         <section class="part" id="s6">
           <h2><span class="sec">§6</span>Duration · сколько ждали ответа</h2>
-<p>Мы знаем, сколько запросов завершилось ошибкой. Пока мы не знаем, как долго пользователи ждали ответа. Оставьте в списке только <code>/create</code>.</p>
+<p>На двух графиках уже видны нагрузка и доля ошибок. Для третьего возьмём время ответа. Вернитесь на дашборд «Заказы» и оставьте в списке только <code>/create</code>.</p>
 <p>На панели «Доля HTTP 5xx» выберите <strong>⋯ → More → Duplicate</strong>. Откройте копию через <strong>⋯ → Edit</strong>. В <strong>Title</strong> введите «p95 времени ответа · модель». Проверьте источник <strong>Orders RED</strong>. Только в нём есть гистограмма. В строке A замените запрос целиком.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>p95 времени ответа · модель</span></figcaption><pre><code>histogram_quantile(0.95,
   sum by (le) (rate(http_request_duration_seconds_bucket{
     service="orders",env="prod",
     route=~"$route"
   }[1m])))</code></pre></figure>
-<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-duration.png" loading="lazy" alt="Внутри histogram_quantile сохранена группировка по le" style="width:100%;height:auto"><figcaption>Внутри histogram_quantile сохранена группировка по le · Grafana Play</figcaption></figure>
+
+
+<p>В редакторе найдите имя метрики с окончанием <code>_bucket</code>. Если осталось <code>http_requests_total</code>, вы всё ещё считаете запросы по кодам ответа.</p>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-duration.png" loading="lazy" alt="Внутри histogram_quantile сохранена группировка по le" style="width:100%;height:auto"><figcaption>Первая строка задаёт квантиль 0,95. Во второй строке sum by (le) сохраняет границы гистограммы · Grafana Play</figcaption></figure>
+
+
 
 <p>В <strong>Standard options → Unit</strong> замените унаследованные проценты на <strong>seconds (s)</strong>. Оставьте два знака после запятой и нажмите <strong>Run queries</strong>. Наведите курсор на 12:12. Ожидаем около 1,56 с. Если видите около 156%, проверьте единицу копии.</p>
 <p>Нажмите <strong>Back to dashboard</strong>. Переместите график под «Доля HTTP 5xx». Прежде чем сменить маршрут, разберём, откуда взялась цифра в подсказке.</p>
@@ -250,11 +267,11 @@ sum(rate(http_requests_total{
 <p>На дашборде «Заказы» наведите курсор на 12:12 верхнего графика. Проверьте, что через две нижние панели проходит та же вертикальная линия. Не меняя периода, прочитайте подсказки на всех трёх графиках. Повторите для каждого маршрута и сравните с таблицей. Для независимой проверки используйте <a href="#s1">пример с ползунком</a>.</p>
 <div class="scheme"><table><caption>Срез на 12:12 UTC</caption><thead><tr><th>Маршрут</th><th>Запр./с</th><th>5xx</th><th>p95, модель</th></tr></thead><tbody><tr><td>Все</td><td>156,8</td><td>9,69%</td><td>934 мс</td></tr><tr><td>/create</td><td>57,6</td><td>18,06%</td><td>1 556 мс</td></tr><tr><td>/health</td><td>49,6</td><td>4,84%</td><td>245 мс</td></tr><tr><td>/list</td><td>49,6</td><td>4,84%</td><td>245 мс</td></tr></tbody></table></div>
 <p>В начале наблюдения каждый маршрут давал 2,4 ошибки в секунду. В 12:12 на <code>/create</code> их стало 10,4. Прирост на одном маршруте составил 8 ошибок в секунду. Ровно на столько же выросло число ошибок во всём сервисе.</p>
-<p>Теперь можно точно назвать место и время всплеска. В 12:12 на маршруте создания заказа выросло число ошибок. В учебной модели в тот же момент увеличилось время ответа. Совпадение по времени ещё не объясняет причину.</p>
-<p>Что мы запросили бы у команды сервиса дальше? Журналы за 12:11–12:12 UTC, чтобы найти ошибки при создании заказа, и две трассировки для сравнения — успешного и неуспешного запроса. В нашем наборе этих данных нет. На этом этапе достаточно сформулировать, что мы хотим проверить.</p>
+<p>В 12:12 на маршруте создания заказа выросло число ошибок. В учебной модели в тот же момент увеличилось время ответа. По этим наблюдениям нельзя установить, вызвала ли задержка ошибку.</p>
+<p>Для дальнейшей проверки понадобились бы журналы за 12:11–12:12 UTC и трассировки двух запросов к <code>/create</code>. По журналам можно найти исключение, а по трассировкам — сравнить время работы каждого компонента при успешном и неудачном запросе. В учебном архиве есть только метрики.</p>
 <details class="more"><summary>Самопроверка · что изменилось к 12:30?</summary><p>Выберите All и наведите курсор на последние точки трёх графиков в Grafana. Общий поток составляет 150,4 запроса в секунду, из них 7,2 завершаются ошибкой. Получаем 4,79%, p95 модели около 245 мс. Всплеск закончился, но ошибки продолжаются. Чтобы оценить приемлемость такого уровня, нужен согласованный целевой показатель.</p></details>
 <p>Верните <strong>Маршрут → All</strong>. Нажмите <strong>Save dashboard</strong>, включите <strong>Update default time range</strong> и нажмите <strong>Save</strong>. Откройте «Заказы» заново. Убедитесь, что период заканчивается в 12:30, а при выборе <code>/create</code> меняются все три графика. Если одна линия осталась прежней, откройте её <strong>Inspect → Query → Refresh</strong> и проверьте в <code>expr</code>, куда Grafana подставила маршрут.</p>
-        <p>Закончили работу? В папке стенда выполните <code>docker compose -f compose.yaml -f red.yaml stop</code>. Чтобы вернуться к тем же панелям, выполните <code>docker compose -f compose.yaml -f red.yaml up -d</code>. Данные и настройки сохраняются в томах Docker.</p>
+        <p>После занятия остановите стенд из папки с файлом <code>compose.yaml</code> командой <code>docker compose -f compose.yaml -f red.yaml stop</code>. Для следующего запуска выполните <code>docker compose -f compose.yaml -f red.yaml up -d</code>. Данные и настройки сохраняются в томах Docker.</p>
 </section>
         <section class="part" id="s8">
           <h2><span class="sec">§8</span>Глоссарий</h2>

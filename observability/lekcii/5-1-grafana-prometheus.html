@@ -51,7 +51,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.1</span>
           <h1>Архитектура Grafana и подключение Prometheus</h1>
-          <p class="lead">Дежурный заметил всплеск ошибок в 12:12. Как узнать, какой запрос подвёл пользователей? Запустим учебный стенд, подключим Prometheus и найдём проблемный маршрут в Explore. В следующих занятиях соберём дашборд, на котором этот всплеск можно увидеть сразу.</p>
+          <p class="lead">Подключим Grafana к Prometheus и построим график ошибок сервиса orders. По графику определим, на каком маршруте выросло число ответов с кодом 500 и когда оно вернулось к прежнему уровню.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -82,7 +82,7 @@
         </nav>
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>Кто хранит данные и кто строит график</h2>
-<p>Представьте, что в 12:12 покупатель нажал «Оформить заказ» и получил ошибку. В 12:30 мы повторили его действия, и заказ прошёл. Как проверить, что происходило в момент обращения?</p>
+
 <p>В <a href="4-9-medlennye-zaprosy.html">предыдущей лекции</a> мы работали со счётчиком <code>http_requests_total</code>. Он показывает, сколько запросов обработал сервис. Загрузим одну и ту же историю в Prometheus на каждом компьютере. Тогда мы сможем сравнить графики вплоть до минуты.</p>
           <p>Данные уже собраны. Осталось показать Grafana, где их искать. Для этого мы сохраним адрес Prometheus и дадим подключению имя <strong>Prometheus Lab</strong>. Такое подключение в Grafana называется источником данных.</p>
           <figure class="scheme">
@@ -91,12 +91,9 @@
             <div class="arch-row"><strong>Ответ</strong><span>Prometheus</span><span class="arch-dir" aria-hidden="true">→</span><span>сервер Grafana → таблица или график в браузере</span></div>
             <figcaption>Сбор и чтение временных рядов</figcaption>
           </figure>
-          <p>Браузер передаёт выражение и время серверу Grafana. Сервер берёт URL из выбранного источника и обращается к Prometheus. Движок PromQL вычисляет результат по своим рядам. Grafana преобразует ответ для отображения. Настройки источников, панели и пользователи хранятся в служебной базе Grafana. В локальной установке по умолчанию это SQLite. Отсчёты <code>http_requests_total</code> остаются в хранилище Prometheus.</p>
-          <details class="simple more">
-            <summary>Запрос к архиву</summary>
-            <p>Оператор принимает заявку с датой и параметрами, передаёт её в архив и показывает найденные записи. Здесь оператор — сервер Grafana, адрес архива — URL источника, архив с поиском — Prometheus. Экран оператора соответствует Explore или панели.</p>
-          </details>
-<p>Представим, что закрыли Grafana и открыли её снова. Почему на графике остался вчерашний всплеск? В служебной базе Grafana сохранились настройки панели. По ним Grafana снова запросила историю у Prometheus. Если заменить его хранилище пустым, сама панель останется на месте, но построить линию за вчера будет уже не из чего.</p>
+          <p>На схеме показаны два процесса. При сборе данных Prometheus обращается к приложению и сохраняет значения счётчиков. При просмотре истории Grafana отправляет в Prometheus запрос и указывает период. Prometheus выполняет запрос, а Grafana строит график по полученным значениям.</p>
+          
+<p>Когда вы снова откроете сохранённую панель, Grafana прочитает её настройки и повторит запрос. Сами измерения хранятся в Prometheus. Если там больше нет данных за выбранный период, панель откроется с пустым графиком.</p>
         </section>
         <section class="part" id="s2">
           <h2><span class="sec">§2</span>Файлы для практики</h2>
@@ -140,7 +137,7 @@ docker compose logs import</code></pre></figure>
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Вход и настройки Grafana</h2>
 <p>Откройте <a href="http://127.0.0.1:3011/login" target="_blank" rel="noopener">Grafana на своём компьютере</a>. При первом входе на свежем стенде введите <code>admin</code> в поля <strong>Email or username</strong> и <strong>Password</strong>. Нажмите <strong>Log in</strong>. Когда появится запрос на смену пароля, задайте свой пароль и сохраните его. При повторном запуске используйте уже изменённый пароль.</p>
-<p>Почему открываем порт 3011, если в файле <code>grafana.ini</code> указан 3000? Посмотрите на строку <code>127.0.0.1:3011:3000</code> в <code>compose.yaml</code>. Браузер подключается к порту 3011 на компьютере, Docker передаёт запрос на порт 3000 внутри стенда.</p>
+<p>В адресе браузера указан порт <code>3011</code>. В файле <code>compose.yaml</code> найдите строку <code>127.0.0.1:3011:3000</code>. Docker принимает запрос на порту 3011 компьютера и передаёт его на порт 3000 внутри контейнера. Именно порт 3000 указан в <code>grafana.ini</code>.</p>
 <div class="scheme"><table><caption>Какой адрес использовать на этом стенде</caption><thead><tr><th>Где вводим</th><th>Какой адрес нужен</th></tr></thead><tbody><tr><td>Браузер, вход в Grafana</td><td><code>http://127.0.0.1:3011</code></td></tr><tr><td>Настройки Grafana, подключение к Prometheus</td><td><code>http://127.0.0.1:9099</code></td></tr></tbody></table></div>
 <figure class="code"><figcaption><span>INI</span><span>grafana.ini</span></figcaption><pre><code>[server]
 http_port = 3000
@@ -168,12 +165,19 @@ allow_sign_up = false</code></pre></figure>
               </tbody>
             </table>
           </div>
-          <p>Для добавления источника нужна роль администратора организации Grafana. Раскройте боковое меню, откройте <strong>Connections → Add new connection</strong>. В поле <strong>Search</strong> введите <code>Prometheus</code>. Дождитесь, пока список сократится. В разделе <strong>Data Sources</strong> нажмите карточку с точным названием <strong>Prometheus</strong>.</p>
-          <figure class="shot-fig"><img src="assets/5-1-step-catalog.jpg" alt="В результатах поиска выберите Prometheus с оранжевым факелом. У соседней карточки в названии есть AlertManager." loading="lazy"><figcaption>В результатах поиска выберите Prometheus с оранжевым факелом. У соседней карточки в названии есть AlertManager.</figcaption></figure>
-          <p>Нажмите <strong>Add new data source</strong>. Откроется форма настроек созданного источника.</p>
-          <figure class="shot-fig"><img src="assets/5-1-add.png" alt="Страница Prometheus с кнопкой Add new data source" loading="lazy" /><figcaption>Кнопка <strong>Add new data source</strong> открывает форму нового подключения.</figcaption></figure>
-          <p>В поле <strong>Name</strong> задайте <code>Prometheus Lab</code>. Это имя будет видно при выборе источника в Explore. В <strong>Prometheus server URL</strong> введите <code>http://127.0.0.1:9099</code>. Это базовый URL сервера. Путь к конкретному API Grafana добавит при запросе. Стенд слушает только локальный интерфейс и использует подключение без аутентификации. Для удалённого источника параметры TLS и авторизации берут из настроек сервера.</p>
-          <figure class="shot-fig"><img src="assets/5-1-url.png" alt="В настройках введены Prometheus Lab и http://127.0.0.1:9099" loading="lazy" /><figcaption>В двух выделенных полях указаны имя источника и адрес Prometheus.</figcaption></figure>
+          <p>Войдите под учётной записью администратора стенда. В боковом меню откройте <strong>Connections → Add new connection</strong>. В поле <strong>Search</strong> введите <code>Prometheus</code>. В разделе <strong>Data Sources</strong> нажмите карточку <strong>Prometheus</strong>.</p>
+          
+<figure class="shot-fig"><img src="assets/5-1-step-catalog.jpg" alt="В результатах поиска выберите Prometheus с оранжевым факелом. У соседней карточки в названии есть AlertManager." loading="lazy"><figcaption>Нужная карточка находится внизу слева. Справа расположен отдельный модуль Prometheus AlertManager.</figcaption></figure>
+
+          <p>На странице Prometheus нажмите синюю кнопку <strong>Add new data source</strong> в правом верхнем углу.</p>
+          
+<figure class="shot-fig"><img src="assets/5-1-add.png" alt="Страница Prometheus с кнопкой Add new data source" loading="lazy" /><figcaption>Вверху страницы должно быть название Prometheus. Кнопка справа открывает настройки источника.</figcaption></figure>
+
+          <p>Откройте вкладку <strong>Settings</strong>. В поле <strong>Name</strong> введите <code>Prometheus Lab</code>. Под этим именем мы будем выбирать источник в Explore.</p>
+<p>В разделе <strong>Connection</strong> введите в <strong>Prometheus server URL</strong> адрес <code>http://127.0.0.1:9099</code>. Путь к API Grafana добавит сама.</p>
+          
+<figure class="shot-fig"><img src="assets/5-1-url.png" alt="В настройках введены Prometheus Lab и http://127.0.0.1:9099" loading="lazy" /><figcaption>В верхней рамке указано имя подключения, в нижней — адрес Prometheus. Проверьте последние четыре цифры порта.</figcaption></figure>
+
           <p>Прокрутите форму до <strong>Interval behaviour</strong>. В поле <strong>Scrape interval</strong> укажите <code>15s</code>, в <strong>Query timeout</strong> оставьте <code>60s</code>. Первое значение подсказывает Grafana, как часто поступают измерения. Второе ограничивает время выполнения запроса к Prometheus. В нашем файле измерения уже записаны, поэтому изменение Scrape interval не добавит новых отсчётов.</p>
 <p>Внизу страницы нажмите <strong>Save &amp; test</strong>. Сообщение об успешном запросе подтверждает, что Grafana связалась с API. Наличие нужной метрики в выбранном периоде проверим отдельно.</p>
           <figure class="shot-fig"><img src="assets/5-1-success.png" alt="Зелёное сообщение о запросе к API Prometheus и кнопка Save and test" loading="lazy" /><figcaption>После <strong>Save &amp; test</strong> Grafana подтвердила доступ к API.</figcaption></figure>
@@ -198,7 +202,7 @@ allow_sign_up = false</code></pre></figure>
         </section>
         <section class="part" id="s8">
           <h2><span class="sec">§8</span>Что отправил браузер и что вернул сервер</h2>
-<p>Мы видим число 48. А как убедиться, что Grafana запросила данные именно за 12:30? Под строкой A нажмите <strong>Query inspector</strong>. В инспекторе можно посмотреть запрос и ответ сервера.</p><figure class="shot-fig"><img src="assets/5-1-step-inspect.jpg" alt="Кнопка Query inspector расположена справа от Query history." loading="lazy"><figcaption>Кнопка Query inspector расположена справа от Query history.</figcaption></figure>
+<p>Проверим, за какой момент Grafana получила число 48. Под запросом A нажмите <strong>Query inspector</strong>. В инспекторе видны параметры запроса и ответ сервера.</p><figure class="shot-fig"><img src="assets/5-1-step-inspect.jpg" alt="Кнопка Query inspector расположена справа от Query history." loading="lazy"><figcaption>Кнопка Query inspector расположена справа от Query history.</figcaption></figure>
 <p>На вкладке <strong>Query</strong> нажмите <strong>Refresh</strong>. В раскрытом объекте <code>request</code> найдите поля <code>url</code> и <code>method</code>. Браузер отправил POST на сервер Grafana. Поэтому в адресе виден путь <code>api/ds/query</code>.</p><figure class="shot-fig"><img src="assets/5-1-inspector.png" alt="Инспектор запроса Explore показывает его параметры и ответ" loading="lazy" /><figcaption>В поле <code>url</code> показан вызов Grafana, а в поле <code>method</code> указан POST.</figcaption></figure>
 <p>Нажмите <strong>Expand all</strong> и прокрутите содержимое инспектора до <code>from</code> и <code>to</code>. Это миллисекунды с начала эпохи Unix. Значение <code>1796992200000</code> соответствует 12:30 UTC. Ниже раскройте <strong>response → results → A</strong>.</p><figure class="shot-fig"><img src="assets/5-1-inspector-time.png" alt="В раскрытых данных запроса видны from, to и статус результата 200" loading="lazy" /><figcaption>После раскрытия запроса видны границы <code>from</code> и <code>to</code>. Ниже у результата A указан статус 200.</figcaption></figure>
 <p>В ответе найдите <code>frames</code> и раскройте первый элемент. Ниже оставлены только поля ответа, которые объясняют число в Explore.</p><figure class="code"><figcaption><span>JSON</span><span>Фрагмент ответа Grafana</span></figcaption><pre><code>{
@@ -226,7 +230,10 @@ allow_sign_up = false</code></pre></figure>
           <figure class="code"><figcaption><span>PromQL</span><span>Ответы HTTP 500 в секунду</span></figcaption><pre><code>sum by (route) (
   rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
 )</code></pre></figure>
-          <figure class="shot-fig"><img src="assets/5-1-step-range.jpg" alt="Для графика выбраны Min step 15s, Format Time series и Type Range." loading="lazy"><figcaption>Для графика выбраны Min step 15s, Format Time series и Type Range.</figcaption></figure><p>Нажмите <strong>Run query</strong>. В разделе <strong>Graph</strong> наведите курсор на верхнюю часть всплеска в 12:12. Сопоставьте цвет линии с подписью под графиком.</p><figure class="shot-fig"><img src="assets/5-1-range.png" alt="График скорости HTTP 500 по трём маршрутам с пиком на create" loading="lazy" /><figcaption>График <strong>Range</strong> показывает всплеск на <code>/create</code> около 12:12 UTC.</figcaption></figure>
+          
+<p>В строке A проверьте фильтр <code>status="500"</code>. Под ним должен быть выбран режим <strong>Range</strong>, чтобы получить значения за весь период.</p>
+<figure class="shot-fig"><img src="assets/5-1-step-range.jpg" alt="Для графика выбраны Min step 15s, Format Time series и Type Range." loading="lazy"><figcaption>Для графика выбраны Min step 15s, Format Time series и Type Range.</figcaption></figure>
+<p>Нажмите <strong>Run query</strong>. В разделе <strong>Graph</strong> наведите курсор на верхнюю часть всплеска в 12:12. Сопоставьте цвет линии с подписью под графиком.</p><figure class="shot-fig"><img src="assets/5-1-range.png" alt="График скорости HTTP 500 по трём маршрутам с пиком на create" loading="lazy" /><figcaption>График <strong>Range</strong> показывает всплеск на <code>/create</code> около 12:12 UTC.</figcaption></figure>
           <p>В 12:12 на <code>/create</code> приходилось в среднем 10,4 ошибки в секунду. Сравните это число с двумя другими строками в таблице.</p>
           <div class="scheme">
             <table>
@@ -240,11 +247,11 @@ allow_sign_up = false</code></pre></figure>
             </table>
           </div>
           <p>Браузер в обоих режимах обращается к <code>/api/ds/query</code> на сервере Grafana. В журнале Prometheus видны разные вызовы. Для <strong>Instant</strong> Grafana отправила <code>POST /api/v1/query</code>. Для графика <strong>Range</strong> она отправила <code>POST /api/v1/query_range</code> с границами периода и шагом. Для расследования полезно сначала заметить интервал всплеска на графике, а затем проверить значения близко к пику мгновенным запросом.</p>
-        <p><strong>Проверьте себя на графике.</strong> Нажмите в легенде на <code>/create</code>. Проведите курсором от 12:12 до 12:30 UTC. Скорость упала с 10,4 до 2,4 ответа в секунду. Нажмите на название ещё раз, чтобы вернуть все ряды. Почему у трёх подписей видно всего две линии? Сравните значения <code>/health</code> и <code>/list</code> в 12:12. Обе линии проходят через 2,4.</p>
+        <p>В легенде нажмите <code>/create</code>, чтобы оставить одну линию. Наведите курсор сначала на 12:12, затем на 12:30. Сравните значения 10,4 и 2,4. Повторно нажмите <code>/create</code>, чтобы вернуть все маршруты.</p>
 </section>
         <section class="part" id="s10">
           <h2><span class="sec">§10</span>Ошибка соединения или пустой результат</h2>
-<p>Допустим, вы повторили запрос, а число 48 пропало. Как понять, где искать ошибку? В примере ниже нажимайте кнопки по порядку. Сначала пройдите путь запроса при исправном подключении. Затем смените сценарий и найдите первый шаг, на котором изменился результат. Настройки своего источника в Grafana пока оставьте как есть.</p>
+<p>Разберём две причины, по которым вместо числа 48 можно получить пустой экран. В примере ниже пройдите путь запроса от Explore до результата. Переключите сценарий и посмотрите, на каком шаге результат изменился.</p>
           <div class="scheme path-scheme">
             <div id="grafana-source-path">
               <style>
@@ -330,23 +337,33 @@ allow_sign_up = false</code></pre></figure>
             </div>
           </div>
           <h3>Grafana получила ошибку соединения</h3>
-          <p>На том же компьютере Prometheus слушает порт <code>9099</code>. Если указать <code>9199</code>, попытка подключения заканчивается <code>connection refused</code>. Проверьте адрес и порт из среды сервера Grafana. Например, при запуске обоих процессов на одной машине <code>curl http://127.0.0.1:9099/-/ready</code> проверит готовность Prometheus.</p>
-          <figure class="shot-fig"><img src="assets/5-1-wrong.png" alt="Тест источника завершился ошибкой подключения к порту 9199" loading="lazy" /><figcaption>Тест подключения для адреса на порту 9199 завершился ошибкой.</figcaption></figure>
+          <p>На снимке показана ошибка подключения. Для этого примера в адресе специально указан порт <code>9199</code>. На своём стенде оставьте <code>9099</code>. Прочитайте сообщение в красной полосе над <strong>Save &amp; test</strong>.</p>
+          
+<figure class="shot-fig"><img src="assets/5-1-wrong.png" alt="Тест источника завершился ошибкой подключения к порту 9199" loading="lazy" /><figcaption><code>connection refused</code> означает, что по указанному адресу не удалось установить соединение. Сначала проверьте порт и состояние Prometheus.</figcaption></figure>
+
           <h3>Запрос выполнился и вернул пустой результат</h3>
-          <p>Теперь воспроизведём пустой ответ в <strong>Explore</strong>. Само подключение мы уже проверили.</p><ol class="steps">
+          <p>Второй случай проверим в Explore. Подключение работает, но за выбранное время в архиве нет измерений.</p><ol class="steps">
 <li>Верните <a href="#s7">запрос с count из §7</a> и выберите <strong>Instant</strong>.</li>
-<li>Измените только поле <strong>To</strong> на <code>2026-12-11 13:30:00</code> UTC. Нажмите <strong>Apply time range → Run query</strong>.</li>
-<li>Убедитесь, что появилось <strong>No data</strong>. Верните конец периода на 12:30 UTC и повторите запрос. Вы снова должны увидеть 48.</li>
-</ol><p>Последняя запись в учебном архиве сделана в 12:30. Час спустя она уже слишком стара для мгновенного запроса. Сервер ответил, но подходящих рядов на этот момент у него нет.</p>
-          <figure class="shot-fig"><img src="assets/5-1-empty.png" alt="Explore показывает No data для конца периода в 13:30 UTC" loading="lazy" /><figcaption>В 13:30 UTC тот же запрос через подключённый источник возвращает пустой ответ.</figcaption></figure>
+<li>В календаре установите <strong>From</strong> <code>2026-12-11 13:00:00</code> и <strong>To</strong> <code>2026-12-11 13:30:00</code> по UTC. Нажмите <strong>Apply time range</strong>, затем <strong>Run query</strong>.</li>
+<li>Под запросом найдите <strong>No data</strong>. Откройте календарь ещё раз и сравните обе границы со снимком.</li>
+</ol>
+          
+<figure class="shot-fig"><img src="assets/5-1-empty.png" alt="Explore показывает No data для конца периода в 13:30 UTC" loading="lazy" /><figcaption>В календаре выбран период 13:00–13:30 UTC. Под запросом видна надпись No data.</figcaption></figure>
+<p>Последний отсчёт в архиве записан в 12:30. В 13:30 он уже слишком стар для мгновенного запроса. Верните период <strong>12:00–12:30 UTC</strong> за тот же день и повторите запрос. Если в Raw снова появилось 48, подключение исправно.</p>
           <p>При ошибке подключения начинают с URL, сети и состояния сервера. При пустом ответе проверяют период, имя метрики и метки. У этих двух случаев разные места возникновения.</p>
         </section>
         <section class="part" id="s11">
           <h2><span class="sec">§11</span>Две проверки без подсказки</h2>
 <p>Сначала определите, сколько рядов останется в 12:30, если учитывать только HTTP 500. Измените один фильтр в запросе из §7, выполните его в режиме Instant и раскройте ответ.</p>
-<details class="more"><summary>Сверить запрос и результат</summary><figure class="code"><figcaption><span>PromQL</span><span>Один код ответа</span></figcaption><pre><code>count(http_requests_total{service="orders",env="prod",status="500"})</code></pre></figure><figure class="shot-fig"><img src="assets/5-1-step-practice.jpg" alt="Условие status=&quot;500&quot; добавлено к service и env." loading="lazy"><figcaption>Условие status="500" добавлено к service и env.</figcaption></figure><p>Результат — 24. На каждую из восьми реплик приходится три маршрута и один выбранный код ответа.</p></details>
+<details class="more"><summary>Сверить запрос и результат</summary><figure class="code"><figcaption><span>PromQL</span><span>Один код ответа</span></figcaption><pre><code>count(http_requests_total{service="orders",env="prod",status="500"})</code></pre></figure>
+<p>Сверьте свой запрос с редактором на снимке. Для подсчёта рядов в 12:30 нужен <strong>Instant</strong>.</p>
+<figure class="shot-fig"><img src="assets/5-1-step-practice.jpg" alt="Условие status=&quot;500&quot; добавлено к service и env." loading="lazy"><figcaption>Условие status="500" добавлено к service и env.</figcaption></figure>
+<p>Результат — 24. На каждую из восьми реплик приходится три маршрута и один выбранный код ответа.</p></details>
 <p>Теперь постройте график ошибок только на <code>/create</code>. Найдите максимум и значение в конце периода. Объясните, почему по последней точке нельзя определить, был ли всплеск.</p>
-<details class="more"><summary>Сверить фильтр и две точки</summary><figure class="code"><figcaption><span>PromQL</span><span>Один маршрут</span></figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500",route="/create"}[1m]))</code></pre></figure><figure class="shot-fig"><img src="assets/5-1-step-practice2.jpg" alt="Фильтр ограничивает выборку маршрутом /create. Для истории включён Range." loading="lazy"><figcaption>Фильтр ограничивает выборку маршрутом /create. Для истории включён Range.</figcaption></figure><p>В 12:12 получаем 10,4 ответа HTTP 500 в секунду, к 12:30 — 2,4. Последняя точка учитывает только предыдущую минуту. Всплеск произошёл раньше.</p></details>
+<details class="more"><summary>Сверить фильтр и две точки</summary><figure class="code"><figcaption><span>PromQL</span><span>Один маршрут</span></figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500",route="/create"}[1m]))</code></pre></figure>
+<p>В конце селектора найдите <code>route="/create"</code>. При выбранном <strong>Range</strong> график должен содержать один ряд.</p>
+<figure class="shot-fig"><img src="assets/5-1-step-practice2.jpg" alt="Фильтр ограничивает выборку маршрутом /create. Для истории включён Range." loading="lazy"><figcaption>Фильтр ограничивает выборку маршрутом /create. Для истории включён Range.</figcaption></figure>
+<p>В 12:12 получаем 10,4 ответа HTTP 500 в секунду, к 12:30 — 2,4. Последняя точка учитывает только предыдущую минуту. Всплеск произошёл раньше.</p></details>
 <p>Если переходите к следующей лекции, оставьте оба сервера включёнными. Чтобы сделать перерыв, выполните <code>docker compose stop</code> в папке стенда. Для продолжения запустите <code>docker compose up -d</code>. История и настройки сохраняются в томах Docker. При повторном запуске служебный файл <code>/data/imported</code> позволяет пропустить повторный импорт.</p>
         <p>Мы нашли всплеск в Explore. Коллеге пришлось бы повторить наш запрос и заново выставить время. В <a href="5-2-grafana-time-series.html">5.2</a> сохраним оба параметра на дашборде и добавим долю ошибок.</p>
 </section>

@@ -39,7 +39,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.3</span>
           <h1>Типы панелей в Grafana</h1>
-          <p class="lead">В 5.2 максимум и последнее значение стояли рядом в легенде. Теперь представьте, что дежурный увидел только последнее число. Сможет ли он понять, что за полчаса был всплеск? Соберём несколько представлений одного запроса и проверим, что видно на каждом.</p>
+          <p class="lead">В 5.2 мы вывели максимум и последнее значение в легенде графика. Вынесем эти числа на отдельные панели. Затем сравним ошибки по маршрутам в таблице, на столбчатой диаграмме и на шкалах.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -66,7 +66,7 @@
 
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>Один сигнал на шести панелях</h2>
-<p>В прошлый раз мы нашли два числа в легенде. В момент всплеска на создание заказа приходилось 10,4 ошибки в секунду, а к концу периода осталось 2,4. Сейчас попробуем вынести самое важное на экран так, чтобы дежурному не приходилось искать нужную строку.</p><ol class="steps">
+<p>В 12:12 при создании заказа сервис возвращал в среднем 10,4 ошибки в секунду. К 12:30 осталось 2,4. Сначала сохраним исходный график, чтобы сверять с ним каждую новую панель.</p><ol class="steps">
 <li>Откройте <strong>Dashboards → Orders · разбор HTTP 500</strong> и нажмите <strong>Edit</strong>.</li>
 <li>Раскройте меню рядом с <strong>Save dashboard</strong>. Выберите <strong>Save as copy</strong>, введите «Заказы» и сохраните копию.</li>
 <li>Посмотрите на название вверху. Если там «Заказы», можно продолжать. Исходный дашборд останется в списке.</li>
@@ -75,13 +75,15 @@
           <p>На снимке показаны шесть способов представить одни и те же данные. Собирать их будем по одному. Оставьте оба графика из 5.2. Для работы нам понадобится первый, с тремя маршрутами.</p>
           <figure class="shot-fig"><img src="assets/5-3-overview.png" alt="Дашборд Grafana с шестью типами панелей на данных orders до 12:12 UTC" loading="lazy" /><figcaption>Все панели открыты в одном периоде. В Stat отображается <strong>15,2</strong> ответа HTTP 500/с по сервису.</figcaption></figure>
           <p>В верхнем ряду график показывает, когда выросла скорость, а Stat — сколько ответов HTTP 500 в секунду было по всему сервису к концу периода. В середине таблица даёт точные значения, а столбцы помогают сравнить маршруты. Внизу шкалы показывают положение этих значений между заданными Min и Max.</p>
-          <p>Начнём с вопроса о времени. Когда именно выросло число ошибок? Чтобы ответить, нужна история. Поэтому на первом графике оставим режим <strong>Range</strong>.</p>
+          <p>На первом графике оставим историю по всем трём маршрутам. Для этого в настройках запроса нужен режим <strong>Range</strong>.</p>
           <ol class="steps">
 <li>Вверху откройте календарь. Для 11 декабря 2026 года задайте период с 12:00 до 12:12 UTC. Нажмите <strong>Apply time range</strong>.</li>
 <li>У графика с тремя маршрутами откройте <strong>⋯ → Edit</strong>. Справа нажмите на название текущей визуализации <strong>Time series</strong>.</li>
-<li>Найдите в списке <strong>Stat</strong> и <strong>Table</strong>. Пока ничего не выбирайте. Нажмите Esc, чтобы закрыть список.</li>
+<li>В списке <strong>Visualizations</strong> найдите <strong>Stat</strong> и <strong>Table</strong>. Сверьте их расположение со снимком.</li>
 </ol>
-<figure class="shot-fig"><img src="assets/5-3-picker.png" alt="Список Visualizations с вариантами Time series, Bar chart, Stat, Gauge, Bar gauge и Table" loading="lazy" /><figcaption>Меню <strong>Visualizations</strong> открыто в редакторе текущей панели.</figcaption></figure>
+
+<figure class="shot-fig"><img src="assets/5-3-picker.png" alt="Список Visualizations с вариантами Time series, Bar chart, Stat, Gauge, Bar gauge и Table" loading="lazy" /><figcaption>Справа открыта вкладка Visualizations. Синей рамкой выделен текущий тип Time series.</figcaption></figure>
+<p>Нажмите Esc, чтобы закрыть список без изменений. Останьтесь в редакторе первого графика.</p>
         </section>
 
         <section class="part" id="s2">
@@ -90,7 +92,10 @@
           <figure class="code"><figcaption><span>PromQL</span><span>Ответы HTTP 500 по маршрутам</span></figcaption><pre><code>sum by (route) (
   rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
 )</code></pre></figure>
-          <figure class="shot-fig"><img src="assets/5-3-time-series.png" alt="График Time series, растёт линия /create до 10,4 запроса в секунду" loading="lazy" /><figcaption>На графике за 12:00–12:12 выросла линия <code>/create</code>. Две оставшиеся линии совпадают.</figcaption></figure>
+          
+<p>Наведите курсор на правый край графика. В этот раз период заканчивается в 12:12, поэтому линия заканчивается на вершине всплеска.</p>
+<figure class="shot-fig"><img src="assets/5-3-time-series.png" alt="График Time series, растёт линия /create до 10,4 запроса в секунду" loading="lazy" /><figcaption>На графике за 12:00–12:12 выросла линия <code>/create</code>. Две оставшиеся линии совпадают.</figcaption></figure>
+
           <p>При конце периода в 12:12 и шаге 15 секунд сервер вернул <strong>49 точек на маршрут</strong>. <code>/create</code> поднимается с 2,4 до 10,4 ответа HTTP 500/с. Линии <code>/list</code> и <code>/health</code> совпадают на 2,4. Когда период продлевается до 12:30, график сохраняет всплеск и показывает возвращение к прежнему уровню.</p>
         <p>С графика мы узнали, когда начался рост. Теперь хотим увидеть одно число по всему сервису. Сохраним график и для следующего опыта сделаем его копию.</p>
 <p>Нажмите <strong>Back to dashboard</strong>. В режиме редактирования наведите курсор на заголовок первого графика. Выберите <strong>⋯ → More → Duplicate</strong>. Найдите вторую панель с тем же названием и откройте её через <strong>⋯ → Edit</strong>.</p>
@@ -106,27 +111,36 @@
 
           <p>Здесь мы убрали <code>by (route)</code>. Теперь <code>sum</code> складывает скорости всех трёх маршрутов. Если на экране осталось три числа, проверьте начало запроса.</p>
           <figure class="code"><figcaption><span>PromQL</span><span>Сумма по сервису</span></figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
-          <figure class="shot-fig"><img src="assets/5-3-stat.png" alt="Панель Stat со значением 15,2 запроса в секунду в 12:12" loading="lazy" /><figcaption>Мгновенный запрос на 12:12. Сумма скоростей трёх маршрутов равна 15,2.</figcaption></figure>
-          <p>Пока конец периода совпадает с пиком. Представьте, что дежурный открыл эту панель на восемнадцать минут позже. Узнает ли он по одному числу, что в 12:12 были проблемы?</p>
+          
+
+<p>Сравните число в центре панели с суммой, которую вы получили перед вводом запроса.</p>
+<figure class="shot-fig"><img src="assets/5-3-stat.png" alt="Панель Stat со значением 15,2 запроса в секунду в 12:12" loading="lazy" /><figcaption>На панели Stat видно 15,2 ответа в секунду. Это сумма по всему сервису в 12:12.</figcaption></figure>
+
+
+          <p>Пока конец периода совпадает с пиком. Продлим период до 12:30. Сравним, как изменятся последнее значение и максимум.</p>
           <ol class="steps">
 <li>Нажмите <strong>Back to dashboard</strong>. Измените конец периода на 12:30 UTC. Нажмите <strong>Apply time range</strong>. Значение «На конец периода» должно снизиться до 7,2.</li>
 <li>У этой панели выберите <strong>⋯ → More → Duplicate</strong>. В копии нажмите <strong>⋯ → Edit</strong>. Дайте ей заголовок «Максимум за период».</li>
 <li>Запрос оставьте прежним. Выберите <strong>Options → Type → Range</strong>, задайте <strong>Min step → 15s</strong> и нажмите <strong>Run queries</strong>.</li>
 <li>Справа в <strong>Value options</strong> выберите <strong>Show → Calculate</strong>. В <strong>Calculation</strong> укажите <strong>Max</strong>.</li>
-</ol><p>Теперь Grafana сравнивает значения за все полчаса. На панели снова видно 15,2. Так мы сохранили информацию о пике, хотя период заканчивается в 12:30.</p>
-<figure class="shot-fig"><img src="assets/5-3-stat-max.png" alt="Настройки Stat: Show Calculate, Calculation Max, Type Range" loading="lazy" /><figcaption>Сервер возвращает ряд за период. В настройках <strong>Show → Calculate</strong> выбран <strong>Max</strong>.</figcaption></figure>
-          <figure class="shot-fig"><img src="assets/5-3-stat-compare.png" alt="Два Stat за период 12:00–12:30, Instant 7,2 и Range с Max 15,2" loading="lazy" /><figcaption>Слева значение в 12:30, справа максимум за этот же период.</figcaption></figure>
-          <p>Указывайте в заголовке, что показывает число. «На конец периода» означает срез в 12:30, а «максимум за период» включает всплеск, даже если к концу периода он прошёл.</p>
+</ol><p>При выборе <strong>Max</strong> Grafana сравнивает все полученные точки за полчаса. В редакторе должно появиться число 15,2.</p>
+
+<figure class="shot-fig"><img src="assets/5-3-stat-max.png" alt="Настройки Stat: Show Calculate, Calculation Max, Type Range" loading="lazy" /><figcaption>Справа в Value options выбраны Show → Calculate и Calculation → Max.</figcaption></figure>
+<p>Нажмите <strong>Back to dashboard</strong>. Перетащите панели за заголовки и поставьте рядом. Слева расположите «На конец периода», справа — «Максимум за период».</p>
+          
+<figure class="shot-fig"><img src="assets/5-3-stat-compare.png" alt="Два Stat за период 12:00–12:30, Instant 7,2 и Range с Max 15,2" loading="lazy" /><figcaption>Слева Instant показывает 7,2 в 12:30. Справа Range с расчётом Max показывает 15,2 за полчаса.</figcaption></figure>
+
+          
           <details class="simple more">
             <summary>Что сложилось и что осталось</summary>
             <p>В 12:12 три маршрута дают 10,4 + 2,4 + 2,4 = 15,2. В 12:30 они дают 2,4 + 2,4 + 2,4 = 7,2. Для мгновенного Stat Prometheus складывает значения одного времени. Для Stat с Max сначала вычисляется такая сумма в каждой точке, затем Grafana выбирает самый большой результат.</p>
           </details>
-        <p>Вернитесь на дашборд. Сравните 7,2 и 15,2. Переведите конец периода обратно на 12:12. Оба числа должны стать равны 15,2. Оставьте этот период для таблицы.</p>
+        <p>В календаре верните конец периода на 12:12 UTC и нажмите <strong>Apply time range</strong>. Обе панели должны показать 15,2. Оставьте это время для следующей проверки.</p>
 </section>
 
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Table и Bar chart · значения по маршрутам</h2>
-<p>Скопируйте первый график с тремя маршрутами. Откройте копию, смените <strong>Time series</strong> на <strong>Table</strong> и задайте заголовок «Ошибки по маршрутам». Сохраните группировку <code>by (route)</code>, иначе в таблице останется одна строка.</p>
+<p>У первого графика с тремя маршрутами выберите <strong>⋯ → More → Duplicate</strong>. В копии нажмите <strong>⋯ → Edit</strong>, смените <strong>Time series</strong> на <strong>Table</strong> и задайте заголовок «Ошибки по маршрутам». Сохраните группировку <code>by (route)</code>, иначе в таблице останется одна строка.</p>
 
           <p>В строке A раскройте <strong>Options</strong>. Поставьте <strong>Type → Instant</strong> и <strong>Format → Table</strong>, затем нажмите <strong>Run queries</strong>. В таблице должны появиться три строки. В <code>route</code> найдите путь, в <code>Value</code> — число ошибок в секунду.</p>
           <figure class="shot-fig"><img src="assets/5-3-table-query.png" alt="Редактор PromQL, Format Table и Type Instant" loading="lazy" /><figcaption>В настройках запроса выбраны <strong>Table</strong> и <strong>Instant</strong>.</figcaption></figure>
@@ -134,23 +148,30 @@
 <li>Рядом с <strong>Queries</strong> откройте <strong>Transformations</strong>. Нажмите <strong>Add transformation</strong> и введите в поиске <code>Organize fields by name</code>. Выберите найденное преобразование.</li>
 <li>Нажмите значок глаза у <strong>Time</strong>. Столбец времени исчезнет из таблицы.</li>
 <li>В поле переименования рядом с <code>route</code> введите «Маршрут», рядом с <code>Value</code> — «HTTP 500/с».</li>
-<li>В таблице нажмите заголовок «HTTP 500/с». Если наверху оказалось 2,4, нажмите ещё раз. Первой должна стать строка <code>/create</code> со значением 10,4.</li>
+
 </ol>
-          <figure class="shot-fig"><img src="assets/5-3-fields.png" alt="Преобразование Organize fields by name, Time скрыт, route и Value переименованы" loading="lazy" /><figcaption>Во вкладке <strong>Transformations</strong> скрыт <code>Time</code> и заданы заголовки двух столбцов.</figcaption></figure>
+          
+<figure class="shot-fig"><img src="assets/5-3-fields.png" alt="Преобразование Organize fields by name, Time скрыт, route и Value переименованы" loading="lazy" /><figcaption>В списке полей у Time перечёркнут значок глаза. Справа от route и Value указаны новые заголовки.</figcaption></figure>
+<p>В верхней части редактора нажмите на заголовок столбца «HTTP 500/с». Если первой оказалась строка со значением 2,4, нажмите ещё раз. Вверху должно быть 10,4.</p>
           <figure class="shot-fig"><img src="assets/5-3-table.png" alt="Таблица Grafana: /create 10,4, /health 2,4, /list 2,4" loading="lazy" /><figcaption>По одной строке на маршрут. Порядок задаётся сортировкой столбца HTTP 500/с.</figcaption></figure>
-          <p>В таблице легко прочитать точное число. А если нужно сразу увидеть, насколько один маршрут отличается от остальных? Давайте из тех же строк построим горизонтальные столбцы.</p>
+          <p>В таблице удобно проверить точные значения. Чтобы сравнить их по длине столбцов, используем те же строки для диаграммы.</p>
           <p>Нажмите <strong>Back to dashboard</strong>. Продублируйте именно таблицу, чтобы сохранить преобразование столбцов. В копии выберите <strong>Bar chart</strong> и назовите её «Сравнение маршрутов». В <strong>X Axis</strong> выберите «Маршрут», в <strong>Orientation</strong> нажмите <strong>Horizontal</strong>.</p>
-<figure class="shot-fig"><img src="assets/5-3-bar-settings.png" alt="Настройки Bar chart: X Axis Маршрут, ориентация Horizontal" loading="lazy" /><figcaption>Категория <strong>Маршрут</strong> и горизонтальная ориентация столбцов.</figcaption></figure>
+
+<figure class="shot-fig"><img src="assets/5-3-bar-settings.png" alt="Настройки Bar chart: X Axis Маршрут, ориентация Horizontal" loading="lazy" /><figcaption>В X Axis выбран столбец «Маршрут», в Orientation — Horizontal.</figcaption></figure>
+<p>В <strong>Standard options</strong> укажите <strong>Min → 0</strong>. Нажмите <strong>Back to dashboard</strong>. Сравните подписи на концах столбцов со значениями в таблице.</p>
           <figure class="shot-fig"><img src="assets/5-3-bar-chart.png" alt="Горизонтальные столбцы, /create 10,4 и два маршрута по 2,4" loading="lazy" /><figcaption>Шкала начинается с нуля. Длина столбца пропорциональна скорости.</figcaption></figure>
           <p>В таблице точное значение видно в ячейке. Строки можно отсортировать по числовому столбцу. В столбцах видно соотношение размеров. Здесь столбец <code>/create</code> приблизительно в 4,3 раза длиннее каждого из двух остальных. Для сравнения категорий по длине отсчёт начинается с нуля.</p>
         </section>
 
         <section class="part" id="s5">
           <h2><span class="sec">§5</span>Gauge и Bar gauge · значение на шкале</h2>
-<p>Вернитесь на дашборд. Сделайте копию Stat «На конец периода». Назовите её «Создание заказа», выберите <strong>Gauge</strong> и оставьте <strong>Instant</strong>. В строке A после <code>status="500"</code> перед закрывающей фигурной скобкой допишите <code>,route="/create"</code>. Нажмите <strong>Run queries</strong>.</p>
+<p>Для следующей панели понадобится одно значение — скорость ошибок при создании заказа. У Stat «На конец периода» выберите <strong>⋯ → More → Duplicate</strong>. Откройте копию через <strong>⋯ → Edit</strong>.</p>
+<p>Выберите <strong>Gauge</strong>. В поле <strong>Title</strong> введите «Создание заказа». Оставьте <strong>Instant</strong>. В строке A после <code>status="500"</code> перед закрывающей фигурной скобкой допишите <code>,route="/create"</code>. Нажмите <strong>Run queries</strong>.</p>
 
           <p>В <strong>Standard options</strong> установите <strong>Min → 0</strong> и <strong>Max → 12</strong>. Эти числа задают начало и конец дуги. Проверьте, где окажется отметка 10,4.</p>
-          <figure class="shot-fig"><img src="assets/5-3-gauge-scale.png" alt="Поле Min 0 и поле Max 12 в Standard options для Gauge" loading="lazy" /><figcaption>Общие границы шкалы заданы явно в <strong>Standard options</strong>.</figcaption></figure>
+          
+<figure class="shot-fig"><img src="assets/5-3-gauge-scale.png" alt="Поле Min 0 и поле Max 12 в Standard options для Gauge" loading="lazy" /><figcaption>В Standard options указаны Min 0 и Max 12. Единица измерения — запросы в секунду.</figcaption></figure>
+<p>Сверьте число в центре дуги с первой строкой таблицы. В обоих случаях измеряется скорость ошибок на <code>/create</code>.</p>
           <figure class="shot-fig"><img src="assets/5-3-gauge.png" alt="Круговая шкала Grafana, /create показывает 10,4 при диапазоне 0–12" loading="lazy" /><figcaption>Gauge показывает 10,4 на шкале от 0 до 12.</figcaption></figure>
           <p>В 12:12 получаем 10,4. Дуга заполнена примерно на 87% длины, потому что 10,4 ÷ 12 ≈ 0,87. Это доля шкалы. Для доли ответов HTTP 500 понадобился бы отдельный запрос с делением на скорость всех HTTP-ответов.</p>
           <p>По дуге видно положение одного значения на шкале. Добавим ещё два маршрута. Чтобы сравнение было честным, у всех трёх полос будут одинаковые границы.</p>
@@ -162,12 +183,13 @@
 </ol>
 <figure class="shot-fig"><img src="assets/5-3-bar-gauge.png" alt="Три полосовые шкалы: /create 10,4, /health и /list по 2,4" loading="lazy" /><figcaption>Полосы показывают заполнение шкалы 0–12 для каждого маршрута.</figcaption></figure>
           <p>Предел шкалы 12 выбран для упражнения. Для такой шкалы полезно заранее определить, что означает её верхняя граница. Настройка границы сама по себе не создаёт правило оповещения.</p>
-        <p>Нажмите <strong>Back to dashboard → Save dashboard</strong>, отметьте <strong>Update default time range</strong> и сохраните «Заказы». Откройте их ещё раз. Дуга и самая длинная полоса показывают 10,4. Достаточно ли этого, чтобы назвать значение опасным? В 5.4 зададим границы и посмотрим, как они меняют цвет.</p>
+        <p>Выберите <strong>Back to dashboard → Save dashboard</strong>, отметьте <strong>Update default time range</strong> и нажмите <strong>Save</strong>. Снова откройте «Заказы». Убедитесь, что период заканчивается в 12:12 UTC. На дуге и самой длинной полосе должно быть 10,4.</p>
+<p>В следующем занятии укажем, при какой скорости ошибок эти индикаторы должны менять цвет.</p>
 </section>
 
         <section class="part" id="s6">
           <h2><span class="sec">§6</span>Интерактив · смена панели и времени</h2>
-          <p>Теперь переключитесь на пример прямо под этим абзацем. Установите 12:12 и выберите Stat. Переведите время на 12:30. Какое число исчезло? Оставьте 12:30 и выберите Time series. Найдите на линии тот всплеск, которого уже не видно в последнем значении.</p>
+          <p>В примере под этим абзацем выберите <strong>Stat</strong> и время 12:12. Переведите время на 12:30. Запишите новое значение. Оставьте 12:30 и переключитесь на <strong>Time series</strong>. Найдите на линии пик, которого уже не видно на Stat.</p>
           <div class="scheme panel-scheme">
             <div id="grafana-panel-types">
               <style>

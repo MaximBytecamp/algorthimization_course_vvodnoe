@@ -40,7 +40,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.2</span>
           <h1>Панель Time series и запросы PromQL</h1>
-          <p class="lead">В Explore мы нашли всплеск на /create. Сохраним график так, чтобы его мог открыть другой дежурный. Затем проверим, можно ли случайно скрыть всплеск одной настройкой, и добавим рядом долю ошибок.</p>
+          <p class="lead">Сохраним график из Explore на дашборде. В легенде выведем максимум и последнее значение, а на второй панели сравним число ошибок с общей нагрузкой.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -64,15 +64,15 @@
 <li><a href="#s7"><span class="csec">§7</span>Что означает разрыв линии</a></li>
 <li><a href="#s8"><span class="csec">§8</span>Вторая панель. Сколько ошибок приходится на весь трафик?</a></li>
 <li><a href="#s9"><span class="csec">§9</span>Проценты на правой оси</a></li>
-<li><a href="#s10"><span class="csec">§10</span>Разбор обращения и проверка дашборда</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Сравнение нагрузки и доли ошибок</a></li>
 <li><a href="#s11"><span class="csec">§11</span>Глоссарий и документация</a></li>
 </ol></nav>
 <section class="part" id="s1"><h2><span class="sec">§1</span>В какой момент выросло число ошибок?</h2>
-<p>В 12:30 дежурный открыл дашборд. У всех трёх маршрутов одинаковая скорость ошибок. В 12:12 клиент пожаловался, что заказ не оформляется. Можно ли закрыть обращение, глядя на правый край графика?</p><p>Панель показывает скорость ответов HTTP 500 сервиса <code>orders</code> за полчаса. Ось X — время, ось Y — ответы в секунду. Линия соответствует одному ряду, который вернул Prometheus. В запросе по маршрутам получается три ряда, даже когда две линии лежат одна поверх другой.</p>
+<p>В 5.1 мы нашли всплеск на <code>/create</code>. К 12:30 у всех трёх маршрутов было по 2,4 ошибки в секунду. По последней точке легко пропустить то, что произошло восемнадцатью минутами раньше.</p><p>На снимке показана первая панель, которую мы соберём. По горизонтали идёт время, по вертикали — число ответов с кодом 500 в секунду. Под графиком найдите строку <code>/create</code>.</p>
           <figure class="shot-fig"><img src="assets/5-2-dashboard.png" alt="Готовая панель Orders с тремя рядами и легендой Max и Last" loading="lazy" /><figcaption>На графике выделяется всплеск <code>/create</code>. В легенде видны Max 10,4 и Last* 2,4.</figcaption></figure>
-          <p>На пике у <code>/create</code> было <strong>10,4 ответа HTTP 500/с</strong>. К 12:30 этот ряд вернулся к <strong>2,4</strong>. Чтобы видеть оба числа одновременно, в легенде включены максимум и последнее доступное значение.</p>
+          <p>В столбце <strong>Max</strong> видно самое большое значение за полчаса. В <strong>Last*</strong> — последнее известное значение. Время всплеска определяем по графику.</p>
           <p>В Explore из <a href="5-1-grafana-prometheus.html">лекции 5.1</a> мы проверили, что источник отдаёт данные. В дашборде сохраняются запрос панели, настройки её графика и расположение. При открытии Grafana заново запрашивает точки у Prometheus.</p>
-<p>Пока смотрим на снимок выше. Найдите в легенде самую большую величину в столбце <strong>Max</strong>. Запишите маршрут и время всплеска. Сейчас соберём такой график у себя и проверим, совпадут ли результаты.</p>
+
 <h3>Открываем стенд</h3><p>Если начинаете здесь, сначала <a href="5-1-grafana-prometheus.html#s2">разверните стенд из 5.1</a> и подключите Prometheus Lab. Если после занятия вы остановили контейнеры, в каталоге с файлом Compose выполните команды по очереди.</p><figure class="code"><figcaption>Терминал</figcaption><pre><code>docker compose up -d
 docker compose ps</code></pre></figure><p>Откройте <a href="http://127.0.0.1:3011/">локальную Grafana</a>. В Explore выберите Prometheus Lab, задайте 11 декабря 2026 года, 12:00–12:30 UTC и выполните в Code контрольный запрос.</p><figure class="code"><figcaption>PromQL</figcaption><pre><code>count(http_requests_total{service="orders",env="prod"})</code></pre></figure><p>Ожидаем 48. Если видите No data, сверьте год и часовой пояс. «Последние 30 минут» здесь покажут другой отрезок времени. Основные снимки сделаны на учебном стенде. На дополнительных снимках Grafana Play кнопки могут располагаться иначе. Все запросы выполняйте локально.</p>
 </section>
@@ -82,25 +82,33 @@ docker compose ps</code></pre></figure><p>Откройте <a href="http://127.0
           <p>В списке источников выберите <strong>Prometheus Lab</strong>. Это подключение с URL, которое настроили в 5.1.</p>
           <figure class="shot-fig"><img src="assets/5-2-source.png" alt="Окно выбора источника с пунктом Prometheus Lab" loading="lazy" /><figcaption>Для панели выбран тот же источник, что и в Explore в 5.1.</figcaption></figure>
           <p>В редакторе справа проверьте, что выбрана визуализация <strong>Time series</strong>. В поле <strong>Title</strong> задайте заголовок «HTTP 500 по маршрутам · orders».</p>
-          <figure class="shot-fig"><img src="assets/5-2-type.png" alt="Редактор панели с типом Time series" loading="lazy" /><figcaption>Тип визуализации указан справа в редакторе панели.</figcaption></figure>
+          
+<figure class="shot-fig"><img src="assets/5-2-type.png" alt="Редактор панели с типом Time series" loading="lazy" /><figcaption>Справа вверху выбран Time series. В поле Title пока видно стандартное название New panel. Замените его своим.</figcaption></figure>
+
           <p>Откройте календарь дашборда. В полях <strong>From</strong> и <strong>To</strong> задайте абсолютный период <strong>11.12.2026, 12:00–12:30 UTC</strong> и нажмите <strong>Apply time range</strong>. В этой половине часа есть история нужной метрики.</p>
-          <figure class="shot-fig"><img src="assets/5-2-time.png" alt="Календарь панели с диапазоном 12:00–12:30 UTC" loading="lazy" /><figcaption>Абсолютные границы периода в полях <strong>From</strong> и <strong>To</strong>.</figcaption></figure>
+          
+<figure class="shot-fig"><img src="assets/5-2-time.png" alt="Календарь панели с диапазоном 12:00–12:30 UTC" loading="lazy" /><figcaption>Проверьте поля From и To внутри календаря. В верхней строке ещё виден прежний период. Он обновится после Apply time range.</figcaption></figure>
+
           <p>На вкладке <strong>Queries</strong> переключите запрос A в <strong>Code</strong>. Вставьте выражение и нажмите <strong>Run queries</strong>.</p>
           <figure class="code"><figcaption><span>PromQL</span><span>Скорость ответов HTTP 500 по маршрутам</span></figcaption><pre><code>sum by (route) (
   rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
 )</code></pre></figure>
-          <figure class="shot-fig"><img src="assets/5-2-query.png" alt="Редактор Grafana с PromQL в режиме Code и графиком ошибок" loading="lazy" /><figcaption>Запрос A открыт в режиме <strong>Code</strong>. График выше показывает результат его выполнения.</figcaption></figure>
+          
+<p>На снимке сравните выражение внизу редактора с полем A у себя. На графике над ним найдите короткий подъём зелёной линии.</p>
+<figure class="shot-fig"><img src="assets/5-2-query.png" alt="Редактор Grafana с PromQL в режиме Code и графиком ошибок" loading="lazy" /><figcaption>Запрос A открыт в режиме <strong>Code</strong>. График выше показывает результат его выполнения.</figcaption></figure>
+
           <p>Селектор находит 24 исходных ряда, по восемь реплик для каждого маршрута. <code>rate(...[1m])</code> вычисляет скорость каждого счётчика по предшествующей минуте. Затем <code>sum by (route)</code> складывает скорости реплик одного маршрута и оставляет метку <code>route</code>. Поэтому в ответе три ряда.</p>
           <details class="simple more">
             <summary>От меток к линиям</summary>
             <p>По маршруту <code>/create</code> восемь реплик ведут восемь счётчиков. В 12:12 для каждой посчитали скорость за минуту. Когда скорости сложили, в ответе осталась одна пара «<code>/create</code>, 10,4» для этого времени. Такие пары за полчаса образуют линию маршрута.</p>
-          </details><p>Почему мы сначала вычисляем rate? Представьте, что одну реплику перезапустили. Её счётчик упал с 800 до 3, остальные продолжили расти. Пока ряды раздельны, rate распознаёт сброс у этой реплики. Если предварительно сложить счётчики, падение может затеряться в общем росте.</p><p>Посчитайте строки в легенде под графиком. Их три. Почему же на графике видно только две линии? Дадим каждой короткое имя и сравним значения в одной точке.</p>
+          </details><p>Порядок вычислений важен при перезапуске приложения. Например, у одной копии сервиса счётчик сбросился с 800 до 3. Если сначала сложить счётчики, рост остальных может скрыть сброс. Поэтому <code>rate</code> вычисляет скорость для каждой копии отдельно, а <code>sum</code> складывает готовые скорости.</p><p>В результате три ряда. Две линии на графике совпадают. Чтобы различать их в легенде, оставим в подписях только названия маршрутов.</p>
 </section>
 <section class="part" id="s3"><h2><span class="sec">§3</span>Как прочитать точку на графике</h2>
 <p>Откройте <strong>Options</strong> у запроса A. Выберите <strong>Type → Range</strong>, чтобы получить значения по сетке времени, и <strong>Format → Time series</strong>, чтобы вывести их как временные ряды. В <strong>Min step</strong> задайте <code>15s</code>. Это нижняя граница шага. Grafana может взять больший шаг, если период длинный или панель запрашивает меньше точек.</p>
           <p>В <strong>Options → Legend</strong> выберите <strong>Custom</strong> и введите <code>{{route}}</code>. Нажмите <strong>Run queries</strong>. Вместо полного набора меток под графиком появятся названия маршрутов.</p>
-<p>Щёлкните по <code>/health</code> в легенде. Запомните, где проходит линия. Верните все ряды повторным щелчком и так же проверьте <code>/list</code>. Обе линии проходят через одни и те же точки. В конце верните все три ряда.</p>
+
           <figure class="shot-fig"><img src="assets/5-2-query-options.png" alt="Опции запроса Grafana с Min step 15s, шаблоном route, форматом Time series и типом Range" loading="lazy" /><figcaption>В <strong>Options</strong> настраиваются <code>{{route}}</code>, <strong>Min step</strong> и тип запроса <strong>Range</strong>.</figcaption></figure>
+<p>Щёлкните по <code>/health</code> в легенде. Запомните, где проходит линия. Верните все ряды повторным щелчком и так же проверьте <code>/list</code>. Обе линии проходят через одни и те же точки. В конце верните все три ряда.</p>
           <p>На стенде фактический шаг получился <strong>15 секунд</strong>. Первая точка пришлась на 12:00, последняя — на 12:30. С учётом обеих границ за полчаса получилось <strong>121 значение на каждый маршрут</strong>. В каждой точке <code>rate()</code> использовал окно <code>[1m]</code>.</p>
           <p>В настройках визуализации откройте <strong>Standard options</strong> и выберите <strong>Unit → requests/sec (rps)</strong>. Значение <code>10.4</code> получит единицу <code>req/s</code>. Считаются только ответы с кодом 500, потому что это задано селектором. Единица в Grafana меняет формат отображения числа.</p>
           <figure class="shot-fig"><img src="assets/5-2-unit.png" alt="В настройках Standard options для Unit выбрано requests per second" loading="lazy" /><figcaption>В <strong>Standard options</strong> поле <strong>Unit</strong> задано в запросах в секунду.</figcaption></figure><p>В настройках визуализации откройте <strong>Legend</strong>. Выберите режим <strong>Table</strong> и добавьте значения <strong>Max</strong> и <strong>Last* (not null)</strong>. Max — наибольшая из полученных точек в периоде. Last* — последнее значение ряда, пропуская пустые значения. У <code>/create</code> получается 10,4 и 2,4 соответственно.</p>
@@ -108,9 +116,11 @@ docker compose ps</code></pre></figure><p>Откройте <a href="http://127.0
           <p>Справа в <strong>Tooltip → Tooltip mode</strong> выберите <strong>All</strong>. Наведите курсор на 12:12. Сравните три маршрута в одной подсказке. Значение 10,4 означает среднюю скорость за предыдущую минуту. Дробь появляется при делении прироста счётчика на время.</p><p>Поле Last* полезно читать вместе с временем последней точки. Если после 12:12 данные пропали, последним непустым значением может остаться 10,4 даже в 12:30.</p>
 </section>
 <section class="part" id="s4"><h2><span class="sec">§4</span>Почему исчез пик в 12:12</h2>
-<p>Мы только что увидели всплеск. Можно ли сделать так, чтобы он исчез с графика, хотя все измерения останутся в Prometheus? Запишите Max и Last* для <code>/create</code>. В этом опыте мы поменяем только расстояние между точками расчёта.</p>
+<p>Запишите значения <strong>Max</strong> и <strong>Last*</strong> для <code>/create</code>. Период и выражение оставим прежними. Изменим только интервал между вычислениями.</p>
 
-<p>В правой части редактора откройте <strong>Graph styles → Show points</strong>. Выберите <strong>Always</strong>. Теперь на линии видны точки, которые действительно вернул сервер.</p><figure class="shot-fig extra"><img src="assets/5-2-step-points.jpg" alt="В группе Show points выберите Always" loading="lazy"><figcaption>В группе Show points выберите Always · Grafana Play</figcaption></figure><p>Вернитесь к строке A под графиком. В <strong>Options → Min step</strong> замените <code>15s</code> на <code>5m</code>. Нажмите <strong>Run queries</strong>. Сравните новый максимум с тем, что вы записали. Что произошло с точкой в 12:12?</p>
+<p>Справа раскройте <strong>Graph styles → Show points</strong>. На снимке показано исходное состояние. Нажмите <strong>Always</strong>, чтобы увидеть каждую точку, которую вернул сервер.</p>
+<figure class="shot-fig extra"><img src="assets/5-2-step-points.jpg" alt="В настройке Show points выбран Auto. Справа от него находятся Always и Never." loading="lazy"><figcaption>Сейчас выбран Auto. Нужная кнопка Always находится посередине, между Auto и Never · Grafana Play</figcaption></figure>
+<p>Под графиком откройте <strong>A → Options</strong>. Замените <strong>Min step</strong> с <code>15s</code> на <code>5m</code> и нажмите <strong>Run queries</strong>. Сравните максимум с предыдущей записью.</p>
           <figure class="shot-fig"><img src="assets/5-2-coarse.png" alt="График в редакторе с шагом 5m, все три линии на уровне 2,4" loading="lazy" /><figcaption>При <strong>Step: 5m</strong> Grafana рисует семь точек на ряд. Максимум <code>/create</code> в этой сетке равен 2,4.</figcaption></figure>
           <p>За полчаса осталось семь точек на каждый маршрут. Между 12:10 и 12:15 Grafana провела прямую. Если смотреть только на эту линию, легко решить, что все пять минут сервис работал одинаково. Проверим, какие минуты на самом деле вошли в расчёт.</p><p>Разложим расчёт по времени. В 12:10 функция читает образцы из интервала (12:09, 12:10], а в 12:15 — из (12:14, 12:15]. Всплеск в 12:12 оказался между окнами. Увеличив толщину линии или включив сглаживание, вернуть эту точку невозможно.</p>
 </section>
@@ -252,24 +262,32 @@ docker compose ps</code></pre></figure><p>Откройте <a href="http://127.0
 <li>Введите <strong>120</strong> в <strong>Max data points</strong>. Нажмите Enter и обновите график. За полчаса проходит 1800 секунд. Делим на 120 и получаем ориентир в 15 секунд.</li>
 <li>Откройте <strong>Query inspector → Query → Refresh</strong>. В некоторых версиях кнопка называется <strong>Inspect queries</strong>. В блоке <code>request</code> найдите <code>intervalMs</code>. В ответе найдите <code>executedQueryString</code> и посмотрите, какой шаг указан после <code>Step</code>. Запишите шаг и максимум для <code>/create</code>.</li>
 <li>Закройте инспектор. Замените 120 на <strong>6</strong>, нажмите Enter и обновите график. Повторите проверку. Теперь ожидаем шаг около 300 секунд.</li>
-<li>Сравните обе записи. При каком шаге на графике снова пропал всплеск? Закройте инспектор.</li>
+<li>Сравните обе записи. Отметьте, при каком шаге пропал всплеск. Закройте инспектор.</li>
 </ol>
-<p>Max data points задаёт ориентир для расчёта шага. При шаге 300 секунд между началом и концом периода шесть интервалов и семь точек. Очистите поле, верните автоматический режим и закройте инспектор. Оставьте Min interval пустым. Это общая нижняя граница интервала панели. Min step ограничивает шаг конкретного запроса Prometheus.</p>
+<p>Max data points задаёт ориентир для расчёта шага. При шаге 300 секунд между началом и концом периода шесть интервалов и семь точек. Очистите <strong>Max data points</strong>, чтобы вернуть автоматический расчёт. Оставьте Min interval пустым. Это общая нижняя граница интервала панели. Min step ограничивает шаг конкретного запроса Prometheus.</p>
 <h3>Когда окно должно меняться</h3>
 <p>В нашем опыте окно [1m] было фиксированным. Так мы меняли только сетку вычислений. Для дашборда, который будут открывать и за час, и за неделю, попробуем адаптивное окно. Замените запрос A целиком и запустите его.</p><figure class="code"><figcaption>PromQL</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500"}[$__rate_interval]))</code></pre></figure>
 <p>Grafana подставляет значения до отправки PromQL. <code>$__interval</code> — рассчитанный интервал панели. Для <code>$__rate_interval</code> она выбирает большее из двух значений — интервал панели плюс период сбора или четыре периода сбора. Для этого расчёта берётся Min step, а если он пуст, то Scrape interval источника.</p>
 <p>При сборе каждые 15 секунд и интервале 15 секунд получаем максимум из 30 и 60 секунд. При интервале 5 минут и прежнем Min step получим 5 минут 15 секунд. Проверьте подстановку через инспектор, ещё раз задав 6 в Max data points. Длинное окно захватывает всплеск, но усредняет его вместе с тихими минутами. Сравнивать такой максимум с минутным напрямую нельзя.</p>
-<p>Очистите Max data points. Верните <code>[1m]</code> вместо <code>[$__rate_interval]</code>, Min step 15s и повторите запрос. Для следующих шагов нужен прежний максимум 10,4.</p>
+<p>Если проводили опыт с переменным окном, закройте инспектор и очистите <strong>Max data points</strong>. Верните <code>[1m]</code> вместо <code>[$__rate_interval]</code>, Min step 15s и повторите запрос. Для следующих шагов нужен прежний максимум 10,4.</p>
 </section>
 <section class="part" id="s7"><h2><span class="sec">§7</span>Что означает разрыв линии</h2>
-<p>Представьте, что в 12:11 и 12:13 есть измерения, а в 12:12 в ряду стоит null. Нулевое значение означало бы, что скорость ошибок удалось измерить и она равна нулю. Здесь измерения нет. Как показать это дежурному?</p>
+<p>Пропуск в данных и нулевая скорость ошибок выглядят по-разному. Ноль означает, что мы получили измерение и ошибок за этот интервал не было. Значение <code>null</code> означает, что измерения нет. Выберем, как график должен показывать такой пропуск.</p>
 <p>В <strong>Graph styles → Line interpolation</strong> оставьте первый вариант, <strong>Linear</strong>. Наведите мышь на соседние значки. Smooth сглаживает изгибы, Step before и Step after рисуют ступени. Ступени удобны, например, для числа работающих экземпляров, которое меняется скачком.</p><figure class="shot-fig extra"><img src="assets/5-2-step-line.jpg" alt="Первый значок соединяет соседние точки прямой" loading="lazy"><figcaption>Первый значок соединяет соседние точки прямой · Grafana Play</figcaption></figure>
-<p>Ниже найдите <strong>Connect null values</strong>. В режиме Never линия прервётся на null. Always соединит соседние известные значения. Threshold позволит соединять только короткие пропуски в пределах заданного времени. Оставьте Never.</p><figure class="shot-fig extra"><img src="assets/5-2-step-null.jpg" alt="Never сохраняет видимый разрыв на пустом значении" loading="lazy"><figcaption>Never сохраняет видимый разрыв на пустом значении · Grafana Play</figcaption></figure>
-<p>Почему Never не вернул пик при шаге 5 минут? В ответе сервера тогда были две соседние точки 12:10 и 12:15. Между ними вообще не запрашивали значений. Пустой ячейки в 12:12 в этом ответе нет.</p>
-<p>Верните Show points в Auto. Нажмите <strong>Back to dashboard</strong> или <strong>Apply</strong>, если видите такую кнопку. Сохраните дашборд под именем <strong>Orders · разбор HTTP 500</strong> с выбранным периодом. Первая панель понадобится для сравнения.</p><figure class="shot-fig"><img src="assets/5-2-save.png" alt="Окно сохранения дашборда Grafana" loading="lazy" /><figcaption>Отмечен <strong>Update default time range</strong>. Кнопка <strong>Save</strong> сохраняет панель и выбранный период.</figcaption></figure>
+<p>Ниже найдите <strong>Connect null values</strong>. В режиме Never линия прервётся на null. Always соединит соседние известные значения. Threshold позволит соединять только короткие пропуски в пределах заданного времени. Оставьте Never.</p>
+<figure class="shot-fig extra"><img src="assets/5-2-step-null.jpg" alt="Never сохраняет видимый разрыв на пустом значении" loading="lazy"><figcaption>Выбран Never. При наличии null линия прервётся. На нашем графике эффект виден только там, где есть пропуски · Grafana Play</figcaption></figure>
+
+<p>При шаге пять минут соседние точки пришлись на 12:10 и 12:15. В 12:12 расчёта вообще не было. Поэтому <strong>Never</strong> не вернёт пропущенный пик. Для этого нужен меньший шаг запроса.</p>
+<ol class="steps">
+<li>Верните <strong>Show points → Auto</strong>. Нажмите <strong>Back to dashboard</strong> или <strong>Apply</strong>.</li>
+<li>Нажмите <strong>Save dashboard</strong>. При первом сохранении введите название <strong>Orders · разбор HTTP 500</strong>.</li>
+<li>Отметьте <strong>Update default time range</strong>. Нажмите <strong>Save</strong>.</li>
+</ol>
+<figure class="shot-fig"><img src="assets/5-2-save.png" alt="Окно сохранения дашборда Grafana" loading="lazy" /><figcaption>На снимке открыто повторное сохранение дашборда Orders · HTTP 500. Сверьте галочку Update default time range. Она сохраняет выбранные полчаса вместе с панелями.</figcaption></figure>
+
 </section>
 <section class="part" id="s8"><h2><span class="sec">§8</span>Вторая панель. Сколько ошибок приходится на весь трафик?</h2>
-<p>У нас стало больше ошибок. Возможно, заказов просто стало больше? Если запросов станет вдвое больше, при той же доле неудач число ошибок тоже удвоится. Проверим, что произошло с нашим сервисом.</p>
+<p>Рост числа ошибок сам по себе ещё не говорит, что сервис стал чаще отказывать. Если запросов станет вдвое больше, при той же доле неудач ошибок тоже станет вдвое больше. Сравним обе величины за одни и те же полчаса.</p>
 <p>Оставьте первый график на месте. В режиме <strong>Edit</strong> выберите <strong>Add → Visualization → Prometheus Lab</strong>. На новой панели сопоставим два показателя. Один покажет число ошибок в секунду, другой — сколько запросов из ста завершились ошибкой.</p>
 <p>Выберите Time series. В Title введите «Orders · HTTP 500 в секунду и доля ошибок». В A включите Code. Сначала посчитаем скорость ошибок сразу по всем маршрутам.</p><figure class="code"><figcaption>A · HTTP 500/с</figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
 <p>В Options задайте Range, Min step 15s и Legend → Custom → <strong>HTTP 500/с</strong>. Нажмите Run queries. В 12:12 проверьте сумму 10,4 + 2,4 + 2,4 = 15,2. Если видите три ряда, проверьте, что убрали by (route).</p>
@@ -288,11 +306,11 @@ sum(rate(http_requests_total{service="orders",env="prod"}[1m]))</code></pre></fi
 <p>В том же Override 1 снова нажмите <strong>Add override property</strong>. Найдите Placement, выберите <strong>Axis → Placement → Right</strong>. Ещё раз нажмите Add override property, найдите Decimals, введите <strong>2</strong> и нажмите Tab.</p><figure class="shot-fig extra"><img src="assets/5-2-step-final.jpg" alt="Сверьте все три свойства запроса B" loading="lazy"><figcaption>Сверьте все три свойства запроса B · Grafana Play</figcaption></figure>
 <p>Включите Legend → Table с Max и Last*, затем Tooltip → All. Теперь слева читаем ответы в секунду, справа — проценты. Пересечение линий ничего не говорит о равенстве величин. Сопоставляйте числа в подсказке в один и тот же момент.</p>
 </section>
-<section class="part" id="s10"><h2><span class="sec">§10</span>Разбор обращения и проверка дашборда</h2>
-<p>Проведите курсором от начала периода к 12:12 и затем к концу. Прежде чем смотреть таблицу, сформулируйте ответ клиенту. Изменился ли риск получить ошибку при одном запросе?</p>
+<section class="part" id="s10"><h2><span class="sec">§10</span>Сравнение нагрузки и доли ошибок</h2>
+<p>Наведите курсор на начало периода, затем на 12:12 и на 12:30. Сравните значения обеих линий с таблицей.</p>
 <figure class="scheme"><table><caption>Ответы orders за предыдущую минуту</caption><thead><tr><th>UTC</th><th>Все, запросов/с</th><th>HTTP 500/с</th><th>Доля HTTP 500</th></tr></thead><tbody>
 <tr><td>12:00</td><td>148,8</td><td>7,2</td><td>4,84%</td></tr><tr><td>12:12</td><td>156,8</td><td>15,2</td><td>9,69%</td></tr><tr><td>12:30</td><td>150,4</td><td>7,2</td><td>4,79%</td></tr></tbody></table><figcaption>Общую нагрузку мы измеряли промежуточным запросом B.</figcaption></figure>
-<p>К 12:12 трафик вырос примерно на 5,4%, а доля ошибок удвоилась. Первая панель локализует рост на /create. К 12:30 скорость ошибок вернулась к исходной. По этим метрикам ещё нельзя сказать, почему произошёл сбой и прошёл ли конкретный заказ. Следующий шаг дежурного — найти запрос клиента в журналах по времени и идентификатору.</p>
+<p>К 12:12 нагрузка выросла примерно на 5,4%, а доля ошибок увеличилась с 4,84% до 9,69%. По первому графику видно, что весь прирост пришёлся на <code>/create</code>. К 12:30 скорость ошибок вернулась к исходной. Чтобы выяснить причину конкретного отказа, понадобится запись о запросе в журнале сервиса.</p>
 <p>Вернитесь на дашборд, нажмите <strong>Save dashboard</strong>, проверьте <strong>Update default time range</strong> и сохраните. Откройте дашборд заново из Dashboards. Проверьте период, три маршрута на первой панели и две шкалы на второй.</p>
 <h3>Если нужно сверить настройки</h3>
 <p><a download href="assets/5-2-orders.json">Скачать дашборд с двумя панелями (.json)</a>. В Grafana откройте <strong>Dashboards → New → Import → Upload dashboard JSON file</strong>. Выберите файл, укажите свой источник Prometheus Lab и нажмите Import. Для сравнения сохраните копию под отдельным именем. Данные в JSON не входят, поэтому оставьте стенд из 5.1 запущенным.</p>
