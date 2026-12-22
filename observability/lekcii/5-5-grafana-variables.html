@@ -116,7 +116,7 @@
 </ol>
 <details class="more"><summary>Если начинаете с этого занятия или хотите сверить результат</summary>
 <p><a href="assets/5-5-orders.json" download="5-5-orders.json">Скачайте отдельный пример с двумя панелями и переменной</a>. Откройте <strong>Dashboards → New → Import</strong>, загрузите JSON, выберите <strong>Prometheus Lab</strong> из <a href="5-1-grafana-prometheus.html">5.1</a> и нажмите <strong>Import</strong>. В этой версии нет старого Gauge. В §4 откройте существующую переменную route, а в §6 редактируйте готовые панели через <strong>⋯ → Edit</strong>.</p></details>
-<p>Откройте <strong>Explore → Prometheus Lab → Code</strong>. Выставьте тот же период, в <strong>Options → Type</strong> выберите <strong>Instant</strong>. Вставьте запрос без переменных и нажмите <strong>Run query</strong>.</p>
+<p>Во второй вкладке откройте <strong>Explore → Prometheus Lab → Code</strong>. Установите тот же период. Выберите <strong>Options → Type → Instant</strong>, чтобы посчитать ряды каждого маршрута на 12:12. Вставьте запрос без переменных и нажмите <strong>Run query</strong>.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>Проверка данных</span></figcaption><pre><code>count by (route) (
   http_requests_total{service="orders",env="prod"}
 )</code></pre></figure>
@@ -135,10 +135,9 @@
 <p>Если работаете в боковой панели, нажмите <strong>Open variable editor</strong>. В обычной форме прокрутите страницу до <strong>Query options</strong>. Сверьте настройки с таблицей. Ниже разберём, как заполнить поля запроса.</p>
 
 
-<div class="scheme"><table><caption>Настройки переменной</caption><thead><tr><th>Поле</th><th>Значение</th></tr></thead><tbody>
-<tr><td>Name</td><td><code>route</code></td></tr><tr><td>Label</td><td>Маршрут</td></tr><tr><td>Data source</td><td>Prometheus Lab</td></tr><tr><td>Query type</td><td>Label values</td></tr><tr><td>Label в запросе</td><td><code>route</code></td></tr><tr><td>Metric</td><td><code>http_requests_total</code></td></tr><tr><td>Label filters</td><td><code>service="orders"</code> и <code>env="prod"</code></td></tr><tr><td>Refresh</td><td>On time range change</td></tr></tbody></table></div>
+<div class="scheme"><table><caption>Настройки переменной</caption><thead><tr><th>Поле</th><th>Значение</th><th>Назначение</th></tr></thead><tbody><tr><td>Name</td><td><code>route</code></td><td>Имя переменной в запросах панелей. Обращаемся к ней через <code>$route</code>.</td></tr><tr><td>Label</td><td>Маршрут</td><td>Подпись, которую пользователь увидит рядом со списком.</td></tr><tr><td>Data source</td><td>Prometheus Lab</td><td>Источник, из которого Grafana получит названия маршрутов.</td></tr><tr><td>Query type</td><td>Label values</td><td>Возвращает уникальные значения метки. Каждый маршрут появится в списке один раз.</td></tr><tr><td>Label в запросе</td><td><code>route</code></td><td>Метка, из которой берём пути. Если указать <code>pod</code>, получим имена копий сервиса.</td></tr><tr><td>Metric</td><td><code>http_requests_total</code></td><td>Ищем маршруты среди рядов счётчика HTTP-запросов.</td></tr><tr><td>Label filters</td><td><code>service="orders"</code> и <code>env="prod"</code></td><td>Оставляем только пути сервиса orders в рабочем окружении.</td></tr><tr><td>Refresh</td><td>On time range change</td><td>При смене периода Grafana заново запросит список путей за выбранное время.</td></tr></tbody></table></div>
 <p>В <strong>Query options</strong> выберите <strong>Prometheus Lab</strong>. В поле <strong>Query type</strong> укажите <strong>Label values</strong>. В <strong>Label</strong> введите <code>route</code>, в <strong>Metric</strong> — <code>http_requests_total</code>.</p><figure class="shot-fig" style="max-width:406px;margin:1.2em auto"><img src="assets/5-5-label.png" loading="lazy" alt="Label values берёт значения route из http_requests_total" style="width:100%;height:auto"><figcaption>Label values берёт значения route из http_requests_total · Grafana Play</figcaption></figure>
-<p>Сверьте два поля с одинаковым названием <strong>Label</strong>. Вверху формы стоит русская подпись «Маршрут». В запросе нужна именно метка <code>route</code>.</p>
+<p>Сверьте оба поля <strong>Label</strong>. Если в запросе вместо <code>route</code> указать русскую подпись «Маршрут», список окажется пустым.</p>
 <p>Ограничим список нашим сервисом. В <strong>Label filters</strong> выберите <code>service</code>, знак <code>=</code> и значение <code>orders</code>. Нажмите плюс и добавьте второе условие <code>env="prod"</code>. Для <strong>Refresh</strong> выберите <strong>On time range change</strong>. Тогда при смене периода Grafana обновит список.</p>
 <p>Если вы заполнили поля, переходите к проверке под примером. Строка ниже нужна только для сверки с файлом дашборда. В нём те же настройки записаны в формате <strong>Classic query</strong>.</p>
 <figure class="code"><figcaption><span>Grafana</span><span>Classic query</span></figcaption><pre><code>label_values(http_requests_total{service="orders",env="prod"}, route)</code></pre></figure>
@@ -149,7 +148,7 @@
           <h2><span class="sec">§5</span>Один маршрут, несколько или все</h2>
 <p>Мы получили три пункта. Чтобы повторить наш опыт с двумя маршрутами, разрешим отмечать несколько строк сразу.</p><ol class="steps">
 <li>В <strong>Selection options</strong> включите <strong>Multi-value</strong>. Теперь можно выбрать несколько маршрутов.</li>
-<li>Включите <strong>Include All option</strong>. В боковой панели этот переключатель называется <strong>Include All value</strong>. Оставьте <strong>Custom all value</strong> пустым.</li>
+<li>Включите <strong>Include All option</strong>. В боковой панели этот переключатель называется <strong>Include All value</strong>. Пункт <strong>All</strong> позволит выбрать все маршруты одним нажатием. Оставьте <strong>Custom all value</strong> пустым, чтобы Grafana подставляла в запрос именно пути из списка.</li>
 
 </ol>
 
@@ -166,7 +165,8 @@
           <h2><span class="sec">§6</span>Две панели с общей переменной</h2>
 <p>На дашборде нажмите <strong>Edit → Add → Visualization → Prometheus Lab</strong>. Справа откройте список визуализаций и выберите <strong>Stat</strong>. В <strong>Panel options → Title</strong> введите «HTTP 500/с · выбранные маршруты».</p>
 
-<p>В <strong>Queries → A → Code</strong> вставьте выражение ниже. В <strong>Options</strong> выберите <strong>Format → Time series</strong> и <strong>Type → Instant</strong>. Нажмите <strong>Run queries</strong>. В <strong>Standard options</strong> задайте <strong>Decimals → 1</strong>.</p>
+<p>В <strong>Queries → A → Code</strong> вставьте выражение ниже. Раскройте <strong>Options</strong> и оставьте <strong>Format → Time series</strong>, чтобы передать в Stat значение с отметкой времени. В <strong>Type</strong> выберите <strong>Instant</strong>. Так мы получим сумму на 12:12, даже если раньше она была выше.</p>
+<p>Нажмите <strong>Run queries</strong>. В <strong>Standard options</strong> задайте <strong>Decimals → 1</strong>, чтобы сравнивать сумму с полосами до десятых.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>Всего HTTP 500 в секунду</span></figcaption><pre><code>sum (
   rate(http_requests_total{service="orders",env="prod",status="500",
     route=~"$route"}[1m])
@@ -187,7 +187,7 @@
     route=~"$route"}[1m])
 )</code></pre></figure>
 
-<p>В <strong>Options → Legend → Custom</strong> введите <code>{{route}}</code>. Выберите <strong>Type → Instant</strong> и нажмите <strong>Run queries</strong>.</p>
+<p>В <strong>Options → Legend → Custom</strong> введите <code>{{route}}</code>. Название каждой полосы возьмём из метки маршрута. Выберите <strong>Type → Instant</strong>, чтобы сравнить полосы с суммой на тот же момент. Нажмите <strong>Run queries</strong>.</p>
 <figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-5-bars.png" loading="lazy" alt="Вторая панель сохраняет route в группировке. В Legend задано {{route}}" style="width:100%;height:auto"><figcaption>Группировка by (route) даёт отдельную полосу для каждого пути. Шаблон {{route}} в Legend задаёт подписи · Grafana Play</figcaption></figure>
 
 

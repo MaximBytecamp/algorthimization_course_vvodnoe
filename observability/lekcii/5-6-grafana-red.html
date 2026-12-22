@@ -169,11 +169,11 @@ docker compose -f compose.yaml -f red.yaml logs red-import</code></pre>
           <h2><span class="sec">§3</span>Подключаем источник и готовим «Заказы»</h2>
 <p>Откройте <strong>Connections → Data sources → Add data source → Prometheus</strong>. Оставьте прежний Prometheus Lab без изменений. В браузере мы проверяли порт 9106 на компьютере. Grafana обращается к соседнему контейнеру по имени сервиса <code>red</code> и внутреннему порту 9090.</p>
 
-<div class="scheme"><table><caption>Новый источник для RED</caption><tbody><tr><th>Name</th><td>Orders RED</td></tr><tr><th>Prometheus server URL</th><td><code>http://red:9090</code></td></tr><tr><th>Scrape interval</th><td>15s</td></tr></tbody></table></div>
+<div class="scheme"><table><caption>Новый источник для RED</caption><tbody><tr><th>Name</th><td>Orders RED</td></tr><tr><th>Prometheus server URL</th><td><code>http://red:9090</code></td></tr><tr><th>Scrape interval</th><td>15s</td></tr></tbody></table></div><p>Имя <strong>Orders RED</strong> поможет отличить новый источник от <strong>Prometheus Lab</strong> при создании панели. В <strong>Scrape interval</strong> укажите <code>15s</code>. Новая гистограмма построена по тем же измерениям с интервалом 15 секунд.</p>
 <ol class="steps">
 <li>Нажмите <strong>Save &amp; test</strong>. После успешной проверки откройте <strong>Dashboards → Заказы</strong>. Оставьте запущенным и прежний Prometheus Lab. Из него переменная <code>route</code> получает список маршрутов, а новые панели будут читать данные из <strong>Orders RED</strong>. Набор маршрутов в обоих источниках совпадает.</li>
 <li>Выберите <strong>Маршрут → All</strong>. В правом верхнем углу откройте период за 11 декабря 2026 года. Оставьте начало 12:00 UTC, измените конец с 12:12 на 12:30 UTC и нажмите <strong>Apply time range</strong>. Stat теперь показывает 7,2. Графики помогут увидеть всплеск, который пропал из последнего среза.</li>
-<li>Нажмите <strong>Edit → Settings → General</strong>. Прокрутите страницу до <strong>Graph tooltip</strong> и выберите <strong>Shared crosshair</strong>. Это позволит провести общую вертикальную линию через все три графика.</li>
+<li>Откройте <strong>Edit → Settings → General → Graph tooltip</strong>. Выберите <strong>Shared crosshair</strong>. Когда вы наведёте курсор на 12:12 на одном графике, вертикальная линия отметит 12:12 и на остальных. Так мы сравним три показателя в одну и ту же секунду.</li>
 </ol>
 
 <figure class="shot-fig" style="max-width:590px;margin:1.2em auto"><img src="assets/5-6-crosshair.png" loading="lazy" alt="Shared crosshair связывает положение курсора на графиках" style="width:100%;height:auto"><figcaption>В Graph tooltip выбран средний вариант Shared crosshair · Grafana Play</figcaption></figure>
@@ -190,13 +190,13 @@ docker compose -f compose.yaml -f red.yaml logs red-import</code></pre>
     route=~"$route"
   }[1m]))</code></pre></figure>
 
-<p>Под строкой A раскройте <strong>Options</strong>. Выберите <strong>Type → Range</strong>, задайте <strong>Min step → 15s</strong> и нажмите <strong>Run queries</strong>.</p>
+<p>Под строкой A раскройте <strong>Options</strong>. Выберите <strong>Type → Range</strong>, чтобы увидеть нагрузку за полчаса. В <strong>Min step</strong> задайте <code>15s</code>. Сохраним такой же минимальный шаг, как на графике ошибок из 5.2. Нажмите <strong>Run queries</strong>.</p>
 <figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-rate.png" loading="lazy" alt="Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд" style="width:100%;height:auto"><figcaption>В запросе нет фильтра по коду ответа. Под ним видны Min step 15s и Type Range · Grafana Play</figcaption></figure>
 <p>На графике должна появиться одна линия. Каждая точка показывает среднее число запросов в секунду за предыдущую минуту.</p>
 
 <ol class="steps">
 
-<li>В <strong>Standard options</strong> задайте <strong>Unit → requests/sec (rps)</strong>, <strong>Decimals → 1</strong> и <strong>Min → 0</strong>.</li>
+<li>В <strong>Standard options</strong> задайте <strong>Unit → requests/sec (rps)</strong> и <strong>Decimals → 1</strong>, чтобы читать нагрузку с одним знаком после запятой. Укажите <strong>Min → 0</strong>. На шкале от нуля будет виден размер всплеска относительно обычной нагрузки.</li>
 <li>Нажмите <strong>Back to dashboard</strong>. Растяните панель за правый нижний угол на всю ширину. Наведите курсор на 12:12 UTC. Сверьте общий поток с последним столбцом таблицы.</li>
 </ol>
 
@@ -225,7 +225,7 @@ sum(rate(http_requests_total{
 
 
 
-<p>В <strong>Standard options → Unit</strong> замените requests/sec на <strong>Percent (0.0–1.0)</strong>. Установите <strong>Decimals → 2</strong> и нажмите <strong>Run queries</strong>. Пока в списке стоит <strong>All</strong>, в 12:12 должно быть 9,69%.</p>
+<p>При копировании панели сохранилась единица <code>req/s</code>. После деления запрос возвращает долю. В <strong>Standard options → Unit</strong> выберите <strong>Percent (0.0–1.0)</strong>, чтобы Grafana перевела её в проценты. Укажите <strong>Decimals → 2</strong>, чтобы видеть сотые доли процента. Нажмите <strong>Run queries</strong>. При выборе <strong>All</strong> в 12:12 ожидаем 9,69%.</p>
 
 <ol class="steps">
 <li>Нажмите <strong>Back to dashboard</strong>. Перетащите копию за заголовок под первый график.</li>
@@ -254,7 +254,8 @@ sum(rate(http_requests_total{
 
 
 
-<p>В <strong>Standard options → Unit</strong> замените унаследованные проценты на <strong>seconds (s)</strong>. Оставьте два знака после запятой и нажмите <strong>Run queries</strong>. Наведите курсор на 12:12. Ожидаем около 1,56 с. Если видите около 156%, проверьте единицу копии.</p>
+<p>Границы нашей гистограммы заданы в секундах. Поэтому в <strong>Standard options → Unit</strong> замените проценты на <strong>seconds (s)</strong>. Сохраните <strong>Decimals → 2</strong>, чтобы различать сотые доли секунды.</p>
+<p>Нажмите <strong>Run queries</strong> и наведите курсор на 12:12. Ожидаем около 1,56 с. Если видите примерно 156%, у копии осталась единица предыдущей панели.</p>
 <p>Нажмите <strong>Back to dashboard</strong>. Переместите график под «Доля HTTP 5xx». Прежде чем сменить маршрут, разберём, откуда взялась цифра в подсказке.</p>
 <p>Каждый ряд <code>_bucket</code> считает запросы, которые уложились в заданное время. Верхнюю границу в секундах хранит метка <code>le</code>. Выражение <code>sum by (le)</code> объединяет ряды с одинаковой границей. Так мы получаем одну гистограмму для всех выбранных маршрутов.</p>
 <div class="scheme"><table><caption>Гистограмма /create в 12:12 по учебной модели</caption><thead><tr><th>Время ответа</th><th>Запросов в секунду накопительно</th></tr></thead><tbody><tr><td>До 0,5 с включительно</td><td>36,87</td></tr><tr><td>До 1 с</td><td>51,87</td></tr><tr><td>До 2 с</td><td>57,00</td></tr><tr><td>Все запросы (+Inf)</td><td>57,60</td></tr></tbody></table></div>
