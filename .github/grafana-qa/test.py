@@ -160,6 +160,8 @@ def browser_test(a,b,c):
             assert 'No data' not in text and 'Panel plugin not found' not in text and not bad,bad
             return text.replace(',','.')
         assert '10.4' in view(a)
+        from shots import capture
+        capture(page,a,d,get,grafana)
         td=view(d)
         assert all(p['title'] in td for p in d['panels']) and '10.40' in td
         assert '15.2' in view(b)
