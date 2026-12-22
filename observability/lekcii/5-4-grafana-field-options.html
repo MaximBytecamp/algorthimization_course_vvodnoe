@@ -40,7 +40,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.4</span>
           <h1>Единицы, пороги и переопределения</h1>
-          <p class="lead">На данных orders разделим три настройки панели. Формат задаёт, как записать число, пороги выбирают цвет, а переопределение применяет свои настройки к одному ряду.</p>
+          <p class="lead">На дашборде «Заказы» самая длинная полоса принадлежит /create. Скорость ошибок равна 10,4 в секунду. Какую часть всех ответов это составляет? Сначала выведем долю на отдельную панель, затем настроим цвет полос и проверим, что сами измерения остались прежними.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -67,6 +67,8 @@
 
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>От ответа Prometheus до цвета на панели</h2>
+<p>Откройте <strong>Dashboards → Заказы</strong>. Проверьте конец периода — 11 декабря 2026 года, 12:12 UTC. Найдите «Создание заказа» и «Скорость по маршрутам». Если оба значения для <code>/create</code> равны 2,4, проверьте, не оставили ли вы конец периода на 12:30. Ниже показаны варианты оформления для сравнения. Все копии с этого снимка создавать не потребуется.</p>
+
           <p>Возьмём два представления из <a href="5-3-grafana-panel-types.html">лекции 5.3</a>. В <strong>Stat</strong> покажем долю ответов HTTP 500 на <code>/create</code>. В <strong>Bar gauge</strong> сравним скорость ошибок по трём маршрутам. Для примеров используем <strong>Prometheus Lab</strong> и данные 11.12.2026 в UTC.</p>
           <figure class="shot-fig"><img src="assets/5-4-overview.png" alt="Дашборд Grafana с тремя Stat и четырьмя Bar gauge на данных orders" loading="lazy" /><figcaption>В одном периоде можно сравнить единицы доли и оформление скорости. В верхнем ряду исходный ответ запроса одинаков во всех трёх панелях.</figcaption></figure>
           <p>В верхнем ряду три панели получают одну и ту же долю. Подписи отличаются из-за поля <strong>Unit</strong>. Ниже одна и та же скорость показана с разными порогами. В нижнем ряду переопределение меняет цвет и число знаков только у <code>/create</code>.</p>
@@ -86,6 +88,8 @@
 
         <section class="part" id="s2">
           <h2><span class="sec">§2</span>Unit и Decimals · скорость и доля</h2>
+<p>Нажмите <strong>Edit</strong>. У Stat «На конец периода» выберите <strong>⋯ → More → Duplicate</strong>. Откройте копию через <strong>⋯ → Edit</strong>, задайте заголовок «Доля ошибок при создании заказа». В <strong>Queries → A → Code</strong> замените запрос на выражение ниже. Выберите <strong>Instant → Run queries</strong>. Сначала в <strong>Standard options</strong> очистите прежнюю единицу измерения и поставьте Decimals 6, чтобы увидеть исходную дробь.</p>
+
           <p>В 12:12 UTC на <code>/create</code> приходится 10,4 ответа HTTP 500/с. Это скорость. Для Bar gauge ей соответствует <strong>Unit → requests/sec (rps)</strong>. Чтобы получить долю ошибок, разделим скорость HTTP 500 на скорость всех ответов этого маршрута. Из знаменателя убираем фильтр <code>status="500"</code>, сохраняя остальные метки и минутное окно.</p>
           <figure class="code"><figcaption><span>PromQL</span><span>Доля ответов HTTP 500 на /create</span></figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",route="/create",status="500"}[1m]))
 /
@@ -100,10 +104,13 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
             <summary>По-простому · проверка на 0,25</summary>
             <p>Доля 0,25 означает четверть всех ответов. Percent (0.0–1.0) показывает 25%. Percent (0–100) покажет 25%, когда запрос вернёт число 25. Decimals задаёт точность подписи, исходное число остаётся доступным в данных запроса.</p>
           </details>
-        </section>
+        <p>Переключите Unit на <strong>Percent (0–100)</strong>. Прочитайте подпись и верните <strong>Percent (0.0–1.0)</strong>. Убедитесь, что снова видите 18,056%. Нажмите <strong>Back to dashboard</strong>.</p>
+</section>
 
         <section class="part" id="s3">
           <h2><span class="sec">§3</span>Абсолютные пороги и цвет</h2>
+<p>У панели «Скорость по маршрутам» выберите <strong>⋯ → Edit</strong>. Справа откройте <strong>Standard options → Color scheme → From thresholds (by value)</strong>. Если в Thresholds уже есть типовой порог 80, удалите его значком корзины. Оставьте Base.</p>
+
           <p>В Bar gauge читаем скорость HTTP 500 по каждому маршруту. Используем запрос из 5.3 с <code>sum by (route)</code> в режиме Instant. В <strong>Standard options</strong> задаём <strong>Color scheme → From thresholds (by value)</strong>. С этой схемой цвет берётся из порогов.</p>
           <p>В секции <strong>Thresholds</strong> выберите <strong>Absolute</strong>. Оставьте зелёный <strong>Base</strong> и добавьте два порога через <strong>Add threshold</strong>. Порог 5 задаёт жёлтую зону, порог 8 — красную. Абсолютные границы здесь измеряются в тех же HTTP 500/с, что и ответ запроса.</p>
           <figure class="shot-fig"><img src="assets/5-4-absolute.png" alt="Пороги в Grafana: зелёный Base, жёлтый 5 и красный 8, режим Absolute" loading="lazy" /><figcaption>В <strong>Thresholds</strong> видны границы 5 и 8. При 10,4 ряд <code>/create</code> окрашен в красный.</figcaption></figure>
@@ -119,21 +126,27 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
             </table>
           </div>
           <p>В 12:12 <code>/create</code> красный, потому что 10,4 превышает 8. Остальные маршруты дают 2,4 и остаются зелёными. Эти пороги меняют отображение на дашборде. Для отправки уведомлений отдельно нужна настройка правила алерта.</p>
-        </section>
+        <p>Вернитесь на дашборд. Откройте <strong>«Создание заказа» → ⋯ → Edit</strong>. Повторите на Gauge настройку цвета и абсолютных порогов 5 и 8. Вернитесь назад. Дуга и полоса для <code>/create</code> должны стать красными.</p>
+</section>
 
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Percentage · порог как доля шкалы</h2>
+<p>Продублируйте «Скорость по маршрутам». В копии укажите заголовок «Доля шкалы». Оставьте обе панели рядом, чтобы видеть, в какой момент цвета разойдутся.</p>
+
           <p>Для сравнения установим одинаковую шкалу во всех рядах. В <strong>Standard options</strong> зададим <strong>Min = 0</strong> и <strong>Max = 12</strong> ответов HTTP 500/с. Явные границы позволяют пересчитать процентный порог в значение метрики.</p>
           <figure class="shot-fig"><img src="assets/5-4-scale.png" alt="Standard options со значениями Min 0 и Max 12 ответов в секунду" loading="lazy" /><figcaption>Границы шкалы заданы явно. Они применяются ко всем маршрутам.</figcaption></figure>
           <p>В копии панели переключим <strong>Thresholds mode → Percentage</strong> и зададим 50 и 80. Для шкалы 0–12 эти границы равны 6 и 9,6. При другом минимуме формула та же. К минимуму прибавляем выбранную долю от разницы между максимумом и минимумом.</p>
           <figure class="shot-fig"><img src="assets/5-4-percentage.png" alt="Режим Percentage с порогами 50 и 80, ряд create зелёный при отображаемом значении 5,1" loading="lazy" /><figcaption>В режиме <strong>Percentage</strong> значения 50 и 80 относятся к шкале 0–12.</figcaption></figure>
           <p>В 12:10:30 в обоих запросах для <code>/create</code> получаем около <strong>5,0667</strong> ответа HTTP 500/с. Grafana отображает 5,1. С абсолютным порогом 5 это жёлтая зона. С порогом 50% от шкалы 0–12 значение оказывается ниже 6 и остаётся зелёным.</p>
-          <figure class="shot-fig"><img src="assets/5-4-mode-result.png" alt="При 5,1 ответа в секунду create жёлтый в Absolute и зелёный в Percentage" loading="lazy" /><figcaption>На моменте 12:10:30 скорость одинакова. Жёлтая зона начинается с 5 в первом случае и с 6 во втором.</figcaption></figure>
+          <p>Нажмите <strong>Back to dashboard</strong>. В календаре измените только поле <strong>To</strong> на <code>2026-12-11 12:10:30</code> в UTC. Примените период и сравните полосы <code>/create</code>.</p>
+<figure class="shot-fig"><img src="assets/5-4-mode-result.png" alt="При 5,1 ответа в секунду create жёлтый в Absolute и зелёный в Percentage" loading="lazy" /><figcaption>На моменте 12:10:30 скорость одинакова. Жёлтая зона начинается с 5 в первом случае и с 6 во втором.</figcaption></figure>
           <p><strong>Percent</strong> в Unit показывает долю HTTP 500 среди ответов из §2. <strong>Percentage</strong> в Thresholds задаёт границу внутри шкалы Bar gauge. В режиме Percentage при изменении Max меняется и значение границы в ответах в секунду.</p>
         </section>
 
         <section class="part" id="s5">
           <h2><span class="sec">§5</span>Override · настройки только для /create</h2>
+<p>Верните конец периода на 12:12 UTC. Откройте <strong>«Скорость по маршрутам» → ⋯ → Edit</strong>. Проверьте, что в Thresholds стоит <strong>Absolute</strong>. Панель «Доля шкалы» оставьте для сравнения.</p>
+
           <p>Сохраним общие пороги 5 и 8. Для упражнения выделим <code>/create</code> отдельным правилом с порогами 8 и 12. Переопределение, или <strong>override</strong>, состоит из условия выбора поля и свойств для выбранного поля.</p>
           <p>В редакторе нажмите <strong>Add field override</strong> и выберите <strong>Fields with name</strong>. В списке полей укажите <code>/create</code>. Это отображаемое имя ряда в панели, оно получено из шаблона легенды <code>{{route}}</code>.</p>
           <figure class="shot-fig"><img src="assets/5-4-override-picker.png" alt="Меню Add field override, пункт Fields with name" loading="lazy" /><figcaption>Тип условия <strong>Fields with name</strong> выбирает поле по имени.</figcaption></figure>
@@ -143,7 +156,8 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
           <p>В 12:12 значение <code>/create</code> остаётся 10,4 ответа HTTP 500/с. При общих порогах оно было красным. Теперь значение ниже 12 и выше 8, поэтому оно жёлтое и отображается как 10,40. <code>/health</code> и <code>/list</code> используют общие настройки и по-прежнему выводятся с одним знаком.</p>
           <figure class="shot-fig"><img src="assets/5-4-override-result.png" alt="До переопределения красный create с 10,4, после жёлтый с 10,40" loading="lazy" /><figcaption>При одинаковом значении 10,4 изменились только цвет и подпись <code>/create</code>.</figcaption></figure>
           <p>Если правило перестало срабатывать после изменения легенды, проверьте отображаемое имя поля в списке. Точное имя выбирает один названный ряд в нашем примере. Для группы полей Grafana поддерживает совпадение имён по регулярному выражению и выбор полей конкретного запроса.</p>
-        </section>
+        <p>Нажмите <strong>Back to dashboard → Save dashboard → Save</strong>. Найдите Gauge и Bar gauge. Дуга осталась красной, а полоса /create сменила цвет. Правило действует только внутри одной панели. В <a href="5-5-grafana-variables.html">5.5</a> добавим общий список маршрутов и решим, какие панели будут на него реагировать.</p>
+</section>
 
         <section class="part" id="s6">
           <h2><span class="sec">§6</span>Интерактив · данные, подпись и зона</h2>
@@ -265,7 +279,7 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
           <details class="more"><summary>Проверка 1 · причина расхождения в 100 раз</summary><p>В 12:12 переключите единицу с Percent (0.0–1.0) на Percent (0–100). Исходная доля 0,180556 сохраняется. Процентная подпись меняется с 18,056% на 0,181%.</p></details>
           <details class="more"><summary>Проверка 2 · найти порог в единицах скорости</summary><p>Выберите 12:10:30 и переключите пороги с Absolute на Percentage. Границы 50% и 80% на шкале 0–12 соответствуют 6 и 9,6. Скорость 5,0667 попадает в зелёную зону.</p></details>
           <details class="more"><summary>Проверка 3 · ограничить область переопределения</summary><p>В 12:12 с абсолютными порогами включите переопределение. Только <code>/create</code> меняет цвет с красного на жёлтый и отображается с двумя знаками.</p></details>
-          <p>Для повторения возьмите <a href="5-1-grafana-prometheus.html#s6">учебный архив OpenMetrics из 5.1</a>. Установите абсолютный период и последовательно сверяйте сырое значение, формат и правило цвета.</p>
+          <p>Для повторения возьмите <a href="5-1-grafana-prometheus.html#s2">учебный архив OpenMetrics из 5.1</a>. Установите абсолютный период и последовательно сверяйте сырое значение, формат и правило цвета.</p>
         </section>
 
         <section class="part" id="s7">

@@ -51,7 +51,7 @@
         <header class="chapter-head">
           <span class="chapter-num">5.1</span>
           <h1>Архитектура Grafana и подключение Prometheus</h1>
-          <p class="lead">В 12:12 у сервиса orders выросло число ошибок. Поднимем Grafana и Prometheus, загрузим историю за полчаса и выясним, на каком маршруте произошёл всплеск.</p>
+          <p class="lead">Дежурный заметил всплеск ошибок в 12:12. Как узнать, какой запрос подвёл пользователей? Запустим учебный стенд, подключим Prometheus и найдём проблемный маршрут в Explore. В следующих занятиях соберём дашборд, на котором этот всплеск можно увидеть сразу.</p>
         </header>
         <dl class="passport">
           <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
@@ -213,6 +213,8 @@ allow_sign_up = false</code></pre></figure>
         </section>
         <section class="part" id="s9">
           <h2><span class="sec">§9</span>Как найти всплеск на графике</h2>
+<p>В Raw мы получили число 48. Теперь найдём среди них ответы с кодом 500. Вместо подсчёта рядов нам нужна скорость ошибок по каждому маршруту.</p>
+
 <p>Закройте инспектор крестиком справа. В строке A замените count выражением ниже. Оставьте период 12:00–12:30 UTC. В <strong>Options → Type</strong> переключите Instant на <strong>Range</strong>. На стенде Grafana отправила шаг 15 секунд. За полчаса с включёнными границами Prometheus посчитал 121 точку для каждого маршрута. Для каждой точки <code>rate()</code> возьмёт предшествующую минуту. Сумма сложит скорости реплик, сохранив метку <code>route</code>.</p>
           <figure class="code"><figcaption><span>PromQL</span><span>Ответы HTTP 500 в секунду</span></figcaption><pre><code>sum by (route) (
   rate(http_requests_total{service="orders",env="prod",status="500"}[1m])
@@ -231,7 +233,8 @@ allow_sign_up = false</code></pre></figure>
             </table>
           </div>
           <p>Браузер в обоих режимах обращается к <code>/api/ds/query</code> на сервере Grafana. В журнале Prometheus видны разные вызовы. Для <strong>Instant</strong> Grafana отправила <code>POST /api/v1/query</code>. Для графика <strong>Range</strong> она отправила <code>POST /api/v1/query_range</code> с границами периода и шагом. Для расследования полезно сначала заметить интервал всплеска на графике, а затем проверить значения близко к пику мгновенным запросом.</p>
-        </section>
+        <p><strong>Проверьте себя на графике.</strong> Нажмите в легенде на <code>/create</code>. Проведите курсором от 12:12 до 12:30 UTC. Скорость упала с 10,4 до 2,4 ответа в секунду. Нажмите на название ещё раз, чтобы вернуть все ряды. Почему у трёх подписей видно всего две линии? Сравните значения <code>/health</code> и <code>/list</code> в 12:12. Обе линии проходят через 2,4.</p>
+</section>
         <section class="part" id="s10">
           <h2><span class="sec">§10</span>Ошибка соединения или пустой результат</h2>
 <p>Пройдите шаги от Explore до результата. Потом поменяйте сценарий и найдите этап, на котором поведение меняется. Во всех трёх случаях запрос считает ряды сервиса <code>orders</code> в production.</p>
@@ -334,7 +337,8 @@ allow_sign_up = false</code></pre></figure>
 <p>Теперь постройте график ошибок только на <code>/create</code>. Найдите максимум и значение в конце периода. Объясните, почему по последней точке нельзя определить, был ли всплеск.</p>
 <details class="more"><summary>Сверить фильтр и две точки</summary><figure class="code"><figcaption><span>PromQL</span><span>Один маршрут</span></figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500",route="/create"}[1m]))</code></pre></figure><figure class="shot-fig"><img src="assets/5-1-step-practice2.jpg" alt="Фильтр ограничивает выборку маршрутом /create. Для истории включён Range." loading="lazy"><figcaption>Фильтр ограничивает выборку маршрутом /create. Для истории включён Range.</figcaption></figure><p>В 12:12 получаем 10,4 ответа HTTP 500 в секунду, к 12:30 — 2,4. Последняя точка учитывает только предыдущую минуту. Всплеск произошёл раньше.</p></details>
 <p>Если переходите к следующей лекции, оставьте оба сервера включёнными. Чтобы сделать перерыв, выполните <code>docker compose stop</code> в папке стенда. Для продолжения запустите <code>docker compose up -d</code>. История и настройки сохраняются в томах Docker. При повторном запуске служебный файл <code>/data/imported</code> позволяет пропустить повторный импорт.</p>
-        </section>
+        <p>Мы нашли всплеск в Explore. Коллеге пришлось бы повторить наш запрос и заново выставить время. В <a href="5-2-grafana-time-series.html">5.2</a> сохраним оба параметра на дашборде и добавим долю ошибок.</p>
+</section>
         <section class="part" id="s12">
           <h2><span class="sec">§12</span>Глоссарий и документация</h2>
 <dl class="glossary">

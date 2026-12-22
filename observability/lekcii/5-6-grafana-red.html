@@ -69,7 +69,7 @@
           <ol>
             <li><a href="#s1"><span class="csec">§1</span>Три графика на одной шкале времени</a></li>
             <li><a href="#s2"><span class="csec">§2</span>Подготовка данных для Grafana</a></li>
-            <li><a href="#s3"><span class="csec">§3</span>Подключение дашборда</a></li>
+            <li><a href="#s3"><span class="csec">§3</span>Подключаем источник и готовим «Заказы»</a></li>
             <li><a href="#s4"><span class="csec">§4</span>Rate · сколько запросов обработал сервис</a></li>
             <li><a href="#s5"><span class="csec">§5</span>Errors · какая доля запросов завершилась ошибкой</a></li>
             <li><a href="#s6"><span class="csec">§6</span>Duration · сколько ждали ответа</a></li>
@@ -81,7 +81,7 @@
           <h2><span class="sec">§1</span>Три графика на одной шкале времени</h2>
 <p>В <a href="5-5-grafana-variables.html">прошлой лекции</a> мы нашли 15,2 ответа HTTP 500 в секунду. В начале наблюдения их было 7,2. Если за это время поток запросов тоже удвоился, вероятность ошибки для отдельного запроса могла остаться прежней.</p>
 <p>Проверим это методом <strong>RED</strong>. Rate показывает, сколько запросов сервис обрабатывает в секунду. Errors показывает, какая доля запросов завершилась ошибкой. Duration описывает время обработки. Для третьего графика возьмём p95 — оценку времени, в которое укладываются 95% запросов.</p>
-<p>Передвиньте ползунок с 12:12 на 12:00 и обратно. Затем выберите <code>/create</code>. У каждого графика своя шкала, которая сохраняется при переключении маршрутов. Вертикальная линия отмечает конец минутного окна.</p>
+<p>Сначала проверьте гипотезу прямо на странице. В §3–6 соберём такие же графики в «Заказах» и подключим к списку «Маршрут» из 5.5. Передвиньте ползунок с 12:12 на 12:00 и обратно. Затем выберите <code>/create</code>. У каждого графика своя шкала, которая сохраняется при переключении маршрутов. Вертикальная линия отмечает конец минутного окна.</p>
 <div class="scheme" id="red56">
 <label>Маршрут <select><option value="All">Все маршруты</option><option>/create</option><option>/health</option><option>/list</option></select></label>
 <label><strong id="clock56">12:12:00 UTC</strong><input type="range" min="0" max="120" value="48" aria-label="Конец минутного окна"></label>
@@ -113,40 +113,85 @@ sel.addEventListener('change',draw);slider.addEventListener('input',draw);draw()
         </section>
         <section class="part" id="s2">
           <h2><span class="sec">§2</span>Подготовка данных для Grafana</h2>
-<p>Возьмём архив со счётчиками из лекции 5.1. Скрипт на Python 3 добавит к ним учебную гистограмму. Все расчёты выполняются на вашем компьютере, дополнительные библиотеки не нужны. Запустим отдельный Prometheus на порту 9106, чтобы сохранить стенд предыдущих лекций. Для команд нужны Linux или macOS, <code>promtool</code> и <code>prometheus</code> версии 3.5.0.</p>
-<p><a href="assets/5-1-http-requests.om.gz" download>Счётчики из 5.1 (.gz)</a> · <a href="assets/5-6-build.py.txt" download="5-6-build.py">Скрипт подготовки данных (.py)</a> · <a href="assets/5-6-red.json" download>Скачать дашборд Grafana (.json)</a></p>
-<p>Сохраните архив и скрипт в одной пустой папке. Откройте в ней терминал. Первая команда прочитает архив и запишет результат в новый файл <code>orders-red.om</code>. Вторая создаст каталог с блоками Prometheus.</p>
-<figure class="code"><figcaption><span>Терминал</span><span>Загрузка данных</span></figcaption><pre><code>python3 5-6-build.py
-promtool tsdb create-blocks-from openmetrics orders-red.om store-56</code></pre></figure>
-<p>В выводе найдите столбец <strong>NUM SERIES</strong>. В каждом из двух блоков должно быть 66 рядов. Из них 48 описывают ответы сервиса, ещё 18 — шесть границ гистограммы для каждого из трёх маршрутов.</p>
-<p>Историю уже загрузили, поэтому список целей опроса оставим пустым. В том же терминале создайте конфигурацию и запустите сервер.</p>
-<figure class="code"><figcaption><span>Терминал</span><span>Отдельный Prometheus</span></figcaption><pre><code>printf 'global:\n  scrape_interval: 15s\nscrape_configs: []\n' &gt; red-56.yml
-prometheus --config.file=red-56.yml \
-  --storage.tsdb.path=store-56 \
-  --web.listen-address=127.0.0.1:9106</code></pre></figure>
-<p>Оставьте процесс запущенным. Откройте <a href="http://127.0.0.1:9106/-/ready">страницу готовности Prometheus</a>. Когда сервер готов, появится ответ <code>Prometheus Server is Ready.</code></p>
+<p>В данных из 5.1 есть число запросов и коды ответов. Чтобы измерить время ожидания, нам понадобится ещё одна метрика. Создадим учебную гистограмму на основе тех же запросов. Запустим второй Prometheus в сети стенда из 5.1. Ваша Grafana, дашборд и первый источник останутся на месте.</p>
+<p><a href="assets/5-1-http-requests.om.gz" download>Счётчики из 5.1 (.gz)</a> · <a href="assets/5-6-build.py.txt" download="5-6-build.py">Скрипт подготовки данных (.py)</a> · <a href="assets/5-6-red.json" download>Готовый пример для сверки (.json)</a></p>
+<p>Откройте папку стенда из 5.1 с <code>compose.yaml</code>, <code>prometheus.yml</code> и архивом <code>5-1-http-requests.om.gz</code>. Положите рядом скачанный скрипт <code>5-6-build.py</code>. Проверьте расширение файла. В этой папке откройте терминал и выполните команды. В Windows вместо <code>python3</code> можно использовать <code>py</code>.</p>
+<pre><code>docker compose up -d
+python3 5-6-build.py</code></pre>
+<p>Дождитесь сообщения <code>Готово: orders-red.om</code>. Скрипт создаёт файл один раз. Если файл уже есть после успешного запуска, переходите к следующему шагу.</p>
+<p>Создайте рядом с <code>compose.yaml</code> файл <code>red.yaml</code>. Вставьте в него текст целиком. Сервис <code>red-import</code> превратит историю в блоки для чтения. Сервис <code>red</code> откроет их в отдельном хранилище.</p>
+<figure class="code"><figcaption><span>YAML</span><span>red.yaml</span></figcaption><pre><code>services:
+  red-import:
+    image: prom/prometheus:v3.5.0
+    user: "0:0"
+    volumes:
+      - ./orders-red.om:/input.om:ro
+      - red_data:/data
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -f /data/imported ]; then
+          mkdir -p /data/store
+          /bin/promtool tsdb create-blocks-from openmetrics /input.om /data/store
+          chown -R 65534:65534 /data/store
+          touch /data/imported
+        fi
+  red:
+    image: prom/prometheus:v3.5.0
+    depends_on:
+      red-import:
+        condition: service_completed_successfully
+    volumes:
+      - red_data:/data
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9106:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/data/store
+volumes:
+  red_data:</code></pre></figure>
+<p>Запустите дополнительный сервис. Вторая команда покажет результат первого импорта.</p>
+<pre><code>docker compose -f compose.yaml -f red.yaml up -d red
+docker compose -f compose.yaml -f red.yaml logs red-import</code></pre>
+<p>В выводе найдите столбец <strong>NUM SERIES</strong>. В каждом из двух блоков должно быть 66 рядов. Из них 48 описывают ответы сервиса, ещё 18 — шесть границ гистограммы для каждого из трёх маршрутов.</p><p>Оставьте процесс запущенным. Откройте <a href="http://127.0.0.1:9106/-/ready">страницу готовности Prometheus</a>. Когда сервер готов, появится ответ <code>Prometheus Server is Ready.</code></p>
         </section>
         <section class="part" id="s3">
-          <h2><span class="sec">§3</span>Подключение дашборда</h2>
-<p>В этом примере Grafana и Prometheus работают на одном компьютере без контейнеров. В Grafana откройте <strong>Connections → Data sources → Add data source → Prometheus</strong>. На снимке из 5.1 найдите два выделенных поля. Для нового источника замените оба значения по таблице.</p>
-<figure class="shot-fig"><img src="assets/5-1-url.png" loading="lazy" alt="Поля Name и Prometheus server URL на стенде 5.1"><figcaption>Старый источник Prometheus Lab на порту 9099 оставляем для прошлых лекций.</figcaption></figure>
-<div class="scheme"><table><caption>Новый источник для RED</caption><tbody><tr><th>Name</th><td>Orders RED</td></tr><tr><th>Prometheus server URL</th><td><code>http://127.0.0.1:9106</code></td></tr><tr><th>Scrape interval</th><td>15s</td></tr></tbody></table></div>
-<p>Нажмите <strong>Save &amp; test</strong>. После успешной проверки откройте <strong>Dashboards → New → Import</strong>, загрузите <code>5-6-red.json</code>, выберите источник <strong>Orders RED</strong> и нажмите <strong>Import</strong>.</p>
-<p>Установите <strong>Маршрут → All</strong>. Время в файле фиксировано — 11 декабря 2026 года, 12:00–12:30 UTC. Наведите курсор на 12:12. Вертикальная линия на соседних графиках поможет сравнить одну и ту же минуту. Если выбрано <strong>Last 6 hours</strong>, верните указанный период.</p>
+          <h2><span class="sec">§3</span>Подключаем источник и готовим «Заказы»</h2>
+<p>Откройте <strong>Connections → Data sources → Add data source → Prometheus</strong>. Оставьте прежний Prometheus Lab без изменений. В браузере мы проверяли порт 9106 на компьютере. Grafana обращается к соседнему контейнеру по имени сервиса <code>red</code> и внутреннему порту 9090.</p>
+
+<div class="scheme"><table><caption>Новый источник для RED</caption><tbody><tr><th>Name</th><td>Orders RED</td></tr><tr><th>Prometheus server URL</th><td><code>http://red:9090</code></td></tr><tr><th>Scrape interval</th><td>15s</td></tr></tbody></table></div>
+<ol class="steps">
+<li>Нажмите <strong>Save &amp; test</strong>. После успешной проверки откройте <strong>Dashboards → Заказы</strong>. Оставьте запущенным и прежний Prometheus Lab. Из него переменная <code>route</code> получает список маршрутов, а новые панели будут читать данные из <strong>Orders RED</strong>. Набор маршрутов в обоих источниках совпадает.</li>
+<li>Выберите <strong>Маршрут → All</strong>. В правом верхнем углу откройте период за 11 декабря 2026 года. Оставьте начало 12:00 UTC, измените конец с 12:12 на 12:30 UTC и нажмите <strong>Apply time range</strong>. Stat теперь показывает 7,2. Графики помогут увидеть всплеск, который пропал из последнего среза.</li>
+<li>Нажмите <strong>Edit → Settings → General</strong>. В разделе <strong>Graph tooltip</strong> выберите <strong>Shared crosshair</strong> и нажмите <strong>Back to dashboard</strong>. Общая вертикальная линия поможет сопоставить значения в одну минуту.</li>
+</ol>
+<figure class="shot-fig" style="max-width:590px;margin:1.2em auto"><img src="assets/5-6-crosshair.png" loading="lazy" alt="Shared crosshair связывает положение курсора на графиках" style="width:100%;height:auto"><figcaption>Shared crosshair связывает положение курсора на графиках · Grafana Play</figcaption></figure>
+
+<details class="more"><summary>Как открыть готовые графики отдельно</summary><p>Если хотите свериться, откройте <strong>Dashboards → New → Import</strong>, загрузите <a href="assets/5-6-red.json" download>5-6-red.json</a>, выберите <strong>Orders RED</strong> и нажмите <strong>Import</strong>. У этого примера своя переменная. Для проверки запросов открывайте <strong>⋯ → Edit</strong> на готовых панелях.</p></details>
         </section>
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Rate · сколько запросов обработал сервис</h2>
-<p>Откройте меню верхней панели, выберите <strong>Edit → Queries → Code</strong>. Все три панели используют <strong>Range</strong> с минимальным шагом 15 секунд. Каждая точка показывает результат отдельного вычисления по предыдущей минуте.</p>
+<p>Нажмите <strong>Add → Visualization → Orders RED</strong>. Оставьте <strong>Time series</strong>. В <strong>Panel options → Title</strong> введите «Запросы в секунду». Откройте <strong>Queries → A → Code</strong> и вставьте запрос. Сравните его со Stat из 5.5. Убираем фильтр по коду ответа, чтобы посчитать весь поток.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>Запросы в секунду</span></figcaption><pre><code>sum(rate(http_requests_total{
     service="orders",env="prod",
     route=~"$route"
   }[1m]))</code></pre></figure>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-rate.png" loading="lazy" alt="Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд" style="width:100%;height:auto"><figcaption>Суммируем все запросы. В Options выбраны Range и шаг от 15 секунд · Grafana Play</figcaption></figure>
+
+<ol class="steps">
+<li>Под запросом разверните <strong>Options</strong>. Выберите <strong>Type → Range</strong>, задайте <strong>Min step → 15s</strong> и нажмите <strong>Run queries</strong>. Должна появиться одна линия. Каждая точка показывает среднюю скорость за предыдущую минуту.</li>
+<li>В <strong>Standard options</strong> задайте <strong>Unit → requests/sec (rps)</strong>, <strong>Decimals → 1</strong> и <strong>Min → 0</strong>.</li>
+<li>Нажмите <strong>Back to dashboard</strong>. Растяните панель за правый нижний угол на всю ширину. Наведите курсор на 12:12 UTC. Сверьте общий поток с последним столбцом таблицы.</li>
+</ol>
+
 <p>У каждого экземпляра есть свои счётчики для разных маршрутов и кодов ответа. Сначала <code>rate</code> вычисляет скорость по каждому счётчику с учётом возможных сбросов. Затем <code>sum</code> складывает скорости. В общий поток попадают и успешные запросы, и ошибки.</p>
 <div class="scheme"><table><caption>Нагрузка в 12:12 UTC, запросов в секунду</caption><thead><tr><th>/create</th><th>/health</th><th>/list</th><th>Всего</th></tr></thead><tbody><tr><td>57,6</td><td>49,6</td><td>49,6</td><td><strong>156,8</strong></td></tr></tbody></table></div>
 <p>Число 156,8 относится ко всем HTTP-запросам, включая проверки доступности. По нему нельзя судить о количестве созданных заказов. Даже запрос на <code>/create</code> может завершиться ошибкой или оказаться повторной попыткой.</p>
         </section>
         <section class="part" id="s5">
           <h2><span class="sec">§5</span>Errors · какая доля запросов завершилась ошибкой</h2>
+<p>В режиме редактирования откройте меню «Запросы в секунду» и нажмите <strong>⋯ → More → Duplicate</strong>. У копии выберите <strong>⋯ → Edit</strong>. Измените <strong>Title</strong> на «Доля HTTP 5xx». Так сохранятся источник, шаг и тип Range. Замените содержимое запроса A целиком. Знак деления и обе суммы должны остаться в одном редакторе.</p>
 <p>Во второй панели разделим скорость ответов 5xx на общий поток. Из кодов 5xx в файле есть только 500. Фильтр <code>status=~"5.."</code> также учтёт 502 и 503, если они появятся в данных.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>Доля HTTP 5xx</span></figcaption><pre><code>sum(rate(http_requests_total{
     service="orders",env="prod",
@@ -157,33 +202,43 @@ sum(rate(http_requests_total{
     service="orders",env="prod",
     route=~"$route"
   }[1m]))</code></pre></figure>
-<p>В обоих выражениях стоит один фильтр маршрута. При выборе <code>/create</code> мы делим 10,4 на 57,6. В <strong>Standard options → Unit</strong> выберите <strong>Percent (0.0–1.0)</strong>. Тогда Grafana покажет дробь 0,18056 как 18,06%.</p>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-errors.png" loading="lazy" alt="Сверьте обе строки. Фильтр статуса есть только в числителе" style="width:100%;height:auto"><figcaption>Сверьте обе строки. Фильтр статуса есть только в числителе · Grafana Play</figcaption></figure>
+
+<p>В обоих выражениях стоит один фильтр маршрута. При выборе <code>/create</code> мы делим 10,4 на 57,6. В <strong>Standard options → Unit</strong> выберите <strong>Percent (0.0–1.0)</strong>. Задайте <strong>Decimals → 2</strong> и нажмите <strong>Run queries</strong>. Тогда Grafana покажет дробь 0,18056 как 18,06%.</p>
+
+<p>Нажмите <strong>Back to dashboard</strong>. Перетащите копию за заголовок под первый график. Проверьте 12:12 при <strong>All</strong>, затем выберите только <code>/create</code> и снова наведите курсор на 12:12. Верхняя подсказка должна показать 57,6 запроса/с, вторая — 18,06%.</p>
 <div class="scheme"><table><caption>Как знаменатель меняет смысл результата</caption><thead><tr><th>Что измеряем</th><th>Расчёт</th><th>Доля</th></tr></thead><tbody><tr><td>Ошибки среди всех запросов</td><td>15,2 / 156,8</td><td>9,69%</td></tr><tr><td>Ошибки среди запросов /create</td><td>10,4 / 57,6</td><td>18,06%</td></tr><tr><td>Ошибки /create среди всех запросов сервиса</td><td>10,4 / 156,8</td><td>6,63%</td></tr></tbody></table></div>
 <p>Третье число получится, если забыть переменную в знаменателе. При выборе All ошибка в запросе незаметна. Поэтому после настройки панели всегда проверьте ещё один маршрут отдельно.</p>
 <details class="more"><summary>Почему панель иногда пустая</summary><p>Если сервис ещё не создавал ряд с кодом 5xx, числитель может быть пустым. При нулевом потоке возникнет другая ситуация — долю вычислить нельзя. Откройте Explore и выполните обе части запроса отдельно. Проверьте, есть ли ряды, и убедитесь, что знаменатель больше нуля. Автоматическая замена любого пропуска нулём скроет разницу.</p></details>
         </section>
         <section class="part" id="s6">
           <h2><span class="sec">§6</span>Duration · сколько ждали ответа</h2>
-<p>Переключите маршрут на <code>/create</code>. В 12:12 третий график показывает около 1,56 секунды. Чтобы понять, откуда взялось это значение, откройте запрос панели и прочитайте его изнутри.</p>
+<p>Оставьте <code>/create</code>. В меню «Доля HTTP 5xx» выберите <strong>More → Duplicate</strong>. Откройте копию через <strong>⋯ → Edit</strong> и задайте <strong>Title</strong> «p95 времени ответа · модель». Проверьте источник <strong>Orders RED</strong>. В старом Prometheus Lab гистограммы нет. Замените запрос A следующим выражением.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>p95 времени ответа · модель</span></figcaption><pre><code>histogram_quantile(0.95,
   sum by (le) (rate(http_request_duration_seconds_bucket{
     service="orders",env="prod",
     route=~"$route"
   }[1m])))</code></pre></figure>
+<figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-6-duration.png" loading="lazy" alt="Внутри histogram_quantile сохранена группировка по le" style="width:100%;height:auto"><figcaption>Внутри histogram_quantile сохранена группировка по le · Grafana Play</figcaption></figure>
+
+<p>В <strong>Standard options → Unit</strong> замените унаследованные проценты на <strong>seconds (s)</strong>. Оставьте два знака после запятой и нажмите <strong>Run queries</strong>. Наведите курсор на 12:12. Ожидаем около 1,56 с. Если видите около 156%, проверьте единицу копии.</p>
+<p>Нажмите <strong>Back to dashboard</strong>. Переместите график под «Доля HTTP 5xx». Прежде чем сменить маршрут, разберём, откуда взялась цифра в подсказке.</p>
 <p>Каждый ряд <code>_bucket</code> считает запросы, которые уложились в заданное время. Верхнюю границу в секундах хранит метка <code>le</code>. Выражение <code>sum by (le)</code> объединяет ряды с одинаковой границей. Так мы получаем одну гистограмму для всех выбранных маршрутов.</p>
 <div class="scheme"><table><caption>Гистограмма /create в 12:12 по учебной модели</caption><thead><tr><th>Время ответа</th><th>Запросов в секунду накопительно</th></tr></thead><tbody><tr><td>До 0,5 с включительно</td><td>36,87</td></tr><tr><td>До 1 с</td><td>51,87</td></tr><tr><td>До 2 с</td><td>57,00</td></tr><tr><td>Все запросы (+Inf)</td><td>57,60</td></tr></tbody></table></div>
 <p>Ищем 95% от 57,6. Получаем 54,72 запроса в секунду. В одну секунду уложились 51,87, а в две — уже 57. Искомая граница лежит между одной и двумя секундами. Функция <code>histogram_quantile</code> оценивает её положение внутри этого интервала.</p>
 <details class="simple more"><summary>Как получились 1,56 секунды</summary><p>До нужного значения не хватает 54,72 − 51,87 = 2,85. На весь интервал приходится 57 − 51,87 = 5,13. Отношение 2,85 / 5,13 даёт примерно 0,56. При линейной интерполяции это 56% пути от 1 до 2 секунд. Точное распределение внутри интервала нам неизвестно. В <a href="4-6-kvantili-iz-gistogramm.html">лекции 4.6</a> разобрано, как выбор границ влияет на оценку.</p></details>
-<p>Выберите All. Теперь p95 около 934 мс. В общую гистограмму добавились быстрые запросы двух других маршрутов. Если усреднить три готовых p95, получится около 682 мс. Такое усреднение теряет сведения о числе запросов в каждой корзине.</p>
+<p>Выберите All и снова проверьте 12:12. Теперь p95 около 934 мс. В общую гистограмму добавились быстрые запросы двух других маршрутов. Если усреднить три готовых p95, получится около 682 мс. Такое усреднение теряет сведения о числе запросов в каждой корзине.</p>
         </section>
         <section class="part" id="s7">
           <h2><span class="sec">§7</span>Где искать причину</h2>
-<p>Вернитесь к <a href="#s1">графикам</a> и зафиксируйте 12:12. Переключайте только маршрут. Сравнение покажет, где изменилась доля ошибок.</p>
+<p>На дашборде «Заказы» наведите курсор на 12:12 верхнего графика. Проверьте, что через две нижние панели проходит та же вертикальная линия. Не меняя периода, прочитайте подсказки на всех трёх графиках. Повторите для каждого маршрута и сравните с таблицей. Для независимой проверки используйте <a href="#s1">пример с ползунком</a>.</p>
 <div class="scheme"><table><caption>Срез на 12:12 UTC</caption><thead><tr><th>Маршрут</th><th>Запр./с</th><th>5xx</th><th>p95, модель</th></tr></thead><tbody><tr><td>Все</td><td>156,8</td><td>9,69%</td><td>934 мс</td></tr><tr><td>/create</td><td>57,6</td><td>18,06%</td><td>1 556 мс</td></tr><tr><td>/health</td><td>49,6</td><td>4,84%</td><td>245 мс</td></tr><tr><td>/list</td><td>49,6</td><td>4,84%</td><td>245 мс</td></tr></tbody></table></div>
 <p>В начале наблюдения каждый маршрут давал 2,4 ошибки в секунду. В 12:12 на <code>/create</code> их стало 10,4. Прирост на одном маршруте составил 8 ошибок в секунду. Ровно на столько же выросло число ошибок во всём сервисе.</p>
 <p>Начнём расследование с запросов создания заказа. В журнале за 12:11–12:12 UTC проверим, какие исключения сопровождали ответы 500. Затем сравним трассы успешного и неуспешного запроса. По одним графикам нельзя определить, где возникла задержка и привела ли она к ошибке.</p>
-<details class="more"><summary>Самопроверка · что изменилось к 12:30?</summary><p>Выберите All и передвиньте ползунок вправо до конца. Общий поток составляет 150,4 запроса в секунду, из них 7,2 завершаются ошибкой. Получаем 4,79%, p95 модели около 245 мс. Всплеск закончился, но ошибки продолжаются. Чтобы оценить приемлемость такого уровня, нужен согласованный целевой показатель.</p></details>
-        </section>
+<details class="more"><summary>Самопроверка · что изменилось к 12:30?</summary><p>Выберите All и наведите курсор на последние точки трёх графиков в Grafana. Общий поток составляет 150,4 запроса в секунду, из них 7,2 завершаются ошибкой. Получаем 4,79%, p95 модели около 245 мс. Всплеск закончился, но ошибки продолжаются. Чтобы оценить приемлемость такого уровня, нужен согласованный целевой показатель.</p></details>
+<p>Верните <strong>Маршрут → All</strong>. Нажмите <strong>Save dashboard</strong>, включите <strong>Update default time range</strong> и нажмите <strong>Save</strong>. Откройте «Заказы» заново. Убедитесь, что период заканчивается в 12:30, а при выборе <code>/create</code> меняются все три графика. Если одна линия осталась прежней, откройте её <strong>Inspect → Query → Refresh</strong> и проверьте в <code>expr</code>, куда Grafana подставила маршрут.</p>
+        <p>Закончили работу? В папке стенда выполните <code>docker compose -f compose.yaml -f red.yaml stop</code>. Чтобы вернуться к тем же панелям, выполните <code>docker compose -f compose.yaml -f red.yaml up -d</code>. Данные и настройки сохраняются в томах Docker.</p>
+</section>
         <section class="part" id="s8">
           <h2><span class="sec">§8</span>Глоссарий</h2>
 <dl class="glossary">
