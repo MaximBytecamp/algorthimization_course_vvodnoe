@@ -67,11 +67,11 @@
 
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>От ответа Prometheus до цвета на панели</h2>
-<p>Откройте <strong>Dashboards → Заказы</strong>. Проверьте конец периода — 11 декабря 2026 года, 12:12 UTC. Найдите «Создание заказа» и «Скорость по маршрутам». Если оба значения для <code>/create</code> равны 2,4, проверьте, не оставили ли вы конец периода на 12:30. Ниже показаны варианты оформления для сравнения. Все копии с этого снимка создавать не потребуется.</p>
+<p>Откройте <strong>Dashboards → Заказы</strong>. Проверьте конец периода — 11 декабря 2026 года, 12:12 UTC. Найдите «Создание заказа» и «Скорость по маршрутам». Если оба значения для <code>/create</code> равны 2,4, проверьте, не оставили ли вы конец периода на 12:30.</p>
 
-          <p>На снимке показаны варианты оформления одних и тех же данных. Начните с верхнего ряда. Все три панели получили от Prometheus число 0,180556. Сравните, как оно выглядит при разных настройках единицы измерения.</p>
           
-<figure class="shot-fig"><img src="assets/5-4-overview.png" alt="Дашборд Grafana с тремя Stat и четырьмя Bar gauge на данных orders" loading="lazy" /><figcaption>В верхнем ряду меняется формат числа. В двух нижних рядах показано, как пороги влияют на цвет полос.</figcaption></figure>
+          
+
 
           
           <div class="scheme">
@@ -94,18 +94,19 @@
 <li>Нажмите <strong>Edit</strong>. У Stat «На конец периода» выберите <strong>⋯ → More → Duplicate</strong>.</li>
 <li>Откройте копию через <strong>⋯ → Edit</strong>. В <strong>Title</strong> введите «Доля ошибок при создании заказа».</li>
 <li>В <strong>Queries → A → Code</strong> вставьте выражение ниже. Выберите <strong>Options → Type → Instant</strong>. Сравниваем долю и скорость ошибок в один момент, в 12:12. Нажмите <strong>Run queries</strong>.</li>
-<li>В <strong>Standard options</strong> очистите <strong>Unit</strong>. От исходной панели осталась подпись <code>req/s</code>, а результат деления — доля. В поле <strong>Decimals</strong> укажите <strong>6</strong>, чтобы увидеть шесть знаков после запятой.</li>
+
 </ol>
 
           <p>Посмотрите на две части запроса. В обеих выбран <code>/create</code>. Сверху мы оставили только ответы с кодом 500. Снизу считаем все ответы этого маршрута за ту же минуту.</p>
           <figure class="code"><figcaption><span>PromQL</span><span>Доля ответов HTTP 500 на /create</span></figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",route="/create",status="500"}[1m]))
 /
 sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))</code></pre></figure>
-          <p>Делим 10,4 на 57,6. В результате получается 0,180556. В запросе уже есть нужная доля. Осталось выбрать способ её отображения.</p>
+          <li>В <strong>Standard options</strong> очистите <strong>Unit</strong>. От исходной панели осталась подпись <code>req/s</code>, а результат деления — доля. В поле <strong>Decimals</strong> укажите <strong>6</strong>, чтобы увидеть шесть знаков после запятой.</li>
+<p>Делим 10,4 на 57,6. В результате получается 0,180556. В запросе уже есть нужная доля. Осталось выбрать способ её отображения.</p>
           <p>В <strong>Standard options → Unit</strong> выберите <strong>Percent (0.0–1.0)</strong>. Этот формат нужен, когда запрос возвращает долю от 0 до 1. Для подписи Grafana умножит её на 100.</p>
 <p>Укажите <strong>Decimals → 3</strong>. Поле задаёт число знаков после запятой в подписи. На экране появится 18,056%. В последующих вычислениях будет использоваться исходная доля.</p>
           <figure class="shot-fig"><img src="assets/5-4-unit-editor.png" alt="Редактор Stat с Unit Percent 0.0–1.0, Decimals 3 и значением 18,056 процента" loading="lazy" /><figcaption>В <strong>Standard options</strong> выбран формат для дроби и три десятичных знака. В панели видно 18,056%.</figcaption></figure>
-          <p>Следующие панели выполняют один и тот же PromQL. В первой отключена единица, а во второй и третьей настроены разные форматы процентов.</p>
+          <p>Для проверки временно переключите <strong>Unit</strong> на <strong>Percent (0–100)</strong>. Оставьте три знака после запятой. Сравните результат с правой панелью на снимке, затем верните <strong>Percent (0.0–1.0)</strong>.</p>
           <figure class="shot-fig"><img src="assets/5-4-units.png" alt="Три Stat с 0,180556, 18,056 процента и 0,181 процента" loading="lazy" /><figcaption>Один ответ запроса в трёх форматах. Справа вариант <strong>Percent (0–100)</strong> применён к сырой доле.</figcaption></figure>
           <p><strong>Percent (0–100)</strong> добавляет знак процента к числу, уже выраженному в процентах. Для сырой доли 0,180556 этот вариант показывает примерно 0,181%, что ниже правильного результата в 100 раз до округления. Если выражение уже умножает долю на 100, выберите формат <strong>Percent (0–100)</strong>.</p>
           <details class="simple more">
@@ -149,7 +150,7 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
 
           <p>В <strong>Standard options</strong> проверьте <strong>Min → 0</strong> и <strong>Max → 12</strong>. Для всех маршрутов оставьте одну шкалу.</p>
           
-<figure class="shot-fig"><img src="assets/5-4-scale.png" alt="Standard options со значениями Min 0 и Max 12 ответов в секунду" loading="lazy" /><figcaption>Сверьте границы шкалы справа. На снимке уже применены процентные пороги, поэтому цвет полосы пока может отличаться.</figcaption></figure>
+<figure class="shot-fig"><img src="assets/5-4-limits.jpg" alt="Standard options со значениями Min 0 и Max 12 ответов в секунду" loading="lazy" /><figcaption>Справа видны <strong>Min → 0</strong> и <strong>Max → 12</strong>. У <code>/create</code> пока 5,1. Полоса жёлтая, потому что действуют пороги 5 и 8.</figcaption></figure>
 
           <p>В копии выберите <strong>Thresholds mode → Percentage</strong>. Теперь порог задаёт положение на шкале от Min до Max. В красной строке замените 8 на 80, в жёлтой — 5 на 50. Так полоса станет жёлтой на половине шкалы, а красной — при заполнении на 80%.</p>
 <p>При шкале от 0 до 12 жёлтая зона начинается с 6, а красная — с 9,6. Значение 5,1 остаётся в зелёной зоне.</p>
@@ -174,16 +175,17 @@ sum(rate(http_requests_total{service="orders",env="prod",route="/create"}[1m]))<
           <ol class="steps">
 <li>Внутри <strong>Override 1</strong> нажмите <strong>Add override property</strong> и найдите <strong>Thresholds</strong>.</li>
 <li>В этом правиле оставьте зелёный Base. Задайте жёлтый порог 8 и красный 12 в режиме <strong>Absolute</strong>. Общие пороги панели оставьте прежними.</li>
-<li>Снова нажмите <strong>Add override property</strong>. Прокрутите список до <strong>Standard options → Decimals</strong>.</li>
+<p>Снова нажмите <strong>Add override property</strong>. Введите <code>decimals</code> в строке поиска.</p>
 </ol>
           
-<figure class="shot-fig"><img src="assets/5-4-override-property.png" alt="Список свойств в Add override property" loading="lazy" /><figcaption>Над строкой поиска виден пункт Standard options → Decimals.</figcaption></figure>
+<figure class="shot-fig"><img src="assets/5-4-decimals.jpg" alt="Список свойств в Add override property" loading="lazy" /><figcaption>Полоса <code>/create</code> уже жёлтая, а число пока записано с одним знаком. Внизу справа появился пункт <strong>Standard options → Decimals</strong>.</figcaption></figure>
 <p>Выберите <strong>Decimals</strong> и введите <strong>2</strong>. По дополнительному нулю в подписи <code>10,40</code> мы проверим, к какому полю применилось правило. В блоке <strong>Override 1</strong> сверьте имя ряда и оба свойства со снимком.</p>
           <figure class="shot-fig"><img src="assets/5-4-override-editor.png" alt="Условие Fields with name для create, абсолютные пороги 8 и 12, Decimals 2" loading="lazy" /><figcaption>В <strong>Override 1</strong> поле <code>/create</code> получает свои границы и два десятичных знака.</figcaption></figure>
           <p>В 12:12 значение <code>/create</code> остаётся 10,4 ответа HTTP 500/с. При общих порогах оно было красным. Теперь значение ниже 12 и выше 8, поэтому оно жёлтое и отображается как 10,40. <code>/health</code> и <code>/list</code> используют общие настройки и по-прежнему выводятся с одним знаком.</p>
           <figure class="shot-fig"><img src="assets/5-4-override-result.png" alt="До переопределения красный create с 10,4, после жёлтый с 10,40" loading="lazy" /><figcaption>При одинаковом значении 10,4 изменились только цвет и подпись <code>/create</code>.</figcaption></figure>
           <p>Если правило перестало срабатывать после изменения легенды, проверьте отображаемое имя поля в списке. Точное имя выбирает один названный ряд в нашем примере. Для группы полей Grafana поддерживает совпадение имён по регулярному выражению и выбор полей конкретного запроса.</p>
         <p>Нажмите <strong>Back to dashboard → Save dashboard → Save</strong>. Найдите Gauge и Bar gauge. Дуга осталась красной, а полоса /create сменила цвет. Правило действует только внутри одной панели. В <a href="5-5-grafana-variables.html">5.5</a> добавим общий список маршрутов и решим, какие панели будут на него реагировать.</p>
+<p>Сравните результаты всех трёх опытов. На снимке варианты стоят рядом для сравнения. У себя вы меняли настройки по очереди, поэтому создавать дополнительные копии не нужно.</p><figure class="shot-fig"><img src="assets/5-4-overview.png" alt="Дашборд Grafana с тремя Stat и четырьмя Bar gauge на данных orders" loading="lazy" /><figcaption>В верхнем ряду меняется формат числа. В двух нижних рядах показано, как пороги влияют на цвет полос.</figcaption></figure>
 </section>
 
         <section class="part" id="s6">
