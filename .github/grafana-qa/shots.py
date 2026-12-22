@@ -37,16 +37,23 @@ def capture(p,a,d,get,g):
             import json
             panes={'lab':dict(datasource='lab51',queries=[dict(refId='A',expr='',editorMode='builder',datasource=q['datasource'])],range={'from':'1796990400000','to':'1796992200000'})}
             p.goto(g+'/explore?'+urlencode(dict(schemaVersion=1,panes=json.dumps(panes),theme='light')))
-            p.locator('button').filter(has_text='2026-12-11').first.click(timeout=10000)
+            p.wait_for_timeout(4100)
+            p.locator('button[data-testid*="TimePicker"],button[aria-label*="Time range"],button[aria-label*="time range"],button[data-testid*="time-picker"]').filter(has_not_text='Zoom').first.click(timeout=4300)
             txt('Apply time range').wait_for()
             snap('explore')
-        elif n==9:
-            p.goto(g+'/dashboard/new?theme=light&from=1796990400000&to=1796992200000')
-            txt('Save dashboard').click(timeout=9000)
-            p.wait_for_timeout(600)
-            print('SHOT dialog',p.locator('body').inner_text()[-400:].replace('\n',' '))
-            p.locator('input[value="New dashboard"]').last.fill('Orders · разбор HTTP 500')
-            snap('save')
+        elif n==11:
+            x['fieldConfig']['defaults']={'unit':'reqps'}
+            x['options']['tooltip']={'mode':'multi','sort':'none'}
+            board=dict(title='Orders · разбор HTTP 500',timezone='utc',schemaVersion=41,panels=[x],time={'from':'2026-12-11T12:00:00.000Z','to':'2026-12-11T12:30:00.000Z'})
+            ret=get('/api/dashboards/db',dict(dashboard=board,overwrite=True))
+            p.goto(g+ret['url']+'?theme=light')
+            txt(x['title']).wait_for(timeout=15000)
+            p.wait_for_timeout(2500)
+            snap('saved')
+            txt('Edit').click()
+            txt('Save dashboard').click()
+            p.wait_for_timeout(500)
+            snap('again')
         elif n==10:
             x['fieldConfig']['defaults']={'unit':'reqps'}
             x['options']['tooltip']={'mode':'multi','sort':'none'}
@@ -96,7 +103,7 @@ def capture(p,a,d,get,g):
             if n==5:
                 txt('Values').evaluate('(e)=>e.scrollIntoView({block:"center"})')
                 snap('legend')
-    for n in [0,5,6,7,8,9,10]:
+    for n in [0,11]:
         try: task(n)
         except Exception as e: print('SHOT FAIL',n,str(e)[:180],p.locator('body').inner_text()[:750].replace('\n',' '))
     p.set_default_timeout(18000)
