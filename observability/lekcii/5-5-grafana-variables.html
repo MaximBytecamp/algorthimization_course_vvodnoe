@@ -67,15 +67,17 @@
         </nav>
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>Сколько ошибок приходится на создание заказа</h2>
-<p>В <a href="5-4-grafana-field-options.html">прошлой лекции</a> мы сохранили на дашборде «Заказы» индикатор Gauge с порогами для <code>/create</code>. Оставим его для сравнения. Вспомним, сколько ошибок давали два других маршрута на Bar gauge.
-Найдите на панели «Скорость по маршрутам» строки <code>/health</code> и <code>/list</code>. Сложите их значения. Это число пригодится для проверки фильтра.</p>
+<p>В <a href="5-4-grafana-field-options.html">прошлый раз</a> мы выделили цветом ошибки при создании заказа. Теперь попробуем на минуту исключить этот маршрут из расчёта. Сколько ошибок в секунду останется у сервиса?</p>
+<p>Откройте <strong>Dashboards → Заказы</strong>. Проверьте, что период заканчивается 11 декабря 2026 года в 12:12 UTC. На панели «Скорость по маршрутам» найдите <code>/health</code> и <code>/list</code>. Сложите два числа.</p>
+<div class="scheme"><table><caption>Число ошибок в секунду в 12:12 UTC</caption><thead><tr><th>Какие маршруты оставляем</th><th>Что складываем</th></tr></thead><tbody><tr><td>Все три</td><td>10,4 + 2,4 + 2,4</td></tr><tr><td>Без создания заказа</td><td>2,4 + 2,4</td></tr><tr><td>Только /list</td><td>2,4</td></tr></tbody></table></div>
 
-<p>Вместе эти два маршрута дают 4,8 ошибки в секунду. Значит, даже если устранить все ошибки создания заказа, при прочих равных останется почти треть ошибок сервиса. По этим данным пока нельзя сказать, общая ли у них причина.</p>
+
+<p>Получилось 2,4 плюс 2,4, то есть 4,8 ошибки в секунду. Всего в эту минуту было 15,2. Значит, почти треть ошибок пришлась на два других маршрута.</p>
 <p>Сейчас мы сложили две строки вручную. Когда маршрутов десятки, удобнее отметить нужные в списке и сразу увидеть сумму. Для этого свяжем список с двумя панелями. <strong>Stat</strong> покажет сумму, а <strong>Bar gauge</strong> сохранит разбивку по маршрутам.</p>
         </section>
         <section class="part" id="s2">
           <h2><span class="sec">§2</span>Как выбор меняет запрос</h2>
-<p>Снимите отметку с <code>/create</code>. Сравните условие внутри фигурных скобок со списком оставшихся полос. Затем оставьте только <code>/list</code>. Здесь расчёт идёт по сохранённому срезу данных из <a href="5-1-grafana-prometheus.html">лекции 5.1</a>.</p>
+<p>Оставьте Grafana открытой. Сначала поработаем <strong>в примере ниже на странице занятия</strong>. Снимите отметку с <code>/create</code>. Проверьте, что сумма стала равна 4,8. Теперь оставьте только <code>/list</code>. Что изменилось внутри фигурных скобок?</p>
 <div class="scheme" id="lab55">
 <strong>orders · prod · 12:12 UTC</strong>
 <div><label><input type="checkbox" checked value="/create">/create</label><label><input type="checkbox" checked value="/health">/health</label><label><input type="checkbox" checked value="/list">/list</label><button type="button">Выбрать все</button></div>
@@ -103,12 +105,12 @@
 })();
 </script>
 <p>Числа у оставшихся маршрутов не изменились. Изменился набор рядов, которые попали в сумму. В Grafana такой список называется <strong>переменной дашборда</strong>. Дадим ей имя <code>route</code>. В запросе панели запишем <code>$route</code>, а Grafana перед отправкой запроса подставит выбранные значения.</p>
-<details class="simple more"><summary>По-простому · что получает Prometheus</summary><p>В журнале запросов вы отметили два маршрута и передали коллеге уже заполненный фильтр. Коллеге достаточно прочитать условие. Так же Prometheus получает готовое выражение с маршрутами. Имя переменной остаётся в Grafana.</p></details>
+<details class="simple more"><summary>В каком виде Prometheus получает запрос</summary><p>Пока мы выбираем маршруты, в редакторе панели остаётся <code>$route</code>. При выборе одного пути Grafana подставляет в запрос его имя. При выборе двух путей она передаёт условие, которому подходит любой из них. В конце занятия мы найдём это условие в инспекторе.</p></details>
         </section>
         <section class="part" id="s3">
           <h2><span class="sec">§3</span>Открываем «Заказы» и проверяем данные</h2>
 <ol class="steps">
-<li>Откройте <strong>Dashboards → Заказы</strong>. Нажмите на период справа вверху. В часовом поясе UTC задайте 11 декабря 2026 года, <strong>From</strong> 12:00:00, <strong>To</strong> 12:12:00 и нажмите <strong>Apply time range</strong>.</li>
+<li>Вернитесь во вкладку Grafana. На дашборде «Заказы» нажмите на период справа вверху. В календаре должны стоять <strong>11 декабря 2026 года</strong>, <strong>From</strong> 12:00:00 и <strong>To</strong> 12:12:00 по UTC. Если изменили время, нажмите <strong>Apply time range</strong>.</li>
 <li>Найдите Gauge для <code>/create</code>. Проверьте, что он показывает 10,4 HTTP 500/с. Запрос Instant берёт правую границу периода. Если видите другое значение, сверьте дату и часовой пояс.</li>
 <li>Оставьте вкладку с «Заказами» открытой. Во второй вкладке проверьте, какие маршруты доступны для списка.</li>
 </ol>
@@ -118,29 +120,38 @@
 <figure class="code"><figcaption><span>PromQL</span><span>Проверка данных</span></figcaption><pre><code>count by (route) (
   http_requests_total{service="orders",env="prod"}
 )</code></pre></figure>
-<p>В результате должны быть три строки. Число рядом с каждой показывает, сколько рядов есть у маршрута. Оно включает разные коды ответа и экземпляры сервиса. Скорость ошибок мы посчитаем отдельно.</p>
+<p>Найдите в результате три строки. В каждой должно быть 16. Каждая из восьми копий сервиса обрабатывает этот маршрут. Для каждой копии записаны два кода ответа. Получается 8 × 2 = 16 рядов. Вместе это знакомые нам 48 рядов из 5.1.</p>
+<div class="scheme"><table><caption>Проверка данных перед созданием списка</caption><thead><tr><th>Метка route</th><th>Сколько рядов вернул count</th></tr></thead><tbody><tr><td><code>/create</code></td><td>16</td></tr><tr><td><code>/health</code></td><td>16</td></tr><tr><td><code>/list</code></td><td>16</td></tr></tbody></table></div>
+
+<p>Для выпадающего списка нам нужны только имена маршрутов. Давайте попросим Grafana получить их из метки <code>route</code>.</p>
         </section>
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Откуда берутся пункты списка</h2>
-<p>Вернитесь в «Заказы». Нажмите <strong>Edit → Settings → Variables → Add variable</strong>. Если уже есть другие переменные, нажмите <strong>New variable</strong>. Выберите тип <strong>Query</strong> и заполните поля сверху вниз по таблице.</p>
+<p>Вернитесь на вкладку с «Заказами». Нажмите <strong>Edit → Settings → Variables</strong>. Выберите <strong>Add variable</strong> или <strong>New variable</strong>, если другие переменные уже есть. Укажите тип <strong>Query</strong>. Такой список можно обновлять по данным из Prometheus.</p>
 <details class="more"><summary>Если Variables открывается в боковой панели</summary><p>В новом редакторе Grafana Play в разделе Variables нажмите <strong>Take me there</strong>, затем плюс в строке Variables. Наведите мышь на плюс и проверьте подсказку.</p><figure class="shot-fig" style="max-width:450px;margin:1.2em auto"><img src="assets/5-5-add-variable.png" loading="lazy" alt="Кнопка Add variable в строке Variables" style="width:100%;height:auto"><figcaption>Кнопка Add variable в строке Variables · Grafana Play</figcaption></figure><p>Выберите <strong>Query</strong>. Тогда Grafana сможет получать маршруты из Prometheus.</p><figure class="shot-fig" style="max-width:246px;margin:1.2em auto"><img src="assets/5-5-query-type.png" loading="lazy" alt="Выбор Query в списке типов" style="width:100%;height:auto"><figcaption>Выбор Query в списке типов · Grafana Play</figcaption></figure></details><p>Введите <code>route</code> в Name. Это имя мы подставим в запрос. В Label введите «Маршрут». Эту подпись увидит дежурный. Если редактор вынесен в боковую панель, нажмите <strong>Open variable editor</strong>.</p><figure class="shot-fig" style="max-width:240px;margin:1.2em auto"><img src="assets/5-5-route.png" loading="lazy" alt="Имя переменной и подпись списка" style="width:100%;height:auto"><figcaption>Имя переменной и подпись списка · Grafana Play</figcaption></figure>
 
 <p>У переменной типа <strong>Query</strong> список значений формируется запросом к источнику. В нашем примере он должен вернуть названия маршрутов сервиса orders в рабочем окружении.</p>
 <div class="scheme"><table><caption>Настройки переменной</caption><thead><tr><th>Поле</th><th>Значение</th></tr></thead><tbody>
 <tr><td>Name</td><td><code>route</code></td></tr><tr><td>Label</td><td>Маршрут</td></tr><tr><td>Data source</td><td>Prometheus Lab</td></tr><tr><td>Query type</td><td>Label values</td></tr><tr><td>Label в запросе</td><td><code>route</code></td></tr><tr><td>Metric</td><td><code>http_requests_total</code></td></tr><tr><td>Label filters</td><td><code>service="orders"</code> и <code>env="prod"</code></td></tr><tr><td>Refresh</td><td>On time range change</td></tr></tbody></table>
-<p>Проверьте первые три поля запроса. В поле Label внутри Query options нужна метка <code>route</code>. Если ввести здесь «Маршрут», Prometheus будет искать метку с таким русским именем. Ниже добавьте оба фильтра из таблицы.</p><figure class="shot-fig" style="max-width:406px;margin:1.2em auto"><img src="assets/5-5-label.png" loading="lazy" alt="Label values берёт значения route из http_requests_total" style="width:100%;height:auto"><figcaption>Label values берёт значения route из http_requests_total · Grafana Play</figcaption></figure>
+<p>В <strong>Query options</strong> выберите источник <strong>Prometheus Lab</strong>. В поле <strong>Query type</strong> укажите <strong>Label values</strong>. Следующие два поля заполните по снимку. Прочитайте их вместе. Мы хотим получить все значения метки <code>route</code> у метрики <code>http_requests_total</code>.</p><figure class="shot-fig" style="max-width:406px;margin:1.2em auto"><img src="assets/5-5-label.png" loading="lazy" alt="Label values берёт значения route из http_requests_total" style="width:100%;height:auto"><figcaption>Label values берёт значения route из http_requests_total · Grafana Play</figcaption></figure>
 </div>
-<p>Поле <strong>Label</strong> встречается дважды. В общих настройках это подпись над списком, её можно написать по-русски. В запросе это точное имя метки в Prometheus. Если там указать <code>pod</code>, список заполнится именами экземпляров.</p>
-<p>В режиме <strong>Classic query</strong> те же условия записываются одной строкой. В файле примера используется эта запись.</p>
+<p>Обратите внимание на два поля <strong>Label</strong>. Первое задаёт подпись для человека. Второе указывает, какую метку искать в данных.</p>
+<p>Ограничим список нашим сервисом. В <strong>Label filters</strong> выберите <code>service</code>, знак <code>=</code> и значение <code>orders</code>. Нажмите плюс и добавьте второе условие <code>env="prod"</code>. Для <strong>Refresh</strong> выберите <strong>On time range change</strong>. Тогда при смене периода Grafana обновит список.</p>
+<p>Если вы заполнили поля, переходите к проверке под примером. Строка ниже нужна только для сверки с файлом дашборда. В нём те же настройки записаны в формате <strong>Classic query</strong>.</p>
 <figure class="code"><figcaption><span>Grafana</span><span>Classic query</span></figcaption><pre><code>label_values(http_requests_total{service="orders",env="prod"}, route)</code></pre></figure>
-<p>Команду <code>label_values</code> разбирает плагин Prometheus в Grafana. В редакторе PromQL она вызовет ошибку. Нажмите <strong>Run query</strong> в настройках переменной и проверьте <strong>Preview of values</strong>. Среди значений должны быть <code>/create</code>, <code>/health</code> и <code>/list</code>.</p>
+<p>Нажмите <strong>Run query</strong> в настройках переменной. В <strong>Preview of values</strong> найдите <code>/create</code>, <code>/health</code> и <code>/list</code>. Если видите маршруты других сервисов, проверьте оба фильтра. Выражение <code>label_values</code> обрабатывает Grafana, поэтому в Explore вставлять его не нужно.</p>
         </section>
         <section class="part" id="s5">
           <h2><span class="sec">§5</span>Один маршрут, несколько или все</h2>
-<p>В разделе <strong>Selection options</strong> включите <strong>Multi-value</strong> и <strong>Include All option</strong>. Поле <strong>Custom all value</strong> оставьте пустым. Вернитесь через <strong>Back to dashboard</strong> и сохраните дашборд.</p>
+<p>Мы получили три пункта. Чтобы повторить наш опыт с двумя маршрутами, разрешим отмечать несколько строк сразу.</p><ol class="steps">
+<li>В <strong>Selection options</strong> включите <strong>Multi-value</strong>. Теперь можно выбрать несколько маршрутов.</li>
+<li>Включите <strong>Include All option</strong>. В списке появится пункт <strong>All</strong>. Поле <strong>Custom all value</strong> оставьте пустым.</li>
+<li>Если в форме есть кнопка <strong>Apply</strong>, нажмите её. Вернитесь через <strong>Back to dashboard</strong> и нажмите <strong>Save dashboard → Save</strong>.</li>
+</ol>
 <figure class="shot-fig" style="max-width:240px;margin:1.2em auto"><img src="assets/5-5-selection.png" loading="lazy" alt="Обновление при смене периода, выбор нескольких значений и пункт All" style="width:100%;height:auto"><figcaption>Обновление при смене периода, выбор нескольких значений и пункт All · Grafana Play</figcaption></figure>
 
-<p>Откройте список <strong>Маршрут</strong>, выберите только <code>/list</code> и закройте список. Gauge по-прежнему показывает 10,4. В его запросе маршрут задан явно. Выберите <strong>All</strong> перед созданием новых панелей.</p>
+<p>Вверху дашборда откройте «Маршрут» и оставьте только <code>/list</code>. Посмотрите на «Создание заказа». Почему индикатор до сих пор показывает 10,4?</p>
+<p>Мы создали список, но пока ни одна панель его не использует. В запросе индикатора по-прежнему написано <code>route="/create"</code>. Оставим его для сравнения. В списке верните <strong>All</strong>.</p>
 <p>При одном фиксированном маршруте достаточно точного сравнения <code>route="/create"</code>. Когда можно выбрать несколько, Grafana объединяет варианты в регулярное выражение. Оператор <code>=~</code> позволяет Prometheus прочитать вертикальную черту как «или».</p>
 <div class="scheme"><table><caption>Условие после подстановки</caption><thead><tr><th>Выбор</th><th>Фильтр в PromQL</th></tr></thead><tbody><tr><td>/list</td><td><code>route=~"/list"</code></td></tr><tr><td>/health и /list</td><td><code>route=~"(/health|/list)"</code></td></tr><tr><td>All</td><td><code>route=~"(/create|/health|/list)"</code></td></tr></tbody></table></div>
 <p>Здесь <strong>All</strong> охватывает значения, которые вернул запрос переменной. Если вписать в <strong>Custom all value</strong> выражение <code>.*</code>, оно совпадёт и с пустой строкой. Тогда в выборку могут попасть даже ряды без метки <code>route</code>. Поэтому в примере мы перечисляем найденные маршруты.</p>
@@ -156,7 +167,8 @@
 )</code></pre></figure>
 <figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-5-stat.png" loading="lazy" alt="Stat получает сумму на конец периода. Выбран Instant" style="width:100%;height:auto"><figcaption>Stat получает сумму на конец периода. Выбран Instant · Grafana Play</figcaption></figure>
 
-<p>Слева от <code>=~</code> стоит имя метки, справа — место подстановки. Фильтр <code>status="500"</code> оставляет только ответы с кодом 500. Функция <code>rate</code> вычисляет среднюю скорость роста каждого счётчика за последнюю минуту. Затем <code>sum</code> складывает скорости всех выбранных рядов.</p>
+<p>При выборе <strong>All</strong> на панели должно быть 15,2. Если чисел несколько, проверьте начало запроса. Для одной общей суммы нужен <code>sum</code> без группировки.</p>
+<p>Давайте прочитаем условие <code>route=~"$route"</code>. Слева от знака сравнения указана метка в Prometheus, справа — выбор пользователя. Отдельно мы оставили <code>status="500"</code>, поэтому считаем только ошибки с этим кодом.</p>
 
 <p>Нажмите <strong>Back to dashboard → Add → Visualization → Prometheus Lab</strong>. Выберите <strong>Bar gauge</strong>, дайте панели название «HTTP 500/с · по маршрутам». В <strong>Queries → A → Code</strong> вставьте второй запрос.</p>
 <figure class="code"><figcaption><span>PromQL</span><span>HTTP 500 в секунду по маршрутам</span></figcaption><pre><code>sum by (route) (
@@ -165,14 +177,19 @@
 )</code></pre></figure>
 <figure class="shot-fig" style="max-width:1130px;margin:1.2em auto"><img src="assets/5-5-bars.png" loading="lazy" alt="Вторая панель сохраняет route в группировке. В Legend задано {{route}}" style="width:100%;height:auto"><figcaption>Вторая панель сохраняет route в группировке. В Legend задано {{route}} · Grafana Play</figcaption></figure>
 
-<p>Выражение <code>by (route)</code> сохраняет отдельную сумму для каждого маршрута. Укажите в <strong>Legend → Custom</strong> шаблон <code>{{route}}</code>. Задайте <strong>Type → Instant</strong> и <strong>Decimals → 1</strong>. Нажмите <strong>Run queries</strong>. Проверьте три подписи и нажмите <strong>Back to dashboard</strong>.</p>
+<p>Здесь добавилось <code>by (route)</code>. Теперь каждый маршрут получит свою полосу. В <strong>Options → Legend → Custom</strong> введите <code>{{route}}</code>. Выберите <strong>Type → Instant</strong> и нажмите <strong>Run queries</strong>.</p>
+<p>В <strong>Standard options</strong> задайте <strong>Decimals → 1</strong>, <strong>Min → 0</strong> и <strong>Max → 12</strong>. С этой шкалой длину полос можно сравнивать даже при выборе одного маршрута. Проверьте три подписи и нажмите <strong>Back to dashboard</strong>.</p>
 <p>Перетащите панели за заголовки друг к другу. В списке «Маршрут» по очереди выберите комбинации из таблицы. Каждый раз сравнивайте Stat с суммой видимых полос.</p>
 <div class="scheme"><table><caption>Один фильтр, две группировки в 12:12</caption><thead><tr><th>Выбраны</th><th>Stat</th><th>Bar gauge</th></tr></thead><tbody><tr><td>Все</td><td>15,2</td><td>10,4 + 2,4 + 2,4</td></tr><tr><td>/create и /list</td><td>12,8</td><td>10,4 + 2,4</td></tr><tr><td>/list</td><td>2,4</td><td>2,4</td></tr></tbody></table></div>
 <details class="more"><summary>Почему сначала rate, потом sum</summary><p>После перезапуска одного экземпляра его счётчик начинается заново. По отдельному ряду функция rate распознаёт сброс. Если предварительно сложить счётчики, рост соседнего экземпляра может скрыть падение. Этот случай разобран в <a href="4-3-rate-irate-increase.html">лекции 4.3</a>.</p></details>
         </section>
         <section class="part" id="s7">
           <h2><span class="sec">§7</span>Почему один маршрут работает, а два дают No data</h2>
-<p>Вернитесь в <a href="#s2">интерактивный пример</a> и выберите <code>/health</code> и <code>/list</code>. Скопируйте получившееся выражение в Explore на момент 12:12 UTC. Сначала выполните его без изменений, затем замените <code>=~</code> у метки route на <code>=</code>.</p>
+<p>Проверим, зачем между именем метки и значением стоит знак <code>=~</code>. Для опыта воспользуемся Explore. Панели останутся без изменений.</p><ol class="steps">
+<li>В <a href="#s2">примере из §2</a> на странице занятия оставьте <code>/health</code> и <code>/list</code>. Скопируйте выражение с подставленными маршрутами.</li>
+<li>В Grafana откройте <strong>Explore → Prometheus Lab → Code</strong>. Выберите <strong>Instant</strong> и конец периода <strong>2026-12-11 12:12:00 UTC</strong>.</li>
+<li>Вставьте выражение и нажмите <strong>Run query</strong>. Запишите результат. Замените только <code>=~</code> у метки <code>route</code> на <code>=</code>. Повторите запрос.</li>
+</ol>
 <p>В первом случае получим 4,8. Во втором Prometheus ищет один маршрут с буквальным именем <code>(/health|/list)</code>. Такого значения нет, поэтому результат пустой. Ноль означал бы, что подходящие счётчики есть и за минуту они не выросли.</p>
 <div class="scheme"><table><caption>Результат для /health и /list</caption><thead><tr><th>Условие</th><th>Что вернулось</th></tr></thead><tbody><tr><td><code>route=~"(/health|/list)"</code></td><td>4,8 HTTP 500/с</td></tr><tr><td><code>route="(/health|/list)"</code></td><td>Нет рядов</td></tr></tbody></table></div>
 <p>В «Заказах» оставьте только <code>/health</code> и <code>/list</code>. Проверьте сумму 4,8 и две полосы по 2,4. Чтобы увидеть, что отправила панель Stat, откройте её меню и выберите <strong>Inspect → Query</strong>. Нажмите <strong>Refresh</strong>, разверните запрос и найдите поле <code>expr</code>. Сопоставьте значения маршрутов с выбором в верхней части дашборда.</p>
