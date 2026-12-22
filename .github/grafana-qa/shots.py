@@ -6,12 +6,14 @@ def capture(p,a,d,get,g):
     def snap(name):
         p.mouse.move(7,800)
         p.wait_for_timeout(650)
-        assert p.url.startswith(g+'/d/') and txt('Back to dashboard').count()
+        assert p.url.startswith(g+'/d/') or p.url.startswith(g+'/explore') or p.url.startswith(g+'/dashboard/new')
         data=base64.b64encode(p.screenshot(type='jpeg',quality=89)).decode()
         print('SHOT',name,len(data))
         for i in range(0,len(data),7200):print('PIC|'+name+'|'+data[i:i+7200])
     def editor(panel,title,end='12:30:00'):
         board=dict(title=title,timezone='utc',schemaVersion=41,panels=[panel],time={'from':'2026-12-11T12:00:00.000Z','to':'2026-12-11T'+end+'.000Z'})
+        if title!='New dashboard':
+            board.update(title='Заказы',uid=d['uid'],id=d['id'])
         ret=get('/api/dashboards/db',dict(dashboard=board,overwrite=True))
         p.goto(g+ret['url']+'?editPanel='+str(panel['id'])+'&theme=light')
         txt('Back to dashboard').wait_for(timeout=15000)
@@ -29,8 +31,31 @@ def capture(p,a,d,get,g):
         if n<3:q.update(interval='',legendFormat='__auto',instant=True)
         if n==1:q.update(expr='',editorMode='builder')
         if n==4:x['fieldConfig']['defaults']={'unit':'reqps'}
-        if n==5:x['fieldConfig']['defaults']={'unit':'reqps'}
-        if n==6:
+        if n==5:x['fieldConfig']['defaults']={'unit':'reqps'};x['options']['tooltip']={'mode':'single','sort':'none'}
+        if n==0:
+            from urllib.parse import urlencode
+            import json
+            panes={'lab':dict(datasource='lab51',queries=[dict(refId='A',expr='',editorMode='builder',datasource=q['datasource'])],range={'from':'1796990400000','to':'1796992200000'})}
+            p.goto(g+'/explore?'+urlencode(dict(schemaVersion=1,panes=json.dumps(panes),theme='light')))
+            p.locator('button').filter(has_text='2026-12-11').first.click(timeout=10000)
+            txt('Apply time range').wait_for()
+            snap('explore')
+        elif n==9:
+            p.goto(g+'/dashboard/new?theme=light&from=1796990400000&to=1796992200000')
+            txt('Save dashboard').click(timeout=9000)
+            p.wait_for_timeout(600)
+            print('SHOT dialog',p.locator('body').inner_text()[-400:].replace('\n',' '))
+            p.locator('input[value="New dashboard"]').last.fill('Orders · разбор HTTP 500')
+            snap('save')
+        elif n==10:
+            x['fieldConfig']['defaults']={'unit':'reqps'}
+            x['options']['tooltip']={'mode':'multi','sort':'none'}
+            q['interval']='5m'
+            x['fieldConfig']['defaults']['custom']={'showPoints':'always'}
+            editor(x,'New dashboard')
+            options()
+            snap('coarse')
+        elif n==6:
             x=copy.deepcopy(d['panels'][2])
             x.update(title='Ошибки по маршрутам',transformations=[])
             editor(x,'Таблица','12:12:00')
@@ -69,9 +94,9 @@ def capture(p,a,d,get,g):
                 standard()
                 snap('unit')
             if n==5:
-                if not txt('Values').is_visible():p.get_by_text('Legend',exact=True).last.click()
+                txt('Values').evaluate('(e)=>e.scrollIntoView({block:"center"})')
                 snap('legend')
-    for n in range(1,9):
+    for n in [0,5,6,7,8,9,10]:
         try: task(n)
         except Exception as e: print('SHOT FAIL',n,str(e)[:180],p.locator('body').inner_text()[:750].replace('\n',' '))
     p.set_default_timeout(18000)
