@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.11 Папки, права и организации · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-511 .eyebrow a { color: inherit; }
+    .chapter-511 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-511 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-511 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-511 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-511 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-511 #s6 .more { margin-block: 12px; }
+    .chapter-511 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-511 .gl { display: block; padding: 10px 14px; }
+    .chapter-511 .gl dt { font-weight: 700; }
+    .chapter-511 .gl dd { margin: 3px 0 0; }
+
+.chapter-511 h1,.chapter-511 .part h2,.chapter-511 .part p{overflow-wrap:anywhere}
+.chapter-511 .code pre,.chapter-511 .code pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+#rights{padding:16px;border:1px solid var(--rule);margin:18px 0}
+#rights label{display:block;margin:10px 0}
+#rights select,#rights button{font:inherit;padding:5px;max-width:100%}
+#rights output{display:block;border-left:3px solid #197694;padding:10px 14px;margin:12px 0;overflow-wrap:anywhere}
+</style>
+<link rel="stylesheet" href="grafana.css">
+</head>
+<body class="chapter-511">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.11</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.11</span>
+          <h1>Папки, права и организации</h1>
+          <p class="lead">Дежурный получил ссылку на график и видит отказ в доступе. Как открыть ему просмотр, разрешить правку на время смены и убедиться, что после смены он больше не может менять дашборд?</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab · отдельный стенд</dd></div>
+          <div><dt>Учебные данные</dt><dd>Счётчики запросов orders</dd></div>
+          <div><dt>Период</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции"><b>В этой лекции</b><ol>
+<li><a href="#s1"><span class="csec">§1</span>Кому нужна папка со сводкой</a></li>
+<li><a href="#s2"><span class="csec">§2</span>Запускаем стенд без прежних пользователей</a></li>
+<li><a href="#s3"><span class="csec">§3</span>Создаём дежурного с ролью Viewer</a></li>
+<li><a href="#s4"><span class="csec">§4</span>Создаём папку и убираем общий просмотр</a></li>
+<li><a href="#s5"><span class="csec">§5</span>Копируем график в Shift</a></li>
+<li><a href="#s6"><span class="csec">§6</span>Воспроизводим отказ во втором окне</a></li>
+<li><a href="#s7"><span class="csec">§7</span>Разрешаем просмотр одному человеку</a></li>
+<li><a href="#s8"><span class="csec">§8</span>Включаем редактирование и возвращаем просмотр</a></li>
+<li><a href="#s9"><span class="csec">§9</span>Отзываем личный доступ</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Переключаемся между организациями</a></li>
+<li><a href="#s11"><span class="csec">§11</span>Тренажёр. Откроется ли сводка?</a></li>
+<li><a href="#s12"><span class="csec">§12</span>Словарь и документация</a></li>
+</ol></nav>
+<section class="part" id="s1">
+<h2><span class="sec">§1</span>Кому нужна папка со сводкой</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> У администратора график открывается всегда. Чтобы воспроизвести проблему дежурного, нам нужны две учётные записи и одна ссылка.</p>
+<p>Представьте общую папку с отчётами смены. Одному сотруднику достаточно читать отчёты, другой их обновляет, третий решает, кто получит доступ. В Grafana эти действия соответствуют разрешениям <strong>View</strong>, <strong>Edit</strong> и <strong>Admin</strong>.</p>
+<p>У пользователя есть роль в организации. Например, <strong>Viewer</strong> — зритель. Для конкретной папки можно выдать ему дополнительные права. Дашборды внутри папки получают её разрешения. Это называется <strong>наследованием</strong>.</p>
+<figure class="code"><figcaption>Что получится к концу занятия. Обе организации работают на одном сервере.</figcaption><pre><code>Сервер Grafana
+├─ Main Org. · основная организация
+│  ├─ Orders · исходная папка
+│  │  └─ Сбой orders
+│  └─ Shift · папка смены
+│     └─ Смена orders · наша копия
+└─ Training · вторая организация, пока пустая</code></pre></figure>
+<p>В обычном окне браузера под <code>admin</code> будем менять правила. В приватном окне под <code>observer</code> проверим четыре состояния одной ссылки — отказ, просмотр, редактирование и снова просмотр. Затем отзовём доступ и проверим, как работает общее правило.</p>
+<p class="practice"><strong>На практике.</strong> Две вкладки одного окна обычно используют один сеанс входа. Для проверки чужих прав нужны отдельные сеансы, иначе легко принять права администратора за права дежурного.</p>
+</section>
+<section class="part" id="s2">
+<h2><span class="sec">§2</span>Запускаем стенд без прежних пользователей</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Создадим отдельное хранилище для экспериментов с правами. Папку Orders и график загрузит Grafana из архива 5.10.</p>
+<p>1. Запустите Docker Desktop. Если работает стенд 5.10 или 5.1, выполните в его папке <code>docker compose stop</code>. Нам понадобятся те же порты 3011 и 9099. Работайте только на локальном учебном стенде.</p>
+<p>2. <a href="assets/5-10-stand.zip" download>Скачайте архив стенда</a> и распакуйте в новую папку. В Windows выберите «Извлечь всё» в меню архива. На Mac дважды щёлкните архив. Откройте папку, где лежит <code>compose.yaml</code>. Файлы прошлого занятия не нужны.</p>
+<p>3. В Проводнике Windows введите <code>powershell</code> в адресную строку этой папки и нажмите Enter. На Mac в Терминале напечатайте <code>cd</code> с пробелом, перетащите папку в окно и нажмите Enter. Выполните обе команды по очереди.</p>
+<figure class="code"><figcaption>Параметр -p orders511 задаёт имя проекта. Сохраняйте его во всех командах этого занятия.</figcaption><pre><code>docker compose -p orders511 up -d
+docker compose -p orders511 ps --services</code></pre></figure>
+<p>Дождитесь строк <code>grafana</code> и <code>prometheus</code>. Если видите ошибку <code>port is already allocated</code>, проверьте, остановили ли предыдущий стенд. Если браузер пока не открывает страницу, подождите несколько секунд.</p>
+<p>4. В обычном окне откройте <a href="http://127.0.0.1:3011" target="_blank" rel="noopener">локальную Grafana</a>. При первом входе введите <code>admin</code> в оба поля и нажмите <strong>Log in</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="32.703 37.739 67.297 67.826" data-marks="36.486 48.174 63.649 57.913,36.622 58.261 63.378 62.087" style="max-width:512px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-login.png" alt="Верхнее поле для имени, нижнее для пароля. Под ними кнопка входа."><figcaption>Верхнее поле для имени, нижнее для пароля. Под ними кнопка входа.</figcaption></figure>
+<p>5. На странице смены пароля можно задать новый пароль и нажать <strong>Submit</strong>. Для этого локального упражнения можно нажать <strong>Skip</strong> и продолжить с учебным паролем.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="33.108 34.609 66.892 72.522" data-marks="36.486 62.609 63.514 66.783,37.432 66.783 41.351 70.261" style="max-width:500px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-skip.png" alt="Submit сохраняет новый пароль. Skip пропускает этот шаг."><figcaption>Submit сохраняет новый пароль. Skip пропускает этот шаг.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если после входа уже есть папка Shift, вы открыли ранее созданный проект. Для повторения с нуля остановите его и используйте новое имя проекта во всех командах, например orders511b.</p>
+</section>
+<section class="part" id="s3">
+<h2><span class="sec">§3</span>Создаём дежурного с ролью Viewer</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Дежурному нужно видеть график. Начнём с обычной учётной записи, чтобы затем дать доступ только там, где он нужен.</p>
+<p>1. В окне <strong>admin</strong> нажмите <strong>Administration</strong> слева. Если меню скрыто, раскройте его кнопкой рядом с логотипом. В центре нажмите карточку <strong>Users and access</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 21.391 48.919 52.696" data-marks="0.405 25.913 14.595 29.739,22.432 38.261 46.486 50.435" style="max-width:724px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-admin.png" alt="Слева раздел администрирования, внизу слева среди карточек — управление пользователями."><figcaption>Слева раздел администрирования, внизу слева среди карточек — управление пользователями.</figcaption></figure>
+<p>2. Откройте первую карточку <strong>Users</strong>. На вкладке <strong>All users</strong> нажмите синюю кнопку <strong>New user</strong> справа от поиска.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 4.87 71.892 29.739" data-marks="22.297 14.087 46.757 26.783" style="max-width:764px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-access.png" alt="Users открывает список учётных записей сервера."><figcaption>Users открывает список учётных записей сервера.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 5.217 100.0 30.435" data-marks="22.162 12.696 29.189 16.87,90.811 17.913 98.243 21.913" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-users.png" alt="На вкладке All users пока только admin. New user создаёт местную учётную запись."><figcaption>На вкладке All users пока только admin. New user создаёт местную учётную запись.</figcaption></figure>
+<p>3. Введите в <strong>Name</strong> имя <code>Observer</code>, в <strong>Email</strong> — <code>observer@example.test</code>, в <strong>Username</strong> — <code>observer</code>. В <strong>Password</strong> задайте отдельный пароль длиной от 12 символов и запомните его. Нажмите <strong>Create user</strong>. Письмо по этому адресу не понадобится.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 4.696 65.27 41.739" data-marks="21.892 13.913 63.514 29.913,21.892 31.304 63.514 35.652,22.027 35.826 30.541 39.826" style="max-width:664px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-form.png" alt="Username нужен для входа во втором окне. Под полем пароля кнопка создания пользователя."><figcaption>Username нужен для входа во втором окне. Под полем пароля кнопка создания пользователя.</figcaption></figure>
+<p>4. На странице <strong>observer</strong> проверьте две строки. В <strong>Grafana Admin</strong> стоит <strong>No</strong>. В разделе <strong>Organizations</strong> напротив <strong>Main Org.</strong> указано <strong>Viewer</strong>. Оставьте их как есть.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 39.13 75.0 60.0" data-marks="22.027 43.478 43.108 47.652,22.027 53.391 44.595 57.739" style="max-width:808px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-created.png" alt="Верхняя строка касается всего сервера. Нижняя задаёт роль внутри основной организации."><figcaption>Верхняя строка касается всего сервера. Нижняя задаёт роль внутри основной организации.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Право управлять сервером и право менять одну панель решают разные задачи. У observer на протяжении занятия останется роль Viewer в Main Org.</p>
+</section>
+<section class="part" id="s4">
+<h2><span class="sec">§4</span>Создаём папку и убираем общий просмотр</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Новая папка на нашем стенде сразу доступна зрителям. Сначала ограничим просмотр и только потом положим туда сводку.</p>
+<p>1. Под <strong>admin</strong> нажмите <strong>Dashboards</strong> в левом меню. Вверху справа нажмите <strong>New</strong> и выберите <strong>New folder</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 4.348 100.0 20.174" data-marks="0.405 12.0 13.784 15.826,92.027 5.739 98.378 9.739,90.405 12.696 99.189 16.174" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-new.png" alt="Начните с общего списка Dashboards. Если открыть Orders, новая папка может оказаться внутри неё."><figcaption>Начните с общего списка Dashboards. Если открыть Orders, новая папка может оказаться внутри неё.</figcaption></figure>
+<p>2. В поле <strong>Folder name</strong> введите <code>Shift</code> и нажмите <strong>Create</strong>. Дождитесь страницы пустой папки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="73.108 0.0 100.0 19.13" data-marks="74.595 8.174 99.459 12.348,80.541 12.522 86.892 16.348" style="max-width:398px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-shift.png" alt="Shift — название папки смены."><figcaption>Shift — название папки смены.</figcaption></figure>
+<p>3. Убедитесь, что сверху написано <strong>Shift</strong>. Справа от названия, рядом с New, раскройте <strong>Folder actions</strong> и выберите <strong>Manage permissions</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 4.174 100.0 20.522" data-marks="21.622 5.391 28.919 9.913,81.757 5.739 92.297 9.739,80.946 9.739 93.514 13.565" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-actions.png" alt="Откройте первую команду меню папки. Внутри пока нет дашбордов."><figcaption>Откройте первую команду меню папки. Внутри пока нет дашбордов.</figcaption></figure>
+<p>4. В разделе <strong>Role</strong> найдите строку <strong>Viewer</strong> со значением <strong>View</strong>. Нажмите красный крестик справа именно в этой строке. Оставьте Editor, Admin и пользователя admin без изменений.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 7.826 100.0 41.739" data-marks="50.811 25.043 94.324 28.87,96.216 25.217 99.054 28.696" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-permissions.png" alt="Viewer обозначает группу зрителей. View рядом с ней разрешает им читать содержимое папки."><figcaption>Viewer обозначает группу зрителей. View рядом с ней разрешает им читать содержимое папки.</figcaption></figure>
+<p>5. Дождитесь <strong>Permission removed</strong>. Изменение уже действует, подтверждать его кнопкой Save не нужно. Нажмите крестик в самом верхнем правом углу окна или Esc.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 100.0 29.391" data-marks="72.027 7.13 99.73 12.87,50.811 17.391 98.919 25.739,97.297 0.174 99.73 3.13" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-removed.png" alt="Остались роли Admin и Editor. Верхний крестик закрывает настройки."><figcaption>Остались роли Admin и Editor. Верхний крестик закрывает настройки.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Мы удалили одно общее разрешение. Если у человека есть доступ через команду или отдельное правило, он может по-прежнему открыть папку. Проверим результат отдельным входом.</p>
+</section>
+<section class="part" id="s5">
+<h2><span class="sec">§5</span>Копируем график в Shift</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сохраним оригинал из 5.10 под управлением файла. У копии будет свой адрес и права папки Shift.</p>
+<p>1. Нажмите <strong>Dashboards</strong> слева. Убедитесь, что Orders и Shift стоят на одном уровне. Нажмите название <strong>Orders</strong>, затем <strong>Сбой orders</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 10.435 50.27 32.174" data-marks="0.405 12.0 13.784 15.826,26.892 22.957 33.108 26.261,26.892 26.435 32.838 29.739" style="max-width:744px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-both.png" alt="Две папки лежат рядом. Откройте Orders, где находится исходный график."><figcaption>Две папки лежат рядом. Откройте Orders, где находится исходный график.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 4.522 64.324 34.957" data-marks="21.757 5.565 30.27 9.739,26.622 28.174 36.622 32.0" style="max-width:650px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-orders.png" alt="В папке Orders нажмите строку «Сбой orders»."><figcaption>В папке Orders нажмите строку «Сбой orders».</figcaption></figure>
+<p>2. В правом верхнем углу дашборда нажмите <strong>Edit</strong> слева от Export. Затем нажмите маленькую стрелку справа от <strong>Save dashboard</strong> и выберите <strong>Save as copy</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 0.0 100.0 17.217" data-marks="32.973 0.174 45.0 3.478,84.459 3.478 88.514 7.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-source.png" alt="В верхней строке виден путь к исходнику. Кнопка Edit относится ко всему дашборду."><figcaption>В верхней строке виден путь к исходнику. Кнопка Edit относится ко всему дашборду.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="69.865 0.0 100.0 16.696" data-marks="97.027 3.478 99.595 7.13,89.595 9.739 99.73 13.565" style="max-width:446px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-copy.png" alt="Стрелка раскрывает две команды. Нижняя сохраняет отдельную копию."><figcaption>Стрелка раскрывает две команды. Нижняя сохраняет отдельную копию.</figcaption></figure>
+<p>3. В поле <strong>Title</strong> замените предложенное название на <strong>Смена orders</strong>. В поле <strong>Folder</strong> нажмите на текущую папку Orders. В списке нажмите название <strong>Shift</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 6.783 100.0 42.783" data-marks="50.676 12.696 99.324 16.522,50.676 25.739 99.324 29.913,52.703 36.0 61.081 40.0" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-select.png" alt="В раскрытом списке Shift находится под Orders."><figcaption>В раскрытом списке Shift находится под Orders.</figcaption></figure>
+<p>4. Проверьте название и папку. Оставьте <strong>Copy tags</strong> выключенным и нажмите <strong>Save</strong>. Этот переключатель переносит теги исходника. На доступ к копии он не влияет.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 7.826 100.0 42.261" data-marks="50.676 12.696 99.189 16.522,50.676 25.739 99.189 29.739,56.486 35.826 62.027 39.826" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-target.png" alt="Перед сохранением в Folder должно быть Shift."><figcaption>Перед сохранением в Folder должно быть Shift.</figcaption></figure>
+<p>5. Проверьте путь <strong>Dashboards › Shift › Смена orders</strong>. Нажмите Ctrl+L и Ctrl+C, на Mac — ⌘L и ⌘C. Сохраните адрес в текстовом файле. Во всех проверках будем открывать именно его.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 0.0 100.0 17.217" data-marks="26.216 0.174 45.0 3.478,72.297 7.304 99.73 12.87" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-saved.png" alt="Путь сверху и сообщение Dashboard saved подтверждают, что вы на странице копии."><figcaption>Путь сверху и сообщение Dashboard saved подтверждают, что вы на странице копии.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Одинаковые линии легко перепутать. Ссылка на «Сбой orders» продолжит работать по правилам Orders, даже если доступ к Shift закрыт.</p>
+</section>
+<section class="part" id="s6">
+<h2><span class="sec">§6</span>Воспроизводим отказ во втором окне</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Проверим, что зритель не видит папку ни в каталоге, ни при переходе по сохранённой ссылке.</p>
+<p>1. Не закрывая окно admin, откройте приватное окно через меню браузера. В Chrome для Windows нажмите Ctrl+Shift+N, на Mac — ⌘Shift+N. Введите в адресной строке <code>http://127.0.0.1:3011</code>. Войдите под <code>observer</code> с паролем из §3.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="32.973 38.435 66.892 67.478" data-marks="36.486 48.174 63.378 52.174,36.486 53.739 63.378 57.913,36.486 58.261 63.378 62.261" style="max-width:502px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-second.png" alt="В приватном окне логин observer. Для этого входа нужен пароль дежурного."><figcaption>В приватном окне логин observer. Для этого входа нужен пароль дежурного.</figcaption></figure>
+<p>2. Нажмите <strong>Dashboards</strong>. Сравните с окном администратора. Папка <strong>Orders</strong> осталась, <strong>Shift</strong> отсутствует.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 5.739 52.838 33.043" data-marks="0.405 12.0 14.189 15.826,22.162 22.261 39.189 30.087" style="max-width:782px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-hidden.png" alt="В списке видны Shared with me и Orders. Папка смены пока недоступна."><figcaption>В списке видны Shared with me и Orders. Папка смены пока недоступна.</figcaption></figure>
+<p>3. В том же приватном окне вставьте сохранённый адрес «Смена orders» в адресную строку и нажмите Enter. Ожидается <strong>Failed to load dashboard</strong>. В тексте ниже найдите <code>dashboards:read</code>. Это недостающее право чтения.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="33.243 4.348 87.297 18.957" data-marks="35.541 7.13 84.865 15.304" style="max-width:800px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-denied.png" alt="Ссылка ведёт на существующий дашборд, но у observer пока нет доступа. Оставьте это окно открытым."><figcaption>Ссылка ведёт на существующий дашборд, но у observer пока нет доступа. Оставьте это окно открытым.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Скрытие папки в списке само по себе мало что доказывает. Проверка прямой ссылки показывает, разрешает ли сервер прочитать дашборд. Ограничения папки сами по себе не закрывают доступ к метрикам источника данных.</p>
+</section>
+<section class="part" id="s7">
+<h2><span class="sec">§7</span>Разрешаем просмотр одному человеку</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Откроем сводку только одному из зрителей. Остальные пользователи с ролью Viewer не должны получить доступ через это правило.</p>
+<p>1. Вернитесь в обычное окно <strong>admin</strong>. На странице «Смена orders» нажмите <strong>Shift</strong> в верхней строке пути. В папке откройте <strong>Folder actions</strong> и нажмите <strong>Manage permissions</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 0.0 61.622 11.826" data-marks="33.108 0.174 37.297 3.478" style="max-width:612px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-saved.png" alt="Нажмите Shift между Dashboards и названием копии."><figcaption>Нажмите Shift между Dashboards и названием копии.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.135 4.522 100.0 33.391" data-marks="82.027 5.739 92.297 9.739,80.811 9.739 93.514 13.565,26.892 28.174 36.622 32.0" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-manage.png" alt="Теперь в папке одна копия. Настраиваем разрешения всей папки."><figcaption>Теперь в папке одна копия. Настраиваем разрешения всей папки.</figcaption></figure>
+<p>2. В начале окна проверьте, что изменение затронет папку и один дашборд. Под списком нажмите <strong>Add a permission</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 4.348 100.0 44.87" data-marks="50.811 9.043 95.405 14.261,50.676 38.261 63.514 42.261" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-start.png" alt="Счётчик показывает 1 folder, 1 dashboard. Строки Viewer больше нет."><figcaption>Счётчик показывает 1 folder, 1 dashboard. Строки Viewer больше нет.</figcaption></figure>
+<p>3. Внизу нажмите <strong>Choose</strong> и выберите <strong>User</strong>. В соседнем поле начните вводить <code>observer</code>. Обязательно нажмите на найденного пользователя в выпавшем списке.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.135 40.87 81.757 67.652" data-marks="52.162 47.13 59.865 51.13,52.568 51.13 62.162 54.609" style="max-width:468px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-choose.png" alt="User означает конкретную учётную запись. Role внизу означала бы сразу всех с выбранной ролью."><figcaption>User означает конкретную учётную запись. Role внизу означала бы сразу всех с выбранной ролью.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.135 41.391 83.243 58.609" data-marks="57.568 47.13 66.216 51.13,58.108 51.13 66.351 54.957" style="max-width:490px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-find.png" alt="Нажмите строку с аватаром. Одного ввода имени недостаточно."><figcaption>Нажмите строку с аватаром. Одного ввода имени недостаточно.</figcaption></figure>
+<p>4. Справа от имени оставьте <strong>View</strong> и нажмите <strong>Save</strong>. В верхней таблице под заголовком User должна появиться отдельная строка observer.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.135 41.565 83.784 56.348" data-marks="52.162 47.13 68.378 51.478,68.243 47.13 73.919 51.478,73.919 47.13 79.054 51.478" style="max-width:498px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-view.png" alt="Проверьте сочетание User, observer и View. Синяя кнопка добавляет правило."><figcaption>Проверьте сочетание User, observer и View. Синяя кнопка добавляет правило.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 25.565 100.0 44.174" data-marks="50.946 35.304 94.324 39.13" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-current.png" alt="Ориентируйтесь на сохранённую строку observer в таблице над Add a permission. Форму внизу повторно сохранять не нужно."><figcaption>Ориентируйтесь на сохранённую строку observer в таблице над Add a permission. Форму внизу повторно сохранять не нужно.</figcaption></figure>
+<p>5. Вернитесь в <strong>приватное окно</strong>. Нажмите аватар справа вверху, проверьте логин observer и выберите <strong>Sign out</strong>. Снова войдите как observer и вставьте сохранённую ссылку из §5. Далее будем называть эти действия «повторным входом».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="80.405 0.0 100.0 34.435" data-marks="96.892 0.174 99.73 3.478,86.216 4.174 96.081 9.391,86.216 26.957 99.324 30.957" style="max-width:290px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-profile.png" alt="Под именем Observer виден логин. Команда Sign out в самом низу меню завершает сеанс."><figcaption>Под именем Observer виден логин. Команда Sign out в самом низу меню завершает сеанс.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="32.568 42.261 67.432 66.609" data-marks="36.486 48.174 63.649 57.913,36.622 58.261 63.378 62.087" style="max-width:516px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-second.png" alt="В этом же окне заново введите логин и пароль дежурного, затем откройте адрес копии."><figcaption>В этом же окне заново введите логин и пароль дежурного, затем откройте адрес копии.</figcaption></figure>
+<p>6. Сверьте путь и график. Справа перед <strong>Export</strong> нет кнопки <strong>Edit</strong>. Во время проверки стенда обычное обновление страницы ещё показывало отказ. Повторный вход позволил увидеть новые права.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 0.0 100.0 51.826" data-marks="32.973 0.174 44.73 3.478,83.514 3.478 99.73 7.304,49.865 19.478 58.378 44.0" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-read.png" alt="Открылся график «Ошибки» в Shift. Дежурный видит всплеск, но не может менять дашборд."><figcaption>Открылся график «Ошибки» в Shift. Дежурный видит всплеск, но не может менять дашборд.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если требуется открыть один отчёт, учитывайте область правила. В нашем случае observer увидит и будущие дашборды в Shift. Для отчётов с другой аудиторией выделите отдельную папку.</p>
+</section>
+<section class="part" id="s8">
+<h2><span class="sec">§8</span>Включаем редактирование и возвращаем просмотр</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> На время смены дежурному нужно менять сводку. Изменим его разрешение только в Shift. Проверим результат в обе стороны.</p>
+<p>1. В окне <strong>admin</strong> в таблице User найдите <strong>observer</strong>. Нажмите на <strong>View</strong> в этой строке и выберите <strong>Edit</strong>. Не меняйте строку Editor в разделе Role.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 26.783 100.0 51.826" data-marks="50.946 34.957 64.865 39.13,75.135 34.957 94.189 39.13,75.676 42.087 93.514 45.739" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-options.png" alt="В раскрытом списке выберите средний пункт Edit. Admin дал бы ещё и управление правами."><figcaption>В раскрытом списке выберите средний пункт Edit. Admin дал бы ещё и управление правами.</figcaption></figure>
+<p>2. Дождитесь сообщения <strong>Permission updated</strong>. В отличие от добавления нового правила, смена уровня в существующей строке сохраняется сразу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 5.043 100.0 41.565" data-marks="72.297 7.304 99.73 12.87,50.946 35.304 94.324 39.13" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-changed.png" alt="Напротив observer теперь стоит Edit. Нижняя форма добавления к этому действию не относится."><figcaption>Напротив observer теперь стоит Edit. Нижняя форма добавления к этому действию не относится.</figcaption></figure>
+<p>3. В приватном окне выполните повторный вход из §7 и откройте ту же ссылку. Нажмите появившуюся кнопку <strong>Edit</strong> перед Export.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="66.351 0.0 100.0 13.739" data-marks="84.595 3.304 88.514 7.304" style="max-width:498px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-edit.png" alt="Теперь observer может открыть редактор копии."><figcaption>Теперь observer может открыть редактор копии.</figcaption></figure>
+<p>4. Проверьте появление <strong>Add</strong> и <strong>Settings</strong>. Ничего не меняйте. Нажмите <strong>Exit edit</strong>. Эта кнопка закрывает редактор. Право редактирования пока остаётся.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="64.324 0.0 100.0 13.913" data-marks="74.054 3.304 84.459 7.304,84.595 3.304 90.135 7.304" style="max-width:528px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-editing.png" alt="Exit edit завершает работу над дашбордом. Снять право должен администратор."><figcaption>Exit edit завершает работу над дашбордом. Снять право должен администратор.</figcaption></figure>
+<p>5. В обычном окне admin нажмите <strong>Edit</strong> в строке observer и выберите <strong>View</strong>. Снова войдите как observer в приватном окне, откройте ссылку и проверьте, что кнопка Edit исчезла.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 27.304 100.0 50.609" data-marks="50.946 34.957 64.865 39.13,75.135 34.957 94.189 39.13,75.676 38.957 93.649 42.435" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-lower.png" alt="Верните верхний вариант View. Саму строку пока сохраните."><figcaption>Верните верхний вариант View. Саму строку пока сохраните.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="67.703 0.0 100.0 13.565" data-marks="83.108 3.304 99.865 7.304" style="max-width:478px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-restored.png" alt="После снижения прав график доступен. Перед Export кнопки Edit больше нет."><figcaption>После снижения прав график доступен. Перед Export кнопки Edit больше нет.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Разрешение Edit не истекает в конце смены само. Если доступ временный, заранее определите, кто и когда вернёт View.</p>
+</section>
+<section class="part" id="s9">
+<h2><span class="sec">§9</span>Отзываем личный доступ</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Нужно проверить, что прежняя ссылка перестала работать. Заодно выясним, почему удаление личного разрешения не всегда закрывает просмотр.</p>
+<p>1. В окне admin убедитесь, что строки <strong>Viewer</strong> в разделе Role нет. В разделе <strong>User</strong> нажмите красный крестик справа от <strong>observer</strong>. Не трогайте строку admin.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 14.957 100.0 42.261" data-marks="51.081 34.957 65.405 39.304,96.351 35.13 98.919 39.13" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-back.png" alt="Удаляем личное правило в строке observer. Учётная запись останется."><figcaption>Удаляем личное правило в строке observer. Учётная запись останется.</figcaption></figure>
+<p>2. После сообщения <strong>Permission removed</strong> выполните повторный вход в приватном окне и откройте ссылку на «Смена orders». Должен вернуться отказ.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 5.217 100.0 40.522" data-marks="72.297 7.13 99.73 12.87,50.811 28.522 98.649 37.043" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-revoke.png" alt="В списке User остался только admin."><figcaption>В списке User остался только admin.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="33.108 4.522 87.297 18.957" data-marks="35.541 7.13 84.865 15.304" style="max-width:802px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-blocked.png" alt="После отзыва прав сервер снова требует dashboards:read."><figcaption>После отзыва прав сервер снова требует dashboards:read.</figcaption></figure>
+<p>3. В окне администратора нажмите Esc. Если выполнили дополнительный опыт ниже, перед переходом к §10 тоже закройте окно разрешений.</p>
+<details class="more" id="controls-11"><summary>Как снова открыть Shift всем Viewer и затем отключить общий доступ?</summary>
+<p>Выполните опыт только в учебном проекте. Откройте Dashboards, нажмите Shift, затем Folder actions и Manage permissions. Нажмите <strong>Add a permission</strong>. В списке <strong>Choose</strong> выберите <strong>Role</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 25.913 90.541 44.522" data-marks="50.676 38.087 63.514 42.435" style="max-width:600px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-start.png" alt="Начните с нового правила. Личного разрешения у observer уже нет."><figcaption>Начните с нового правила. Личного разрешения у observer уже нет.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 41.391 78.108 67.826" data-marks="52.162 47.13 59.865 51.13,52.568 60.696 62.297 64.522" style="max-width:416px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-choose.png" alt="Role добавляет общее правило для роли организации."><figcaption>Role добавляет общее правило для роли организации.</figcaption></figure>
+<p>Во втором списке выберите <strong>Viewer</strong>, справа оставьте <strong>View</strong>. Нажмите <strong>Save</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 42.087 79.73 64.522" data-marks="57.703 47.304 65.0 51.13,57.973 50.957 65.0 54.609" style="max-width:440px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-rolesel.png" alt="Viewer в списке ролей относится ко всем зрителям этой организации."><figcaption>Viewer в списке ролей относится ко всем зрителям этой организации.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 41.565 81.081 56.0" data-marks="52.297 47.304 69.865 51.478,69.865 47.304 75.27 51.478" style="max-width:460px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-roleview.png" alt="Слева роль, затем уровень доступа и кнопка сохранения."><figcaption>Слева роль, затем уровень доступа и кнопка сохранения.</figcaption></figure>
+<p>В приватном окне повторите вход и откройте ссылку. График снова доступен, хотя в списке User нет observer. Доступ даёт строка Viewer.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 0.0 100.0 47.652" data-marks="32.973 0.174 44.73 3.478,83.514 3.478 99.73 7.304,49.73 19.478 58.514 44.0" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-roleaccess.png" alt="График открылся по общему правилу. Редактирование недоступно."><figcaption>График открылся по общему правилу. Редактирование недоступно.</figcaption></figure>
+<p>Для возврата в исходное состояние опыта нажмите красный крестик напротив <strong>Viewer</strong> в разделе Role. После повторного входа под observer проверьте отказ и закройте окно разрешений под admin.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 14.435 100.0 40.696" data-marks="51.081 25.043 94.324 28.87,96.216 25.217 99.054 28.696" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-roleok.png" alt="Снять общий просмотр можно здесь. В разделе User личного разрешения нет."><figcaption>Снять общий просмотр можно здесь. В разделе User личного разрешения нет.</figcaption></figure>
+</details>
+<p class="practice"><strong>На практике.</strong> Grafana применяет наиболее широкое из действующих разрешений. При неожиданном доступе проверьте роль, членство в командах, правила родительских папок и самого дашборда.</p>
+</section>
+<section class="part" id="s10">
+<h2><span class="sec">§10</span>Переключаемся между организациями</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Папки распределяют доступ внутри одной организации. Посмотрим, что увидит тот же администратор в другой организации на том же сервере.</p>
+<p>1. В обычном окне <strong>admin</strong> нажмите <strong>Administration</strong> слева. Среди карточек откройте <strong>General</strong>, затем <strong>Organizations</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 21.391 73.378 38.087" data-marks="0.405 25.913 14.595 29.739,47.838 24.174 72.432 36.696" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-admin.png" alt="General — средняя карточка в верхнем ряду."><figcaption>General — средняя карточка в верхнем ряду.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 4.348 66.486 43.826" data-marks="22.297 28.174 46.757 40.87" style="max-width:684px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-general.png" alt="В разделе General выберите Organizations под Stats and license."><figcaption>В разделе General выберите Organizations под Stats and license.</figcaption></figure>
+<p>2. В списке пока одна организация — <strong>Main Org.</strong> Нажмите <strong>New org</strong> справа вверху. В поле <strong>Organization name</strong> введите <code>Training</code> и нажмите <strong>Create</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 4.348 100.0 23.13" data-marks="41.486 15.826 50.811 20.174,89.73 5.565 98.378 9.739" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-org.png" alt="Синяя кнопка создаёт организацию. Красный крестик относится к удалению существующей."><figcaption>Синяя кнопка создаёт организацию. Красный крестик относится к удалению существующей.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 13.391 65.811 30.087" data-marks="21.757 16.522 63.919 21.043,21.892 23.652 28.108 27.826" style="max-width:674px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-neworg.png" alt="Задайте имя Training и подтвердите создание."><figcaption>Задайте имя Training и подтвердите создание.</figcaption></figure>
+<p>3. После загрузки страницы найдите текущее название организации <strong>в левом верхнем углу рядом с логотипом</strong>. Нажмите на него и выберите <strong>Training</strong>. Если Training уже выбрана, переходите к следующему шагу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 30.405 17.739" data-marks="2.568 0.174 11.757 3.478,2.973 8.522 11.486 13.739" style="max-width:450px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-orglist.png" alt="Один admin состоит в двух организациях. Переключатель находится слева вверху."><figcaption>Один admin состоит в двух организациях. Переключатель находится слева вверху.</figcaption></figure>
+<p>4. Нажмите <strong>Dashboards</strong>. В левом верхнем углу должно стоять Training. Список пуст. Не создавайте ещё один дашборд.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 75.541 44.522" data-marks="2.703 0.174 11.216 3.478,0.405 12.0 13.784 15.826,47.162 38.435 73.243 42.609" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-training.png" alt="В Training нет ни Orders, ни Shift. У администратора есть права, но здесь ещё нет дашбордов."><figcaption>В Training нет ни Orders, ни Shift. У администратора есть права, но здесь ещё нет дашбордов.</figcaption></figure>
+<p>5. Нажмите <strong>Connections</strong> слева, затем <strong>Data sources</strong> под Add new connection. Убедитесь, что Grafana показывает <strong>No data sources defined</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 17.913 36.081 36.696" data-marks="0.405 22.957 14.595 26.783,2.703 28.87 16.486 32.522" style="max-width:534px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-connections.png" alt="Выбирайте Data sources в боковом меню."><figcaption>Выбирайте Data sources в боковом меню.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 4.348 79.324 39.478" data-marks="51.081 30.261 68.514 34.261" style="max-width:870px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-none.png" alt="В этой организации пока нет подключений к источникам данных."><figcaption>В этой организации пока нет подключений к источникам данных.</figcaption></figure>
+<p>6. Слева вверху нажмите <strong>Training</strong> и выберите <strong>Main Org.</strong> После переключения снова откройте <strong>Connections</strong>, затем <strong>Data sources</strong>. Проверьте появление <strong>Prometheus Lab</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 28.919 17.913" data-marks="2.568 0.174 11.081 3.478,2.838 3.652 10.811 8.696" style="max-width:428px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-return.png" alt="Выберите Main Org. в верхней строке списка."><figcaption>Выберите Main Org. в верхней строке списка.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 52.703 34.609" data-marks="2.703 0.174 11.486 3.478,2.838 28.696 15.541 32.348,22.432 17.391 48.243 24.696" style="max-width:780px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-ds.png" alt="В основной организации источник на месте. Повторно подключать его не пришлось."><figcaption>В основной организации источник на месте. Повторно подключать его не пришлось.</figcaption></figure>
+<p>7. Нажмите <strong>Dashboards</strong>. Проверьте, что снова видны Orders и Shift. Оставьте выбранной Main Org. Пустую Training можно сохранить для повторения опыта.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 50.0 32.0" data-marks="2.703 0.174 11.351 3.478,0.405 12.0 13.514 15.826,25.541 22.609 34.459 29.913" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-11-main.png" alt="Обе папки вернулись в список администратора."><figcaption>Обе папки вернулись в список администратора.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если у коллеги одновременно исчезли все дашборды и источники, сначала сравните выбранные организации. Пользователю с членством только в одной организации переключатель может не показываться.</p>
+</section>
+<section class="part" id="s11">
+<h2><span class="sec">§11</span>Тренажёр. Откроется ли сводка?</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Потренируйтесь предсказывать результат до входа под другой учётной записью. Здесь меняются только условия примера. На ваш стенд они не влияют.</p>
+<p>У observer роль Viewer в Main Org. В этой модели у него нет других разрешений, кроме двух показанных ниже. Дашборд «Смена orders» лежит только в Shift основной организации.</p>
+<div id="rights">
+<label>Где ищем сводку
+<select><option>Main Org.</option><option>Training</option></select></label>
+<label><input type="checkbox"> Для роли Viewer включён View</label>
+<label>Личное разрешение observer в Shift
+<select><option>Нет</option><option>View</option><option>Edit</option></select></label>
+<output aria-live="polite"></output><button type="button">Сбросить условия</button></div>
+<script>
+(()=>{
+const root=document.querySelector('#rights'),[org,person]=root.querySelectorAll('select'),role=root.querySelector('input'),out=root.querySelector('output');
+function render(){
+ const level=person.selectedIndex;
+ out.textContent=org.selectedIndex?'В Training такой сводки нет. Правила папки Shift действуют в Main Org.':level===2?'Доступно редактирование. Личное Edit даёт возможность менять сводку, даже если у роли только View.':level===1&&role.checked?'Просмотр по двум правилам. Если удалить личное View, останется доступ через Viewer.':level===1?'Только просмотр по личному правилу. Кнопки Edit нет.':role.checked?'Просмотр через роль Viewer. Личное разрешение не требуется.':'Доступа нет. Папка скрыта, прямая ссылка выдаёт отказ.';
+}
+root.onchange=render;
+root.querySelector('button').onclick=()=>{org.selectedIndex=person.selectedIndex=0;role.checked=false;render()};
+render();
+})();
+</script>
+<p>1. Включите просмотр для роли и выберите личное Edit. Что произойдёт, если теперь убрать личное разрешение? Выберите «Нет» и проверьте прогноз.</p>
+<p>2. Снимите флажок роли. Убедитесь, что ссылка закрыта. Верните личное View, а затем выберите Training. Почему теперь бессмысленно повышать разрешение до Edit?</p>
+<details class="more"><summary>Сверить объяснение</summary><p>После удаления Edit останется просмотр через Viewer. Без обоих правил доступ закроется. В Training нет самой сводки. Для её поиска нужно вернуться в Main Org. Тренажёр сравнивает содержимое организаций и не добавляет observer в Training.</p></details>
+<p>3. Нажмите <strong>Сбросить условия</strong>. Если закончили работу, закройте приватное окно и в терминале из папки стенда выполните команду ниже.</p>
+<figure class="code"><figcaption>Остановить только стенд 5.11. Для продолжения выполните команду запуска из §2.</figcaption><pre><code>docker compose -p orders511 stop</code></pre></figure>
+<p class="practice"><strong>На практике.</strong> В отчёте о проверке укажите организацию, имя пользователя, ссылку и фактический результат. Снимок списка разрешений дополните снимком того, что увидел дежурный.</p>
+</section>
+<section class="part" id="s12">
+<h2><span class="sec">§12</span>Словарь и документация</h2>
+<dl class="gl"><dt>Организация</dt><dd>Область Grafana со своими дашбордами, источниками и участниками.</dd><dt>Папка</dt><dd>Группа ресурсов с общими правилами доступа.</dd><dt>Роль</dt><dd>Положение пользователя в организации. В нашем примере observer имеет роль Viewer.</dd><dt>Разрешение</dt><dd>Действие, доступное для определённого ресурса. View даёт просмотр, Edit добавляет редактирование, Admin позволяет управлять доступом.</dd><dt>Наследование</dt><dd>Дашборд получает разрешения папки, в которой находится.</dd><dt>Команда (Team)</dt><dd>Группа пользователей внутри организации. Ей можно назначить общее разрешение на папку.</dd><dt>Grafana Admin</dt><dd>Администратор сервера. Может создавать организации и управлять учётными записями сервера.</dd></dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/folder-access-control/">Grafana · права на папки и наследование</a></li><li><a href="https://grafana.com/docs/grafana/latest/administration/organization-management/">Grafana · управление организациями</a></li></ul>
+</section>
+<div class="pager"><a href="5-10-grafana-provisioning.html">← 5.10 Дашборды как код</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.12 Производительность дашбордов и эксплуатация Grafana →</span></div>
+        <div class="colophon"><span>Лекция 5.11 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="grafana.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
