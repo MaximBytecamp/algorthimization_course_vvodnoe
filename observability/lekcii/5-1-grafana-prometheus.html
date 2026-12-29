@@ -112,7 +112,12 @@ docker compose version</code></pre></figure>
 ├── prometheus.yml
 └── 5-1-http-requests.om.gz</pre></div>
 <p>В истории 480 временных рядов. Первый отсчёт записан 11 декабря 2026 года в 11:55 UTC, последний — в 12:30 UTC. Интервал между отсчётами равен 15 секундам. Пять минут до полудня нужны для расчёта скорости в начале графика.</p>
-<p>Откройте эту папку в VS Code и выберите <strong>Terminal → New Terminal</strong>. Выполните <code>ls</code>. Сверьте имена с деревом выше. Если видите только папку с таким же именем, откройте её и повторите проверку.</p>
+<p>Откройте эту папку в VS Code и выберите <strong>Terminal → New Terminal</strong>. Если меню скрыто, нажмите <strong>F1</strong>, введите <strong>Terminal: Create New Terminal</strong> и нажмите Enter. Внизу откроется терминал. Выполните <code>ls</code>. Сверьте имена с деревом выше. Если видите только папку с таким же именем, откройте её и повторите проверку.</p>
+
+
+<figure class="shot-fig" data-size="2880 1800" data-crop="2.027 0.000 72.973 22.703" data-marks="4.054 8.216 18.243 20.973,29.595 4.541 70.541 7.784" data-order style="max-width:2043px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-term.png" alt="Слева проверьте четыре файла стенда. Справа показана команда открытия терминала через F1."><figcaption>Слева проверьте четыре файла стенда. Справа показана команда открытия терминала через F1.</figcaption></figure>
+<figure class="shot-fig" data-size="2880 1800" data-crop="24.324 63.351 60.811 76.541" data-marks="25.270 67.676 28.784 70.270,25.270 70.270 57.027 73.081" data-order style="max-width:1050px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-ls.png" alt="В терминале после ls проверьте список файлов. Если в нём только имя папки, откройте её в VS Code."><figcaption>В терминале после ls проверьте список файлов. Если в нём только имя папки, откройте её в VS Code.</figcaption></figure>
+
 <details class="more"><summary>Если Grafana и Prometheus уже установлены без Docker</summary><p>Понадобится только история запросов. Пройдите шаги ниже и перейдите к подключению источника в §5. Не запускайте одновременно два сервера на порту 9099.</p>
             <p>Команды рассчитаны на терминал Linux или macOS. Запустите их в отдельном каталоге со скачанным файлом и установленными <code>promtool</code> и <code>prometheus</code>. Сначала распакуйте OpenMetrics и создайте блоки в новом каталоге <code>store-51</code>.</p>
             <figure class="code"><figcaption><span>Shell</span><span>Импорт OpenMetrics</span></figcaption><pre><code>gzip -dc 5-1-http-requests.om.gz &gt; requests.om
@@ -131,6 +136,8 @@ promtool tsdb create-blocks-from openmetrics requests.om store-51</code></pre></
 <p class="purpose"><strong>Зачем этот шаг.</strong> Запустим сервисы и проверим импорт. Работающий интерфейс Grafana ещё не означает, что Prometheus загрузил историю.</p>
 <p>Дальше все команды выполняйте из папки с <code>compose.yaml</code>. Сначала проверим, что Compose прочитал файл. Если первая команда завершилась без сообщения об ошибке, выполните вторую.</p><figure class="code"><figcaption><span>Терминал</span><span>Проверка и запуск</span></figcaption><pre><code>docker compose config --quiet
 docker compose up -d</code></pre></figure>
+<figure class="shot-fig" data-size="2880 1800" data-crop="24.324 62.919 53.784 84.973" data-marks="25.541 67.892 38.243 70.486,25.811 78.270 47.027 83.027" data-order style="max-width:848px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-up.png" alt="У prometheus и grafana должно появиться Started. У служб подготовки данных после завершения работы будет Exited."><figcaption>У prometheus и grafana должно появиться Started. У служб подготовки данных после завершения работы будет Exited.</figcaption></figure>
+
 <p>При первом запуске Docker скачает образы. Сервис <code>unpack</code> распакует историю. Затем <code>import</code> вызовет <code>promtool</code> и подготовит данные. После этого запустятся Prometheus и Grafana. Проверим, чем закончился каждый этап.</p><figure class="code"><figcaption><span>Терминал</span><span>Состояние четырёх сервисов</span></figcaption><pre><code>docker compose ps -a
 docker compose logs import</code></pre></figure>
 <div class="scheme"><table><caption>Как читать результат docker compose ps -a</caption><thead><tr><th>Сервис</th><th>Состояние</th><th>Что произошло</th></tr></thead><tbody><tr><td>unpack</td><td>Exited (0)</td><td>Файл распакован</td></tr><tr><td>import</td><td>Exited (0)</td><td>Загрузка завершена</td></tr><tr><td>prometheus</td><td>Up</td><td>Сервер принимает запросы после инициализации</td></tr><tr><td>grafana</td><td>Up</td><td>Веб-интерфейс запускается или уже доступен</td></tr></tbody></table></div>
@@ -138,6 +145,8 @@ docker compose logs import</code></pre></figure>
 <div class="scheme"><table><thead><tr><th>Начало блока, UTC</th><th>Отсчёты</th><th>Ряды</th></tr></thead><tbody><tr><td>11:55</td><td>9 600</td><td>480</td></tr><tr><td>12:00</td><td>58 080</td><td>480</td></tr></tbody></table></div>
 <p>В обоих блоках хранятся те же 480 рядов за разные интервалы. Во втором блоке у каждого ряда 121 отсчёт. Умножим 480 на 121 и получим 58 080.</p>
 <p>Откройте <a href="http://127.0.0.1:9099/-/ready" target="_blank" rel="noopener">проверку готовности Prometheus</a>. Дождитесь сообщения <code>Prometheus Server is Ready.</code> Затем проверьте <a href="http://127.0.0.1:3011/api/health" target="_blank" rel="noopener">состояние Grafana</a>. В ответе найдите <code>"database": "ok"</code>. Это проверка служебной базы Grafana. Доступ к рядам проверим отдельным запросом.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.000 0.000 22.297 5.565" data-marks="0.270 0.348 14.865 2.783" data-order style="max-width:330px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-ready.png" alt="Надпись «Prometheus Server is Ready.» означает, что сервер уже принимает запросы."><figcaption>Надпись «Prometheus Server is Ready.» означает, что сервер уже принимает запросы.</figcaption></figure>
+
 <details class="more"><summary>Если запуск остановился</summary><p>При ошибке unpack проверьте имя архива и выполните <code>docker compose logs unpack</code>. Если Docker сообщает <code>port is already allocated</code>, посмотрите в <code>docker ps</code>, какой контейнер занял 3011 или 9099. Если это уже запущенный учебный стенд, проверьте обе ссылки выше. При ошибке запуска Grafana выполните <code>docker compose logs grafana</code>.</p></details>
 <p class="practice"><strong>На практике.</strong> Состояния контейнеров, журнал импорта и проверки готовности помогают отделить сбой запуска от ошибки самого запроса.</p>
 </section>
@@ -252,6 +261,8 @@ allow_sign_up = false</code></pre></figure>
 }</code></pre></figure>
 <p><code>A</code> связывает ответ со строкой редактора. В <code>values</code> лежат два столбца. В первом — время вычисления, во втором — число рядов. Статус 200 относится к выполнению запроса. Он ничего не говорит о кодах ответов приложения orders.</p>
 <p>Теперь запросим то же число напрямую. Откройте <a target="_blank" rel="noopener" href="http://127.0.0.1:9099/api/v1/query?query=count%28http_requests_total%7Bservice%3D%22orders%22%2Cenv%3D%22prod%22%7D%29&amp;time=1796992200">запрос count в API Prometheus</a>. Найдите <code>data → result → 0 → value</code>. В паре <code>[1796992200, "48"]</code> время указано в секундах, значение передано строкой. Оба запроса относятся к одному моменту.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.000 0.000 58.108 7.652" data-marks="38.243 2.435 52.568 4.870" data-order style="max-width:860px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-api.png" alt="В конце ответа найдите пару value. Первое число задаёт время, второе — количество рядов. Ожидаем 48."><figcaption>В конце ответа найдите пару value. Первое число задаёт время, второе — количество рядов. Ожидаем 48.</figcaption></figure>
+
 <p class="practice"><strong>На практике.</strong> Если коллега получил другое число по тому же запросу, сравните в инспекторе время вычисления и фильтры. Даже при одинаковом тексте запроса время может отличаться.</p>
 </section>
         <section class="part" id="s9">
@@ -260,8 +271,12 @@ allow_sign_up = false</code></pre></figure>
 <p>Число 48 говорит, сколько рядов мы нашли. Сколько раз сервис вернул ошибку, мы пока не знаем. Оставим только ответы с кодом 500 и посмотрим, как часто они появлялись на каждом маршруте.</p>
 
 <ol class="steps">
-<li>Закройте инспектор крестиком справа. В строке A замените весь запрос на выражение ниже.</li>
-<li>Проверьте период. Нам нужны 12:00–12:30 UTC за 11 декабря 2026 года.</li>
+<li>Закройте инспектор крестиком справа. В строке A замените весь запрос на выражение ниже.
+<figure class="shot-fig" data-size="1480 1150" data-crop="32.703 22.261 100.000 76.000" data-marks="97.162 65.739 99.865 68.870,43.378 28.870 77.432 32.348" data-order style="max-width:996px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-close.png" alt="Сначала закройте инспектор крестиком справа. Вверху в строке A выделите старый count и замените его целиком."><figcaption>Сначала закройте инспектор крестиком справа. Вверху в строке A выделите старый count и замените его целиком.</figcaption></figure>
+</li>
+<li>Проверьте период. Нам нужны 12:00–12:30 UTC за 11 декабря 2026 года.
+<figure class="shot-fig" data-size="1480 1150" data-crop="55.946 10.957 75.000 31.826" data-marks="57.432 15.652 72.432 19.304,57.432 21.391 72.432 25.043,62.297 26.261 72.838 29.913" data-order style="max-width:325px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-half.png" alt="Обе даты — 11 декабря. Сверьте начало и конец получасового интервала и примените его."><figcaption>Обе даты — 11 декабря. Сверьте начало и конец получасового интервала и примените его.</figcaption></figure>
+</li>
 <li>В <strong>Options → Type</strong> смените <strong>Instant</strong> на <strong>Range</strong>. Теперь нам нужна история за весь период. Оставьте <strong>Min step → 15s</strong> и <strong>Format → Time series</strong>.</li>
 </ol><p>На стенде фактический шаг составил 15 секунд. За полчаса получается 120 интервалов и 121 точка, если учесть начало и конец периода. На более длинном промежутке Grafana может выбрать шаг крупнее.</p>
 <p>Разберём одну точку. Для 12:12 функция <code>rate</code> берёт измерения за предыдущую минуту. Для следующей точки, в 12:12:15, она снова берёт минуту, сдвинув её на 15 секунд. Так <code>[1m]</code> задаёт длину окна расчёта, а шаг — расстояние между расчётами. Затем <code>sum by (route)</code> складывает скорости всех копий сервиса для каждого маршрута.</p>
@@ -385,8 +400,12 @@ allow_sign_up = false</code></pre></figure>
 
           <h3>Запрос выполнился и вернул пустой результат</h3>
           <p>Второй случай проверим в Explore. Подключение работает, но за выбранное время в архиве нет измерений.</p><ol class="steps">
-<li>Верните <a href="#s7">запрос с count из §7</a> и выберите <strong>Instant</strong>.</li>
-<li>В календаре установите <strong>From</strong> <code>2026-12-11 13:00:00</code> и <strong>To</strong> <code>2026-12-11 13:30:00</code> по UTC. Нажмите <strong>Apply time range</strong>, затем <strong>Run query</strong>.</li>
+<li>Верните <a href="#s7">запрос с count из §7</a> и выберите <strong>Instant</strong>.
+<figure class="shot-fig" data-size="1480 1150" data-crop="40.541 25.391 79.865 44.000" data-marks="43.514 28.870 77.027 32.522,69.595 37.217 75.541 40.870" style="max-width:582px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-count.png" alt="В строке A снова должен быть count без фильтра по коду ответа. Под запросом выберите Instant."><figcaption>В строке A снова должен быть count без фильтра по коду ответа. Под запросом выберите Instant.</figcaption></figure>
+</li>
+<li>В календаре установите <strong>From</strong> <code>2026-12-11 13:00:00</code> и <strong>To</strong> <code>2026-12-11 13:30:00</code> по UTC. Нажмите <strong>Apply time range</strong>, затем <strong>Run query</strong>.
+<figure class="shot-fig" data-size="1480 1150" data-crop="79.730 4.696 100.000 13.043" data-marks="94.054 7.652 96.892 11.304" data-order style="max-width:325px;margin:1.2em auto"><img loading="lazy" src="assets/5-1-walk-empty.png" alt="После смены периода нажмите синюю кнопку с круговыми стрелками. Это Run query."><figcaption>После смены периода нажмите синюю кнопку с круговыми стрелками. Это Run query.</figcaption></figure>
+</li>
 <li>Под запросом найдите <strong>No data</strong>. Откройте календарь ещё раз и сравните обе границы со снимком.</li>
 </ol>
           
