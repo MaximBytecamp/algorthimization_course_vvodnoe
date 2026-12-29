@@ -30,6 +30,7 @@ tags:
 - [observability/lekcii/5-7-grafana-transformations.html](../../../observability/lekcii/5-7-grafana-transformations.html)
 - [observability/lekcii/5-8-grafana-expressions.html](../../../observability/lekcii/5-8-grafana-expressions.html)
 - [observability/lekcii/5-9-grafana-incident.html](../../../observability/lekcii/5-9-grafana-incident.html)
+- [observability/lekcii/5-10-grafana-provisioning.html](../../../observability/lekcii/5-10-grafana-provisioning.html)
 - [observability/lekcii/PLAN.md](../../../observability/lekcii/PLAN.md)
 - [observability/lekcii/1-1-posle-razvertyvaniya.html](../../../observability/lekcii/1-1-posle-razvertyvaniya.html)
 - [observability/lekcii/1-2-monitoring.html](../../../observability/lekcii/1-2-monitoring.html)

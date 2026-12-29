@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.10 Дашборды как код: provisioning и JSON · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-510 .eyebrow a { color: inherit; }
+    .chapter-510 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-510 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-510 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-510 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-510 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-510 #s6 .more { margin-block: 12px; }
+    .chapter-510 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-510 .gl { display: block; padding: 10px 14px; }
+    .chapter-510 .gl dt { font-weight: 700; }
+    .chapter-510 .gl dd { margin: 3px 0 0; }
+
+.chapter-510 h1,.chapter-510 .part h2,.chapter-510 .part p{overflow-wrap:anywhere}
+.chapter-510 .code pre,.chapter-510 .code pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+#check510 {padding:16px;border:1px solid var(--rule);margin:18px 0}
+#check510 input{display:block;max-width:100%;margin:12px 0}
+#check510 output{display:block;font-weight:600;overflow-wrap:anywhere}
+</style>
+<link rel="stylesheet" href="grafana.css">
+</head>
+<body class="chapter-510">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.10</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.10</span>
+          <h1>Дашборды как код: provisioning и JSON</h1>
+          <p class="lead">Сменщик открыл график «Ошибки» и видит две линии. Как понять, какой маршрут дал всплеск? Добавим к графику подписи, проверим изменения в файле и вернём прежний вид, если он понадобится.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab · отдельный стенд</dd></div>
+          <div><dt>Учебные данные</dt><dd>Счётчики запросов orders</dd></div>
+          <div><dt>Период</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции"><b>В этой лекции</b><ol>
+<li><a href="#s1"><span class="csec">§1</span>Кто создаёт дашборд</a></li>
+<li><a href="#s2"><span class="csec">§2</span>Запускаем отдельную Grafana</a></li>
+<li><a href="#s3"><span class="csec">§3</span>Проверяем, что появилось без импорта</a></li>
+<li><a href="#s4"><span class="csec">§4</span>Как связаны файлы стенда</a></li>
+<li><a href="#s5"><span class="csec">§5</span>Скачиваем исходную версию</a></li>
+<li><a href="#s6"><span class="csec">§6</span>Меняем название и включаем легенду</a></li>
+<li><a href="#s7"><span class="csec">§7</span>Получаем файл с правками</a></li>
+<li><a href="#s8"><span class="csec">§8</span>Сравниваем версии до замены</a></li>
+<li><a href="#s9"><span class="csec">§9</span>Применяем файл и сверяем числа</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Откатываем изменение и возвращаем легенду</a></li>
+<li><a href="#s11"><span class="csec">§11</span>Самопроверка</a></li>
+<li><a href="#s12"><span class="csec">§12</span>Словарь и документация</a></li>
+</ol></nav>
+<section class="part" id="s1">
+<h2><span class="sec">§1</span>Кто создаёт дашборд</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> В лекции 5.9 мы собирали дашборд вручную. Представьте, что второй команде нужен точно такой же график на другом стенде. Как перенести запрос, период и подписи за один раз?</p>
+<p>Grafana умеет записать устройство дашборда в текстовый файл <strong>JSON</strong>. В нём есть настройки панелей и запросы. Числа для графика Grafana каждый раз запрашивает у Prometheus. В архиве этой лекции история запросов лежит отдельно от JSON.</p>
+<p>При разовом импорте человек выбирает файл вручную. Используем <strong>provisioning</strong> — автоматическую загрузку из папки. При запуске Grafana создаст дашборд, а после замены файла обновит его. Этот подход называют «дашборды как код». Файл можно хранить в Git, сравнивать версии и возвращать предыдущую.</p>
+<p>Начнём с упрощённого графика из расследования. Для работы нужны Docker Desktop с Docker Compose и браузер. Проходить 5.9 заранее не обязательно. К концу занятия вы сможете показать, что оформление изменилось, а запрос и значения остались прежними.</p>
+<p class="practice"><strong>На практике.</strong> Если восстановить только JSON, график может оказаться пустым. Для переноса нужны ещё доступ к данным и правильная ссылка на источник.</p>
+</section>
+<section class="part" id="s2">
+<h2><span class="sec">§2</span>Запускаем отдельную Grafana</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Оставим дашборды прошлых занятий в их собственном хранилище. Здесь можно спокойно тренироваться в замене файлов.</p>
+<p>1. Запустите Docker Desktop. Если работает стенд 5.1, откройте терминал в его папке и выполните <code>docker compose stop</code>. Оба стенда занимают порты 3011 и 9099. Остановка сохранит созданные дашборды.</p>
+<p>2. <a href="assets/5-10-stand.zip" download>Скачайте архив стенда 5.10</a> и распакуйте в новую папку. В Windows щёлкните архив правой кнопкой и выберите «Извлечь всё», на macOS дважды щёлкните по архиву. Откройте папку, где виден <code>compose.yaml</code>. Именно её дальше будем называть папкой стенда.</p>
+<p>3. В Windows откройте эту папку в Проводнике, в адресной строке введите <code>powershell</code> и нажмите Enter. На Mac откройте Терминал, наберите <code>cd</code>, поставьте пробел, перетащите папку из Finder в окно и нажмите Enter. Выполните по очереди две команды.</p>
+<figure class="code"><figcaption>Первая команда запускает стенд, вторая перечисляет работающие службы.</figcaption><pre><code>docker compose up -d
+docker compose ps --services</code></pre></figure>
+<p>Дождитесь строк <code>grafana</code> и <code>prometheus</code>. Вспомогательные службы <code>unpack</code> и <code>import</code> заканчивают работу после подготовки данных. Если видите <code>no configuration file provided</code>, проверьте командой <code>ls</code>, есть ли в этой папке <code>compose.yaml</code>.</p>
+<p>4. Через несколько секунд откройте <a href="http://127.0.0.1:3011" target="_blank" rel="noopener">локальную Grafana</a>. При первом входе впишите <code>admin</code> в оба поля и нажмите <strong>Log in</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="32.432 36.522 67.568 69.391" data-marks="36.486 48.174 63.649 57.913,36.622 58.261 63.378 62.087" style="max-width:520px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-login.png" alt="Верхнее поле — имя пользователя, нижнее — пароль. Под ними кнопка входа."><figcaption>Верхнее поле — имя пользователя, нижнее — пароль. Под ними кнопка входа.</figcaption></figure>
+<p>5. На учебном стенде, доступном только с вашего компьютера, нажмите <strong>Skip</strong> под синей кнопкой. Если пароль уже меняли, используйте свой.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="33.108 34.609 66.892 72.522" data-marks="37.432 66.609 41.351 70.261" style="max-width:500px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-skip.png" alt="Skip пропускает смену пароля. На общем сервере задайте собственный пароль."><figcaption>Skip пропускает смену пароля. На общем сервере задайте собственный пароль.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> У стенда своё имя проекта orders510. Когда вернётесь к прошлым занятиям, запустите прежний проект из его папки.</p>
+</section>
+<section class="part" id="s3">
+<h2><span class="sec">§3</span>Проверяем, что появилось без импорта</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Зафиксируем начальный вид. По нему потом легко отличить обновлённый дашборд от старого.</p>
+<p>1. В меню слева нажмите <strong>Dashboards</strong>. Если меню свёрнуто, нажмите значок рядом с логотипом Grafana в левом верхнем углу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 0.0 41.892 21.739" data-marks="17.568 0.174 20.135 3.304,0.405 12.174 14.324 15.652" style="max-width:620px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-home.png" alt="В левой колонке Dashboards находится под Starred."><figcaption>В левой колонке Dashboards находится под Starred.</figcaption></figure>
+<p>2. В списке под строкой поиска нажмите на название папки <strong>Orders</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 4.522 66.216 29.565" data-marks="26.622 22.783 33.784 26.783" style="max-width:680px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-list.png" alt="В списке уже есть папка Orders. Создавать её через New не нужно."><figcaption>В списке уже есть папка Orders. Создавать её через New не нужно.</figcaption></figure>
+<p>3. Внутри папки нажмите <strong>Сбой orders</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 4.0 66.216 34.435" data-marks="21.757 5.391 30.811 9.913,26.757 28.0 37.297 32.174" style="max-width:680px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-folder.png" alt="Сверху название папки, внизу — единственный дашборд."><figcaption>Сверху название папки, внизу — единственный дашборд.</figcaption></figure>
+<p>4. Сверьте период справа вверху, заголовок «Ошибки» и нижний край графика. Под временем пока нет таблицы с названиями маршрутов. Такую таблицу называют легендой.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 6.957 99.865 55.652" data-marks="55.27 7.826 84.459 11.826,21.351 12.174 27.297 16.0,48.784 19.304 59.459 44.0,21.486 48.696 98.514 53.739" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-first.png" alt="11 декабря 2026 года, 12:00–12:30 UTC. Зелёная линия поднимается выше 10 req/s. По цвету ещё нельзя назвать маршрут."><figcaption>11 декабря 2026 года, 12:00–12:30 UTC. Зелёная линия поднимается выше 10 req/s. По цвету ещё нельзя назвать маршрут.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> При передаче смены важна подпись с единицами измерения. По одному слову «Ошибки» нельзя понять, считаем мы ответы за секунду, за полчаса или в процентах.</p>
+</section>
+<section class="part" id="s4">
+<h2><span class="sec">§4</span>Как связаны файлы стенда</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Разберём, где менять заголовок и что оставлять в покое. У каждого из трёх файлов своя задача.</p>
+<figure class="code"><figcaption>Файлы, которые понадобятся в работе. Остальные оставьте на месте.</figcaption><pre><code>Папка стенда
+├─ compose.yaml             запуск контейнеров
+├─ sources/lab.yaml         подключение Prometheus
+├─ providers/orders.yaml    где искать дашборды
+├─ dashboards/orders.json   рабочая версия
+└─ backup/original.json     копия для отката</code></pre></figure>
+<p>В папке стенда откройте <code>providers/orders.yaml</code> через «Открыть с помощью» в Блокноте или текстовом редакторе. YAML — формат настроек, в котором отступы показывают вложенность. Пока ничего не меняйте.</p>
+<figure class="code"><figcaption>Правило, по которому Grafana находит дашборды</figcaption><pre><code>apiVersion: 1
+providers:
+  - name: orders
+    type: file
+    folder: Orders
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 15
+    options:
+      path: /etc/grafana/orders</code></pre></figure>
+<p>В <code>folder</code> указано имя папки на экране. В <code>path</code> — путь внутри контейнера. В <code>compose.yaml</code> строка <code>./dashboards:/etc/grafana/orders:ro</code> связывает его с папкой <code>dashboards</code> на компьютере. Суффикс <code>ro</code> даёт контейнеру доступ только для чтения.</p>
+<p>Раз в 15 секунд Grafana проверяет файлы. <code>allowUiUpdates: false</code> запрещает сохранять правки прямо из интерфейса. <code>disableDeletion: true</code> сохраняет дашборд в базе, даже если исходный файл исчезнет. Для отката заменим содержимое файла.</p>
+<p>Откройте <code>dashboards/orders.json</code>. Найдите через Ctrl+F или ⌘F строку <code>orders-510</code>. Это постоянный идентификатор дашборда, или UID. Затем найдите <code>orders-lab</code>. Так панель и запрос ссылаются на источник, описанный в <code>sources/lab.yaml</code>.</p>
+<figure class="code"><figcaption>В начале JSON — идентификатор и название всего дашборда. Это фрагмент, вставлять его не нужно.</figcaption><pre><code>"uid": "orders-510",
+"title": "Сбой orders"</code></pre></figure>
+<p>Внутри списка <code>panels</code> есть второе поле <code>title</code> со значением «Ошибки». Изменим его и <code>showLegend</code>. Слово <code>false</code> означает «выключено», <code>true</code> — «включено».</p>
+<p class="practice"><strong>На практике.</strong> Знакомый заголовок не гарантирует, что это тот же дашборд. При обновлении сверяйте UID. Для новой независимой копии понадобится другой UID.</p>
+</section>
+<section class="part" id="s5">
+<h2><span class="sec">§5</span>Скачиваем исходную версию</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сохраним то, что Grafana показывает сейчас. После правки сравним два файла, полученных одним способом. В них Grafana уже добавила стандартные настройки, которых нет в коротком исходнике.</p>
+<p>1. Вверху справа нажмите <strong>Export</strong> между Edit и Share. В выпавшем меню выберите <strong>Export as JSON</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="65.676 0.0 100.0 16.696" data-marks="88.649 3.478 94.324 6.957,82.703 6.957 94.324 10.783" style="max-width:508px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-export.png" alt="Первая рамка отмечает меню экспорта, вторая — команду для выгрузки JSON."><figcaption>Первая рамка отмечает меню экспорта, вторая — команду для выгрузки JSON.</figcaption></figure>
+<p>2. В окне <strong>Export dashboard</strong> оставьте переключатель <strong>Export the dashboard to use in another instance</strong> выключенным. Мы вернём файл в ту же Grafana.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 100.0 20.696" data-marks="50.676 9.043 74.459 12.696" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-json.png" alt="Серый переключатель сохраняет привязку к источнику orders-lab."><figcaption>Серый переключатель сохраняет привязку к источнику orders-lab.</figcaption></figure>
+<details class="more" id="controls-10"><summary>Что изменится, если включить экспорт для другой Grafana?</summary>
+<p>Включите переключатель над текстом. В начале файла появится список <code>__inputs</code>. При ручном импорте на другой сервер Grafana сможет предложить выбрать источник вместо исходного. При загрузке из папки такого диалога нет.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 100.0 30.957" data-marks="50.676 9.391 74.054 12.696,55.0 15.304 74.459 27.826" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-external.png" alt="Переключатель синий. В списке входных параметров видны DS_PROMETHEUS и Prometheus Lab."><figcaption>Переключатель синий. В списке входных параметров видны DS_PROMETHEUS и Prometheus Lab.</figcaption></figure>
+<p>Нажмите переключатель ещё раз. До скачивания убедитесь, что он серый, а в начале файла вместо списка входных параметров видны настройки аннотаций.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 4.348 100.0 25.913" data-marks="50.676 9.217 73.919 12.696,55.0 15.13 67.162 18.087" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-json.png" alt="Для этого стенда верните обычный экспорт."><figcaption>Для этого стенда верните обычный экспорт.</figcaption></figure>
+</details>
+<p>3. Нажмите <strong>Download file</strong> внизу окна. В загрузках браузера откройте папку скачанного файла и переименуйте его в <code>before.json</code>. Если система скрывает расширение, введите только <code>before</code>. Оставьте файл в загрузках. Вернитесь в Grafana и нажмите <strong>Cancel</strong>, если окно осталось открытым.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 75.304 89.865 88.87" data-marks="50.676 82.783 61.622 86.957,73.649 82.783 80.135 86.957" style="max-width:590px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-json.png" alt="Download file сохраняет файл на компьютере. Cancel закрывает окно экспорта."><figcaption>Download file сохраняет файл на компьютере. Cancel закрывает окно экспорта.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> В рабочем проекте сравнивайте версии в одном формате. Так легче увидеть две нужные правки среди десятков параметров оформления.</p>
+</section>
+<section class="part" id="s6">
+<h2><span class="sec">§6</span>Меняем название и включаем легенду</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Подпишем единицу измерения и выведем названия маршрутов вместе с максимумом. Запрос к Prometheus оставим прежним.</p>
+<p>1. Наведите курсор на заголовок «Ошибки». У правого края этой же панели появится кнопка <strong>⋮</strong>. Нажмите её и выберите <strong>Edit</strong> рядом с карандашом в открывшемся меню.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 11.13 99.865 26.261" data-marks="21.351 12.522 27.297 15.826,96.892 12.348 99.324 16.0,85.541 18.957 97.432 22.435" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-menu.png" alt="Кнопка меню находится на одной высоте с названием «Ошибки». Выберите Edit под View."><figcaption>Кнопка меню находится на одной высоте с названием «Ошибки». Выберите Edit под View.</figcaption></figure>
+<p>2. В правой колонке редактора найдите <strong>Panel options</strong>. В поле <strong>Title</strong> выделите слово «Ошибки» и введите <strong>HTTP 500 в секунду по маршрутам</strong>. Щёлкните рядом с полем.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="76.351 7.304 100.0 29.739" data-marks="78.108 15.13 91.216 18.609,78.378 20.174 99.459 24.348" style="max-width:350px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-panel.png" alt="В поле Title пока стоит прежнее название панели."><figcaption>В поле Title пока стоит прежнее название панели.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 11.478 100.0 26.435" data-marks="21.351 12.174 40.676 15.826,78.243 20.174 99.459 24.174" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-rename.png" alt="Проверьте новое название в поле справа и над графиком слева."><figcaption>Проверьте новое название в поле справа и над графиком слева.</figcaption></figure>
+<p>3. Прокрутите правую колонку ниже раздела Tooltip. Раскройте <strong>Legend</strong>, если раздел свёрнут. Нажмите серый переключатель <strong>Visibility</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="75.946 79.13 100.0 100.0" data-marks="78.108 85.913 87.568 89.565,78.108 89.739 85.676 94.609" style="max-width:356px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-off.png" alt="При выключенной Visibility названия маршрутов скрыты."><figcaption>При выключенной Visibility названия маршрутов скрыты.</figcaption></figure>
+<p>4. Оставьте <strong>Mode</strong> в положении <strong>Table</strong>. Под графиком должны появиться три строки. Если выключить Visibility, таблица исчезнет, а линии сохранятся. Для следующего шага снова включите Visibility.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="76.081 83.652 100.0 100.0" data-marks="78.243 89.565 85.27 94.261,82.568 95.826 88.649 99.652" style="max-width:354px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-on.png" alt="Синий переключатель показывает легенду. Table выводит значения по столбцам."><figcaption>Синий переключатель показывает легенду. Table выводит значения по столбцам.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 41.043 77.162 57.391" data-marks="21.892 46.609 28.649 54.957,65.405 46.609 76.351 54.957" style="max-width:836px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-on.png" alt="Слева три маршрута, справа максимум за период и последнее непустое значение."><figcaption>Слева три маршрута, справа максимум за период и последнее непустое значение.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Две линии могут совпадать. Теперь даже в таком случае видно, сколько рядов вернул запрос и чем различаются их максимумы.</p>
+</section>
+<section class="part" id="s7">
+<h2><span class="sec">§7</span>Получаем файл с правками</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Мы изменили предварительный просмотр. Проверим, как перенести правки в файл, которым управляет Grafana.</p>
+<p>1. Нажмите синюю кнопку <strong>Save dashboard</strong> в правом верхнем углу редактора.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="63.784 0.0 100.0 13.391" data-marks="89.73 3.478 99.595 7.13" style="max-width:536px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-on.png" alt="Нажмите основную часть кнопки Save dashboard."><figcaption>Нажмите основную часть кнопки Save dashboard.</figcaption></figure>
+<p>2. Появится окно <strong>Provisioned dashboard</strong>. В нём Grafana объясняет, почему нельзя записать изменения через интерфейс. Строка <strong>File path</strong> указывает на <code>orders.json</code>. Это ожидаемый результат настройки <code>allowUiUpdates: false</code>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 100.0 26.261" data-marks="50.541 0.696 70.135 4.696,50.676 10.957 98.649 17.739,50.676 20.348 62.703 24.174" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-ready.png" alt="Grafana показывает имя файла, из которого получила дашборд."><figcaption>Grafana показывает имя файла, из которого получила дашборд.</figcaption></figure>
+<p>3. Внизу нажмите <strong>Save JSON to file</strong>. Откройте папку загрузок и переименуйте новый файл в <code>update.json</code>. Проверьте, что теперь есть два разных файла — before.json и update.json. Оставьте окно Grafana открытым до проверки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 89.391 100.0 100.0" data-marks="72.973 95.13 84.189 99.304" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-ready.png" alt="Кнопка справа от Copy JSON to clipboard скачивает текущую версию с правками."><figcaption>Кнопка справа от Copy JSON to clipboard скачивает текущую версию с правками.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если разрешить <code>allowUiUpdates: true</code>, Grafana сможет сохранить правки в своей базе. Файл на компьютере останется прежним. При следующем изменении файла Grafana может перезаписать ручные правки.</p>
+</section>
+<section class="part" id="s8">
+<h2><span class="sec">§8</span>Сравниваем версии до замены</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Убедимся, что скачали правильные файлы и не изменили источник данных, период или формулу.</p>
+<p>Сначала выберите <code>before.json</code> в первом поле, затем <code>update.json</code> во втором. Проверка выполняется внутри браузера. Файлы остаются на вашем компьютере. Используйте только файлы учебного стенда.</p>
+<div id="check510"><label>1. Исходный экспорт<input type="file" accept=".json" /></label><label>2. Файл с правками<input type="file" accept=".json" /></label><output aria-live="polite">Выберите оба файла.</output></div>
+<script>
+(()=>{
+const box=document.querySelector('#check510'),out=box.querySelector('output'),inputs=[...box.querySelectorAll('input')];
+let seq=0;
+box.onchange=async()=>{
+ const ticket=++seq,files=inputs.map(i=>i.files[0]);
+ if(files.some(f=>!f)){out.textContent='Выберите оба файла.';return}
+ if(files.some(f=>f.size>500000)){out.textContent='Для этого упражнения нужен небольшой JSON из Grafana.';return}
+ try{
+ const [a,b]=await Promise.all(files.map(async f=>JSON.parse(await f.text())));
+ if(ticket!==seq)return;
+ const msg=t=>out.textContent=t;
+ if([a,b].some(d=>d?.uid!=='orders-510'||d.panels?.length!==1||d.panels[0].datasource?.uid!=='orders-lab'))return msg('Проверьте дашборд и источник. Отключите экспорт для другой Grafana в §5.');
+ const x=a.panels[0],y=b.panels[0];
+ if(x.targets?.[0]?.expr!=="sum by (route) (rate(http_requests_total{service=\"orders\",env=\"prod\",status=\"500\"}[1m]))")return msg('В исходном файле уже изменён запрос. Восстановите original.json по §10.');
+ if(x.title!=='Ошибки'||x.options?.legend?.showLegend!==false)return msg('В первом поле нужен исходный экспорт с выключенной легендой.');
+ if(x.targets?.[0]?.expr!==y.targets?.[0]?.expr)return msg('Изменился запрос. Верните исходную формулу и повторите выгрузку.');
+ if(y.title!=='HTTP 500 в секунду по маршрутам')return msg('Во втором файле прежнее или неверное название. Проверьте Title в §6 и скачайте результат через Save JSON to file.');
+ if(y.options?.legend?.showLegend!==true)return msg('Легенда скрыта. Включите Visibility и снова скачайте JSON.');
+ const diff=[];
+ function walk(l,r,k){
+ if(l===r)return;
+ if(l&&r&&typeof l==='object'&&typeof r==='object'){for(const key of new Set([...Object.keys(l),...Object.keys(r)]))walk(l[key],r[key],k?k+'.'+key:key)}
+ else diff.push(k)
+ }
+ walk(a,b,'');
+ const extra=diff.filter(k=>!['panels.0.title','panels.0.options.legend.showLegend'].includes(k));
+ msg(extra.length?'Есть другие отличия. Проверьте поля '+extra.slice(0,5).join(', ')+'. Повторите шаги с исходной версией.':'Изменились только название панели и видимость легенды. Запрос, источник и период совпадают. Можно заменять файл.');
+ }catch{if(ticket===seq)out.textContent='Не удалось разобрать файл. Скачайте JSON заново без ручных правок.'}
+};
+})();
+</script>
+<figure class="code"><figcaption>Ожидаемая разница. Минус показывает старую строку, плюс — новую. Эти знаки не входят в JSON.</figcaption><pre><code>- "title": "Ошибки"
++ "title": "HTTP 500 в секунду по маршрутам"
+
+- "showLegend": false
++ "showLegend": true</code></pre></figure>
+<p>Если проверка нашла другие изменения, не заменяйте файл. Выйдите из редактора по инструкции ниже и повторите экспорт с §5. Сравнивайте именно два скачанных файла. В исходнике из архива меньше служебных полей.</p>
+<p class="practice"><strong>На практике.</strong> Такую проверку проводят перед добавлением файла в Git. Изменение запроса способно поменять смысл графика даже при прежнем заголовке.</p>
+</section>
+<section class="part" id="s9">
+<h2><span class="sec">§9</span>Применяем файл и сверяем числа</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сначала закроем предварительный просмотр. Тогда мы точно увидим, что новый вид пришёл из файла.</p>
+<p>1. В окне <strong>Provisioned dashboard</strong> нажмите <strong>Cancel</strong>. Затем в верхней строке редактора нажмите <strong>Discard panel changes</strong>. Эта команда сбрасывает правки на экране. Уже скачанный update.json остаётся на диске.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 89.739 89.865 100.0" data-marks="50.676 94.957 57.162 99.478" style="max-width:590px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-ready.png" alt="Cancel возвращает в редактор панели."><figcaption>Cancel возвращает в редактор панели.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="65.541 0.0 100.0 13.913" data-marks="78.649 3.478 89.865 7.13" style="max-width:510px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-on.png" alt="Discard panel changes находится между Back to dashboard и Save dashboard."><figcaption>Discard panel changes находится между Back to dashboard и Save dashboard.</figcaption></figure>
+<p>2. Вверху нажмите <strong>Exit edit</strong>. Если появится вопрос <strong>Discard changes to dashboard?</strong>, подтвердите кнопкой <strong>Discard</strong>. Проверьте, что вернулось название «Ошибки».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="64.865 0.0 100.0 14.435" data-marks="84.595 3.304 90.0 7.13" style="max-width:520px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-discard.png" alt="Exit edit завершает редактирование дашборда."><figcaption>Exit edit завершает редактирование дашборда.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="31.757 8.174 68.378 30.957" data-marks="59.054 22.261 65.676 26.609" style="max-width:542px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-exit.png" alt="Discard закрывает несохранённый черновик."><figcaption>Discard закрывает несохранённый черновик.</figcaption></figure>
+<p>3. Скопируйте проверенный <code>update.json</code> из загрузок в папку стенда рядом с <code>compose.yaml</code>. В том же терминале выполните <code>ls</code>. Когда увидите оба имени, выполните команду для своей системы. Она заменит только учебный <code>dashboards/orders.json</code>. Резервная копия уже лежит в <code>backup</code>.</p>
+<figure class="code"><figcaption>Windows · PowerShell</figcaption><pre><code>Copy-Item -Path ./update.json -Destination ./dashboards/orders.json -Force</code></pre></figure>
+<figure class="code"><figcaption>macOS или Linux · терминал</figcaption><pre><code>cp update.json dashboards/orders.json</code></pre></figure>
+<p>4. Подождите 20–30 секунд и перезагрузите страницу браузера сочетанием Ctrl+R или ⌘R. Кнопка Refresh в Grafana запускает запросы к данным. Нам нужно заново открыть сам дашборд.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 6.957 99.865 54.783" data-marks="21.486 12.348 40.946 16.0,21.757 42.609 29.054 51.304,87.703 42.609 98.784 51.304" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-after.png" alt="Появились новое название и три строки легенды. В Max у /create видно 10,4 req/s, в Last * — 2,4 req/s."><figcaption>Появились новое название и три строки легенды. В Max у /create видно 10,4 req/s, в Last * — 2,4 req/s.</figcaption></figure>
+<p>5. Наведите курсор на плоскую вершину всплеска около 12:12. Сравните значения в подсказке. У <code>/health</code> и <code>/list</code> по 2,4 ответа HTTP 500 в секунду, поэтому их линии совпадают. У <code>/create</code> в это время 10,4. Сумма трёх значений даёт 15,2 — столько мы видели на общем графике в 5.9.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="44.459 14.435 75.27 40.696" data-marks="51.757 18.261 56.216 21.565,54.324 20.696 67.297 31.478" style="max-width:456px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-tooltip.png" alt="На вершине всплеска подсказка показывает все три маршрута. Два нижних значения одинаковы."><figcaption>На вершине всплеска подсказка показывает все три маршрута. Два нижних значения одинаковы.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Сверяйте и внешний вид, и контрольные числа. Пик относится к созданию заказа. Сам график не объясняет причину сбоя.</p>
+</section>
+<section class="part" id="s10">
+<h2><span class="sec">§10</span>Откатываем изменение и возвращаем легенду</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Потренируемся отменять неудачную правку без удаления дашборда. Для этого в архиве есть исходный файл.</p>
+<p>1. Выполните одну из команд ниже в папке стенда. Подождите 20–30 секунд и перезагрузите страницу браузера.</p>
+<figure class="code"><figcaption>Windows · PowerShell</figcaption><pre><code>Copy-Item -Path ./backup/original.json -Destination ./dashboards/orders.json -Force</code></pre></figure>
+<figure class="code"><figcaption>macOS или Linux · терминал</figcaption><pre><code>cp backup/original.json dashboards/orders.json</code></pre></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 7.13 99.865 54.261" data-marks="21.216 12.174 27.703 16.0,21.351 48.348 98.649 53.565" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-rollback.png" alt="После отката снова видно «Ошибки», под графиком нет легенды. Всплеск остался."><figcaption>После отката снова видно «Ошибки», под графиком нет легенды. Всплеск остался.</figcaption></figure>
+<p>2. Снова выполните команду из §9 для <code>update.json</code>. Через 20–30 секунд перезагрузите страницу. Оставьте легенду включённой.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 38.957 99.865 53.565" data-marks="21.757 42.435 30.0 51.13,87.703 42.435 98.784 51.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-10-after.png" alt="Признак успешного возврата — три строки и максимум 10,4 у /create."><figcaption>Признак успешного возврата — три строки и максимум 10,4 у /create.</figcaption></figure>
+<details class="more"><summary>Файл заменён, но график прежний или показывает No data</summary>
+<p>Выполните первую команду и найдите в выводе <code>showLegend</code>. Если там <code>false</code>, проверьте, какой файл вы скопировали. Если там <code>true</code>, перезагрузите страницу и проверьте журнал второй командой.</p>
+<figure class="code"><figcaption>Содержимое файла внутри контейнера и последние сообщения Grafana</figcaption><pre><code>docker compose exec -T grafana cat /etc/grafana/orders/orders.json
+docker compose logs --tail 60 grafana</code></pre></figure>
+<p>При ошибке чтения JSON восстановите original.json по инструкции выше. При <strong>No data</strong> сверьте дату 11 декабря 2026 года, время 12:00–12:30 UTC и убедитесь, что <code>docker compose ps --services</code> показывает prometheus. Если Grafana не находит источник, проверьте <code>orders-lab</code> и выключите экспорт для другой Grafana.</p>
+</details>
+<p>3. Когда закончите, выполните <code>docker compose stop</code> из папки 5.10. Для продолжения из этой же папки выполните <code>docker compose up -d</code>. Чтобы вернуться к стенду 5.1, сначала остановите 5.10 и выполните <code>docker compose up -d</code> в папке 5.1.</p>
+<p class="practice"><strong>На практике.</strong> В команде вместо backup обычно берут проверенную версию из Git. Возврат файла сохраняет привычный адрес дашборда, если UID остался прежним.</p>
+</section>
+<section class="part" id="s11">
+<h2><span class="sec">§11</span>Самопроверка</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Проверьте, сможете ли вы объяснить коллеге, почему изменения нужно внести именно в файл.</p>
+<details class="more"><summary>Достаточно ли удалить orders.json, чтобы отменить изменение?</summary><p>В этом стенде резервная копия лежит в backup. Чтобы откатить изменение, скопируйте её на место dashboards/orders.json. При disableDeletion: true удаление рабочего файла оставит последнюю версию в Grafana.</p></details>
+<details class="more"><summary>Почему в таблице три маршрута, а на графике видно только две линии?</summary><p>У /list и /health одинаковые значения. Легенда показывает оба ряда. Выключение Visibility скрывает только подписи.</p></details>
+<details class="more"><summary>Что приложить к проверке правки?</summary><p>Сравнение двух экспортов с изменениями title и showLegend, прежний UID orders-510 и снимок трёх строк после перезагрузки. Проверьте Max у /create и последние значения всех маршрутов.</p></details>
+<details class="more"><summary>Что произойдёт при переносе одного JSON на пустой сервер?</summary><p>Понадобятся источник с подходящим UID и метрики за нужный период. История запросов и учётные данные не переносятся вместе с нашим графиком.</p></details>
+<p class="practice"><strong>На практике.</strong> Вы прошли весь цикл изменения дашборда. В следующей лекции разберём, кому можно дать доступ к папке Orders и кто сможет редактировать её содержимое.</p>
+</section>
+<section class="part" id="s12">
+<h2><span class="sec">§12</span>Словарь и документация</h2>
+<dl class="gl"><dt>JSON</dt><dd>Текстовая запись настроек дашборда, панелей и запросов.</dd><dt>Provisioning</dt><dd>Автоматическая загрузка конфигурации. В этой работе Grafana читает файлы с диска.</dd><dt>Provider</dt><dd>Правило, которое указывает Grafana папку с файлами и частоту проверки.</dd><dt>UID</dt><dd>Постоянный идентификатор объекта. У дашборда и у источника разные UID.</dd><dt>Откат</dt><dd>Возврат к предыдущей проверенной версии файла.</dd></dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/administration/provisioning/#dashboards">Grafana · загрузка дашбордов, обновление и удаление</a></li><li><a href="https://grafana.com/docs/grafana/latest/administration/provisioning/#data-sources">Grafana · настройка источников данных</a></li></ul>
+</section>
+<div class="pager"><a href="5-9-grafana-incident.html">← 5.9 Связи дашбордов и аннотации</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.11 Папки, права и организации →</span></div>
+        <div class="colophon"><span>Лекция 5.10 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="grafana.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
