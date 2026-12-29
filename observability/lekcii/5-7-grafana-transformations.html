@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.7 Преобразование данных в Grafana · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-57 .eyebrow a { color: inherit; }
+    .chapter-57 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-57 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-57 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-57 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-57 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-57 #s6 .more { margin-block: 12px; }
+    .chapter-57 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-57 .gl { display: block; padding: 10px 14px; }
+    .chapter-57 .gl dt { font-weight: 700; }
+    .chapter-57 .gl dd { margin: 3px 0 0; }
+
+.chapter-57 h1,.chapter-57 .part h2,.chapter-57 .part p{overflow-wrap:anywhere}
+.chapter-57 .code pre,.chapter-57 .code pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+#lab57{font:15px/1.5 Inter,sans-serif}
+#lab57 label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#lab57 select{font:inherit;padding:6px;max-width:100%;background:white;color:inherit}
+#lab57 output{display:block;margin:10px 0;font-weight:600}
+#lab57 tr.mismatch{background:#ffede7}
+#lab57 input{width:18px;height:18px}
+</style>
+<link rel="stylesheet" href="grafana.css">
+</head>
+<body class="chapter-57">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.7</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.7</span>
+          <h1>Преобразование данных</h1>
+          <p class="lead">В 12:12 сервис orders возвращал 15,2 ответа HTTP 500 в секунду. На какой маршрут пришлась основная часть ошибок? Соберём из двух ответов Prometheus одну таблицу и проверим, как изменился результат к 12:30.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>Счётчики запросов orders</dd></div>
+          <div><dt>Два среза</dt><dd>11 декабря 2026, 12:12 и 12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции"><b>В этой лекции</b><ol>
+<li><a href="#s1"><span class="csec">§1</span>Две таблицы об одном сервисе</a></li>
+<li><a href="#s2"><span class="csec">§2</span>Пустой дашборд и время проверки</a></li>
+<li><a href="#s3"><span class="csec">§3</span>Запрос A · нагрузка</a></li>
+<li><a href="#s4"><span class="csec">§4</span>Запрос B · ошибки HTTP 500</a></li>
+<li><a href="#s5"><span class="csec">§5</span>Join by field · как найти пару для строки</a></li>
+<li><a href="#s6"><span class="csec">§6</span>Organize fields · заголовки и единицы</a></li>
+<li><a href="#s7"><span class="csec">§7</span>Filter data by values · где ошибок больше пяти</a></li>
+<li><a href="#s8"><span class="csec">§8</span>Почему таблица стала пустой</a></li>
+<li><a href="#s9"><span class="csec">§9</span>Практика · проверьте соединение</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Глоссарий и документация</a></li>
+</ol></nav>
+<section class="part" id="s1">
+<h2><span class="sec">§1</span>Две таблицы об одном сервисе</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Чтобы выбрать маршрут для проверки, сопоставим число ошибок с нагрузкой на каждый путь.</p>
+<p>В <a href="5-6-grafana-red.html">лекции 5.6</a> мы выбирали один маршрут и смотрели на три графика. Теперь хочется увидеть все маршруты одновременно. Для каждого нужны два числа за одну и ту же минуту.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 11.826 76.757 30.087" data-marks="21.622 18.609 75.946 21.739" style="max-width:832px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-names.png" alt="К концу занятия соберём такую таблицу. На /create нагрузка составила 57,6 запроса в секунду, а скорость ошибок — 10,4 в секунду."><figcaption>К концу занятия соберём такую таблицу. На /create нагрузка составила 57,6 запроса в секунду, а скорость ошибок — 10,4 в секунду.</figcaption></figure>
+<p>Первый запрос, A, вернёт скорость всех запросов. Второй, B, посчитает только ответы HTTP 500. В обоих результатах есть поле <code>route</code> с путём запроса. По нему Grafana сможет найти пару для каждой строки.</p>
+<p><strong>Преобразование</strong> (transformation) — операция над данными, которые панель уже получила от источника. Например, можно соединить таблицы, скрыть столбцы или оставить строки по условию. Grafana выполняет операции сверху вниз. Результат каждой становится входом для следующей.</p>
+<div class="scheme"><table><caption>Как изменится таблица в 12:12</caption><thead><tr><th>Операция</th><th>Результат</th></tr></thead><tbody><tr><td>Запросы A и B</td><td>Две таблицы по три строки</td></tr><tr><td>Join by field</td><td>Три строки с обоими показателями</td></tr><tr><td>Organize fields by name</td><td>Три понятных заголовка</td></tr><tr><td>Filter data by values</td><td>Одна строка с более чем пятью ошибками в секунду</td></tr></tbody></table></div>
+<p class="practice"><strong>На практике.</strong> Если коллега откроет тот же запрос в Explore, он получит исходные данные. Настройки преобразований сохраняются в панели. Они не изменяют историю в Prometheus.</p>
+</section>
+<section class="part" id="s2">
+<h2><span class="sec">§2</span>Пустой дашборд и время проверки</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сравнивать маршруты можно только за один период. Поставим конец интервала на момент всплеска и создадим отдельный дашборд.</p>
+<p>Понадобятся стенд и источник <strong>Prometheus Lab</strong> из <a href="5-1-grafana-prometheus.html#s2">5.1</a>. Готовые панели и второй сервер Orders RED здесь не нужны. Если запускаете стенд впервые, пройдите §§2–7 лекции 5.1 до результата 48. Если останавливали Docker Compose, откройте терминал в папке с <code>compose.yaml</code> и выполните команду.</p>
+<figure class="code"><figcaption>Запуск стенда из 5.1</figcaption><pre><code>docker compose up -d</code></pre></figure>
+<p>Откройте <a href="http://127.0.0.1:3011/" target="_blank" rel="noopener">локальную Grafana</a>. Слева нажмите <strong>Dashboards</strong>. Справа вверху раскройте <strong>New</strong> и выберите <strong>New dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 4.348 100.0 18.609" data-marks="0.405 9.391 10.0 13.043,92.027 5.739 98.243 9.565,90.135 9.739 99.865 13.043" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-new.png" alt="Слева выберите раздел дашбордов, справа — команду создания нового."><figcaption>Слева выберите раздел дашбордов, справа — команду создания нового.</figcaption></figure>
+<p>В центре пустой страницы нажмите <strong>Add visualization</strong>. Откроется окно выбора источника.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="38.243 24.348 81.892 43.478" data-marks="52.297 34.261 67.973 39.13" style="max-width:646px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-blank.png" alt="Добавьте первую панель в пустой дашборд."><figcaption>Добавьте первую панель в пустой дашборд.</figcaption></figure>
+<p>Нажмите <strong>Prometheus Lab</strong>. Если окно не открылось, проверьте поле <strong>Data source</strong> над запросом A. При необходимости раскройте его и выберите источник из 5.1.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="10.0 8.696 50.541 27.304" data-marks="11.622 20.0 48.378 24.87" style="max-width:600px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-source.png" alt="Выберите подключение к серверу с учебными счётчиками."><figcaption>Выберите подключение к серверу с учебными счётчиками.</figcaption></figure>
+<p>Над областью графика нажмите на период рядом с часами. На новом дашборде там обычно указано <strong>Last 6 hours</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="37.703 5.913 76.757 13.217" data-marks="50.27 8.0 63.108 11.652" style="max-width:578px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-pick.png" alt="Календарь открывается по нажатию на текущий период."><figcaption>Календарь открывается по нажатию на текущий период.</figcaption></figure>
+<p>Проверьте часовой пояс <strong>UTC</strong>. Если он другой, смените его по <a href="5-1-grafana-prometheus.html#s6">инструкции из 5.1</a>. В поле <strong>From</strong> введите <code>2026-12-11 12:00:00</code>, в <strong>To</strong> — <code>2026-12-11 12:12:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="30.0 6.783 66.757 32.174" data-marks="30.811 16.0 45.946 19.478,30.811 21.739 45.946 25.391,35.811 26.609 46.351 30.261" style="max-width:544px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-time.png" alt="Проверьте обе даты. Время в поле To определит момент вычисления запросов."><figcaption>Проверьте обе даты. Время в поле To определит момент вычисления запросов.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если взять текущие шесть часов, в них может не оказаться учебных измерений. Чтобы повторить разбор инцидента, укажите дату, время и часовой пояс.</p>
+</section>
+<section class="part" id="s3">
+<h2><span class="sec">§3</span>Запрос A · нагрузка</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Получим по одной строке на маршрут. Так у каждой строки со скоростью запросов будет ровно одна пара в таблице ошибок.</p>
+<p>В правой колонке под заголовком <strong>Visualization</strong> нажмите кнопку <strong>Time series</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.297 7.304 100.0 19.478" data-marks="78.514 10.609 93.378 14.087" style="max-width:336px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-pick.png" alt="Нажмите на текущий тип панели над Panel options."><figcaption>Нажмите на текущий тип панели над Panel options.</figcaption></figure>
+<p>В списке нажмите <strong>Table</strong>. Справа снова появятся настройки панели.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.432 29.565 100.0 52.174" data-marks="78.243 45.391 99.459 50.609" style="max-width:334px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-viz.png" alt="Выберите строку Table со значком таблицы под Bar gauge."><figcaption>Выберите строку Table со значком таблицы под Bar gauge.</figcaption></figure>
+<p>Раскройте <strong>Panel options</strong> и в поле <strong>Title</strong> введите «Нагрузка и ошибки по маршрутам».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.568 8.522 100.0 25.913" data-marks="78.378 20.696 99.189 24.174" style="max-width:332px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-edit.png" alt="Проверьте имя панели. Название всего дашборда зададим при сохранении."><figcaption>Проверьте имя панели. Название всего дашборда зададим при сохранении.</figcaption></figure>
+<p>Под таблицей на вкладке <strong>Queries</strong> найдите строку A. Справа от Builder нажмите <strong>Code</strong>. Если уже видите поле Enter a PromQL query, вставляйте выражение сразу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 56.0 77.027 79.826" data-marks="21.216 56.522 30.946 60.696,22.162 66.957 27.838 70.261,71.892 70.261 75.811 73.565" style="max-width:836px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-edit.png" alt="Вкладка Queries содержит редакторы запросов. Переключатель Code находится справа в редакторе A."><figcaption>Вкладка Queries содержит редакторы запросов. Переключатель Code находится справа в редакторе A.</figcaption></figure>
+<figure class="code"><figcaption>A · все запросы в секунду</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod"}[1m]))</code></pre></figure>
+<p><a href="4-3-rate-irate-increase.html">rate</a> вычисляет среднюю скорость за последнюю минуту. <code>sum by (route)</code> складывает скорости всех экземпляров сервиса и всех кодов ответа отдельно для каждого пути.</p>
+<p>Под выражением нажмите <strong>Options</strong>. Раскройте <strong>Format</strong> и выберите <strong>Table</strong>. Здесь мы указываем, в каком виде источник передаст результат панели. Поэтому Table выбираем ещё раз.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="21.351 78.261 56.892 98.261" data-marks="23.108 78.435 30.0 81.739,43.243 83.478 51.892 86.957,43.378 90.261 51.622 93.739" style="max-width:526px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-format.png" alt="В раскрытом списке Format выберите Table между Time series и Heatmap."><figcaption>В раскрытом списке Format выберите Table между Time series и Heatmap.</figcaption></figure>
+<p>В группе <strong>Type</strong> выберите <strong>Instant</strong> и нажмите <strong>Run queries</strong> над выражением. Instant вычислит запрос один раз на правой границе периода. В режиме Range у каждого маршрута было бы много строк.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 66.087 76.757 88.696" data-marks="55.0 83.478 60.676 86.957,60.135 70.261 66.757 73.565" style="max-width:826px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-first.png" alt="Проверьте выбранный режим и запустите запрос A."><figcaption>Проверьте выбранный режим и запустите запрос A.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.174 76.757 29.739" data-marks="39.459 16.0 47.432 28.174,70.811 16.0 76.081 28.174" style="max-width:828px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-first.png" alt="В route три разных пути. Значения Value равны 57,6, 49,6 и 49,6 запроса в секунду."><figcaption>В route три разных пути. Значения Value равны 57,6, 49,6 и 49,6 запроса в секунду.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Сложите три скорости. Получится 156,8 запроса в секунду — столько же показывал график нагрузки для всех маршрутов в 5.6.</p>
+</section>
+<section class="part" id="s4">
+<h2><span class="sec">§4</span>Запрос B · ошибки HTTP 500</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сохраним нагрузку в A и добавим второй результат с такой же группировкой. Тогда можно сравнить обе скорости в одной строке.</p>
+<p>Под запросом A нажмите <strong>Add query</strong>. Появится редактор B. Если его не видно, прокрутите вниз область вкладки Queries.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 78.957 66.892 95.652" data-marks="21.081 89.043 29.865 92.696" style="max-width:688px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-first.png" alt="Нажмите Add query слева от Expression. Выражение в A оставьте без изменений."><figcaption>Нажмите Add query слева от Expression. Выражение в A оставьте без изменений.</figcaption></figure>
+<p>В строке B нажмите <strong>Code</strong> и вставьте запрос в пустое поле. Фильтр <code>status="500"</code> оставит только один код ответа.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 80.87 76.757 95.13" data-marks="21.622 81.565 27.838 85.217,71.757 84.522 75.811 87.826,31.351 88.0 75.811 91.652" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-addb.png" alt="Проверьте букву B слева над полем ввода."><figcaption>Проверьте букву B слева над полем ввода.</figcaption></figure>
+<figure class="code"><figcaption>B · ответы с кодом 500 в секунду</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
+<p>Раскройте <strong>Options</strong> именно под B. Установите <strong>Format → Table</strong> и <strong>Type → Instant</strong>. Нажмите <strong>Run queries</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 72.348 76.892 95.304" data-marks="23.108 84.87 30.541 88.174,43.378 89.913 49.189 93.391,54.865 89.913 60.676 93.391,60.135 76.696 66.757 80.174" style="max-width:834px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-both.png" alt="У каждого запроса свои настройки. Сверьте формат и тип в нижнем редакторе."><figcaption>У каждого запроса свои настройки. Сверьте формат и тип в нижнем редакторе.</figcaption></figure>
+<p>Теперь под таблицей есть список результатов. Нажмите стрелку справа от <strong>route, Value #A</strong> и выберите строку с <strong>Value #B</strong>. Буква после решётки указывает на запрос.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 48.522 76.757 63.652" data-marks="72.568 51.478 75.946 55.304,22.568 58.435 75.946 61.913" style="max-width:832px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-frames.png" alt="Переключите отображение на таблицу B. Оба запроса остаются на панели."><figcaption>Переключите отображение на таблицу B. Оба запроса остаются на панели.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.348 76.622 30.087" data-marks="70.811 15.826 76.081 28.348" style="max-width:826px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-tr.png" alt="В столбце Value #B ожидаем 10,4, 2,4 и 2,4. Запись 2.40 означает то же число, что и 2,4."><figcaption>В столбце Value #B ожидаем 10,4, 2,4 и 2,4. Запись 2.40 означает то же число, что и 2,4.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Суммарная скорость ошибок равна 15,2 в секунду. Чтобы найти долю ошибок на /create, нам понадобятся 10,4 из B и 57,6 из A для одного и того же маршрута.</p>
+</section>
+<section class="part" id="s5">
+<h2><span class="sec">§5</span>Join by field · как найти пару для строки</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> У двух ответов совпадают и время, и названия маршрутов. Проверим, какое из этих полей позволяет однозначно определить пару.</p>
+<p>Под таблицей справа от Queries нажмите <strong>Transformations</strong>. Затем нажмите синюю кнопку <strong>Add transformation</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 54.957 77.027 79.826" data-marks="30.541 56.696 44.459 60.522,41.757 74.783 55.135 78.435" style="max-width:836px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-start.png" alt="Перейдите на соседнюю вкладку и добавьте первое преобразование."><figcaption>Перейдите на соседнюю вкладку и добавьте первое преобразование.</figcaption></figure>
+<p>Щёлкните в поле поиска открывшегося окна, введите <strong>Join by field</strong> и нажмите на найденную карточку. Появится блок с полями Mode и Field.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 91.216 34.261" data-marks="50.676 6.435 88.919 10.609,50.811 17.217 66.892 32.522" style="max-width:610px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-find.png" alt="Join by field соединяет строки двух таблиц по значению выбранного поля."><figcaption>Join by field соединяет строки двух таблиц по значению выбранного поля.</figcaption></figure>
+<p>Откройте <strong>Mode</strong>, введите <code>inner</code> и выберите <strong>INNER</strong>. В этом режиме Grafana оставляет только совпавшие пары. Для первого опыта оставьте в <strong>Field</strong> время <code>time</code>. Если там уже стоит <code>route</code>, раскройте список и выберите <strong>Time</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="21.216 60.87 76.892 76.174" data-marks="27.027 64.174 75.676 68.0,27.432 68.0 75.405 73.043" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-inner.png" alt="Выберите INNER. Ниже находится поле, по которому Grafana ищет совпадения."><figcaption>Выберите INNER. Ниже находится поле, по которому Grafana ищет совпадения.</figcaption></figure>
+<p>Посмотрите на первую строку с разными маршрутами. Почему рядом с нагрузкой <code>/create</code> появились ошибки <code>/health</code>?</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 12.348 76.622 49.217" data-marks="32.703 21.739 65.541 25.217" style="max-width:828px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-nine.png" alt="Во второй строке route 1 и route 2 различаются. Такое сопоставление даст неверную долю ошибок."><figcaption>Во второй строке route 1 и route 2 различаются. Такое сопоставление даст неверную долю ошибок.</figcaption></figure>
+<p>Все шесть исходных строк относятся к 12:12. Для каждой из трёх строк A подходит каждая из трёх строк B. Получилось 3 × 3 = 9 пар. Совпадение времени ничего не говорит о маршруте.</p>
+<p>В первом блоке под Mode раскройте <strong>Field</strong>, введите <code>route</code> и нажмите на появившийся пункт <strong>route</strong>. Это поле станет ключом соединения.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="21.216 60.87 76.892 76.522" data-marks="27.027 67.478 75.676 71.13,27.297 71.13 75.405 74.783" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-key.png" alt="Выберите route под полем поиска. Режим INNER оставьте прежним."><figcaption>Выберите route под полем поиска. Режим INNER оставьте прежним.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 12.0 76.892 30.087" data-marks="21.622 15.826 31.622 28.522,43.649 18.435 54.324 21.739,65.27 18.435 76.081 21.739" style="max-width:834px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-match.png" alt="Должно остаться три строки. В одной строке с /create теперь стоят 57,6 и 10,4."><figcaption>Должно остаться три строки. В одной строке с /create теперь стоят 57,6 и 10,4.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Проверьте, что в каждом ответе маршрут встречается один раз. Если в B нет строки для /list, при INNER этот маршрут исчезнет. Отсутствие строки ещё не означает нулевую скорость ошибок.</p>
+</section>
+<section class="part" id="s6">
+<h2><span class="sec">§6</span>Organize fields · заголовки и единицы</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Время мы уже проверили. Уберём два одинаковых столбца и подпишем числа, чтобы таблицу можно было прочитать без редактора запросов.</p>
+<p>Под блоком <strong>1 - Join by field</strong> нажмите <strong>Add another transformation</strong>. Если кнопка скрыта, прокрутите вниз область с настройками преобразований.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 60.522 76.757 78.957" data-marks="27.162 64.174 75.676 71.478,21.081 72.174 38.243 75.826" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-match.png" alt="Проверьте INNER и route. Следующую операцию добавьте кнопкой слева под блоком."><figcaption>Проверьте INNER и route. Следующую операцию добавьте кнопкой слева под блоком.</figcaption></figure>
+<p>В поиске наберите <strong>Organize fields by name</strong> и нажмите карточку с этим названием. В <a href="5-3-grafana-panel-types.html#s4">5.3</a> мы применяли эту операцию к одной таблице. Здесь единую таблицу подготовил Join by field.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 91.351 32.522" data-marks="50.676 6.435 88.919 10.609,50.811 17.043 66.892 30.609" style="max-width:612px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-organize.png" alt="Добавьте Organize fields by name вторым в списке."><figcaption>Добавьте Organize fields by name вторым в списке.</figcaption></figure>
+<p>В блоке <strong>2 - Organize fields by name</strong> нажмите значки глаза слева от <strong>Time 1</strong> и <strong>Time 2</strong>. Глаз станет перечёркнутым, оба столбца исчезнут из таблицы. Повторное нажатие вернёт столбец.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 71.304 76.892 94.261" data-marks="24.865 82.261 30.946 85.043,24.865 87.826 30.946 90.609" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-org.png" alt="Скройте только две строки времени. У route и обоих Value оставьте глаз открытым."><figcaption>Скройте только две строки времени. У route и обоих Value оставьте глаз открытым.</figcaption></figure>
+<p>В правой части каждой оставшейся строки есть поле Rename. Введите названия из таблицы. После каждого ввода нажмите Tab, чтобы перейти из поля.</p>
+<div class="scheme"><table><thead><tr><th>Поле</th><th>Новая подпись</th></tr></thead><tbody><tr><td>route</td><td>Маршрут</td></tr><tr><td>Value #A</td><td>Все запросы/с</td></tr><tr><td>Value #B</td><td>HTTP 500/с</td></tr></tbody></table></div>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 71.652 76.892 94.261" data-marks="55.405 79.13 75.676 82.609,55.405 84.696 75.676 88.174,55.405 90.261 75.676 93.739" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-names.png" alt="Укажите единицу в заголовках двух числовых столбцов. Исходные имена остаются слева."><figcaption>Укажите единицу в заголовках двух числовых столбцов. Исходные имена остаются слева.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.0 76.892 30.087" data-marks="21.486 15.652 76.081 18.957" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-names.png" alt="Сверьте порядок столбцов. Скорость всех запросов должна быть не меньше скорости ошибок."><figcaption>Сверьте порядок столбцов. Скорость всех запросов должна быть не меньше скорости ошибок.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> На /create доля ошибок равна 10,4 ÷ 57,6 × 100% ≈ 18,06%. Если разделить 10,4 на 156,8, получится доля ошибок этого пути во всём трафике сервиса. Это ответ на другой вопрос.</p>
+</section>
+<section class="part" id="s7">
+<h2><span class="sec">§7</span>Filter data by values · где ошибок больше пяти</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Оставим в таблице только маршруты, где за последнюю минуту в среднем происходило больше пяти ошибок HTTP 500 в секунду.</p>
+<p>Нажмите <strong>Add another transformation</strong> под вторым блоком. Выберите <strong>Filter data by values</strong>. В названии есть слово values, потому что отбираем строки по числу в ячейке.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 88.0 60.0 99.478" data-marks="21.081 94.261 38.378 98.261" style="max-width:582px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-names.png" alt="Кнопка добавления находится под последним полем Rename."><figcaption>Кнопка добавления находится под последним полем Rename.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 91.216 34.087" data-marks="50.676 6.435 88.919 10.609,50.811 17.043 66.892 32.174" style="max-width:610px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-filterpick.png" alt="В поиске выберите Filter data by values."><figcaption>В поиске выберите Filter data by values.</figcaption></figure>
+<p>Прокрутите вниз до третьего блока. В строке <strong>Filter type</strong> оставьте <strong>Include</strong>, чтобы сохранить подходящие строки. Нажмите <strong>Add condition</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 81.913 76.892 96.0" data-marks="31.622 85.739 40.27 89.217,23.649 91.826 32.568 95.13" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-filter.png" alt="Добавьте одно условие. При одном условии Match all и Match any дают одинаковый результат."><figcaption>Добавьте одно условие. При одном условии Match all и Match any дают одинаковый результат.</figcaption></figure>
+<p>В поле <strong>Field</strong> вместо «Маршрут» выберите <strong>HTTP 500/с</strong>. Если оставите текстовое поле, список доступных сравнений будет другим.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="21.486 79.652 76.892 97.043" data-marks="31.351 88.522 48.649 92.348,31.622 92.174 48.378 96.0" style="max-width:820px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-field.png" alt="Начните вводить HTTP и выберите столбец ошибок."><figcaption>Начните вводить HTTP и выберите столбец ошибок.</figcaption></figure>
+<p>В соседнем поле <strong>Match</strong> введите <code>greater</code>. Выберите <strong>Is greater</strong>, чтобы значение ровно 5 не проходило проверку.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="46.216 71.13 75.0 93.913" data-marks="52.027 88.696 65.946 92.522,52.027 73.565 65.676 80.696" style="max-width:426px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-greater.png" alt="Первый пункт означает строго больше. Второй включает и равенство."><figcaption>Первый пункт означает строго больше. Второй включает и равенство.</figcaption></figure>
+<p>В поле <strong>Value</strong> замените 0 на <strong>5</strong> и нажмите Tab. Панель обновится сразу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 75.478 76.892 94.609" data-marks="31.216 85.217 65.676 89.043,27.297 88.87 73.243 92.348" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-five.png" alt="Проверьте все три части условия. Значение HTTP 500/с должно быть больше 5."><figcaption>Проверьте все три части условия. Значение HTTP 500/с должно быть больше 5.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.348 76.892 29.043" data-marks="21.622 18.261 76.081 22.087" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-five.png" alt="Остался только /create с 10,4 ошибки в секунду. У двух других маршрутов по 2,4."><figcaption>Остался только /create с 10,4 ошибки в секунду. У двух других маршрутов по 2,4.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Порог 5 выбран для упражнения. Такой фильтр помогает быстро сократить таблицу при разборе сбоя. Он сам по себе не отправляет уведомлений.</p>
+</section>
+<section class="part" id="s8">
+<h2><span class="sec">§8</span>Почему таблица стала пустой</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Отличим пустой результат фильтра от отсутствия измерений и сохраним таблицу для повторной проверки.</p>
+<p>Над таблицей нажмите на период. Сохраните начало и измените <strong>To</strong> на <code>2026-12-11 12:30:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="29.73 6.609 67.297 32.348" data-marks="32.973 7.826 63.108 11.652,30.811 21.739 45.946 25.391,35.811 26.609 46.351 30.261" style="max-width:556px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-cal30.png" alt="Проверьте дату и новый конец периода 12:30 UTC."><figcaption>Проверьте дату и новый конец периода 12:30 UTC.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.522 76.757 40.522" data-marks="46.486 34.783 51.486 38.087" style="max-width:828px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-late.png" alt="Заголовки остались, под ними появилось No data. Проверим, на каком этапе исчезли строки."><figcaption>Заголовки остались, под ними появилось No data. Проверим, на каком этапе исчезли строки.</figcaption></figure>
+<p>В заголовке <strong>3 - Filter data by values</strong> наведите курсор на глаз слева от корзины. Дождитесь подсказки <strong>Disable transformation</strong> и нажмите на глаз. Настройки фильтра сохранятся.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 74.609 76.892 86.261" data-marks="21.486 75.826 37.162 79.652,69.054 76.0 71.351 79.304" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-eyeaction.png" alt="Временно отключите только третье преобразование. Корзина рядом удаляет его целиком."><figcaption>Временно отключите только третье преобразование. Корзина рядом удаляет его целиком.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.174 76.757 30.435" data-marks="67.027 15.826 76.081 28.348" style="max-width:828px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-off.png" alt="Вернулись все три строки. В 12:30 у каждого маршрута по 2,4 ошибки в секунду. Порог 5 не превышен."><figcaption>Вернулись все три строки. В 12:30 у каждого маршрута по 2,4 ошибки в секунду. Порог 5 не превышен.</figcaption></figure>
+<p>Если строк по-прежнему нет, на вкладке Queries проверьте источник и оба запроса. Для проверки исходных таблиц отключайте преобразования снизу вверх. Включайте обратно сверху вниз, начиная с Join by field.</p>
+<p>Оставьте фильтр выключенным. Откройте календарь, верните конец периода на <code>2026-12-11 12:12:00</code> и нажмите <strong>Apply time range</strong>. Проверьте, что видны все три строки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="30.0 6.783 66.757 32.174" data-marks="30.811 21.739 45.946 25.391,35.811 26.609 46.351 30.261" style="max-width:544px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-time.png" alt="Перед сохранением верните момент всплеска."><figcaption>Перед сохранением верните момент всплеска.</figcaption></figure>
+<p>Вверху редактора нажмите <strong>Back to dashboard</strong>. Затем справа вверху нажмите <strong>Save dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="67.973 2.435 100.0 10.957" data-marks="72.973 3.652 83.784 6.957" style="max-width:474px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-return.png" alt="Вернитесь на дашборд, сохранив изменения в панели."><figcaption>Вернитесь на дашборд, сохранив изменения в панели.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.568 2.087 100.0 12.174" data-marks="91.351 3.652 99.459 6.957" style="max-width:332px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-dashboard.png" alt="Откройте окно сохранения дашборда."><figcaption>Откройте окно сохранения дашборда.</figcaption></figure>
+<p>В <strong>Title</strong> введите «Сравнение маршрутов». Если видите <strong>Update default time range</strong>, отметьте его. Нажмите <strong>Save</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="50.0 0.0 100.0 37.043" data-marks="50.676 12.696 99.324 16.522,56.757 31.478 61.757 35.478" style="max-width:740px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-save.png" alt="При первом сохранении флажка периода может не быть. Проверьте название и нажмите Save."><figcaption>При первом сохранении флажка периода может не быть. Проверьте название и нажмите Save.</figcaption></figure>
+<p>Слева откройте <strong>Dashboards</strong> и нажмите «Сравнение маршрутов».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 7.304 46.622 29.565" data-marks="0.27 9.391 10.0 13.043,26.757 22.783 40.946 26.609" style="max-width:690px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-list.png" alt="Откройте сохранённый дашборд из списка."><figcaption>Откройте сохранённый дашборд из списка.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 6.783 87.838 30.261" data-marks="55.135 7.826 85.946 11.478,21.486 15.652 59.459 28.174" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-7-final.png" alt="После повторного открытия проверьте период, три подписи и 10,4 в строке /create."><figcaption>После повторного открытия проверьте период, три подписи и 10,4 в строке /create.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Когда видите No data, сначала выясните, что вернул источник и что отсеяла панель. В нашем примере Prometheus продолжал отдавать все три маршрута.</p>
+</section>
+<section class="part" id="s9">
+<h2><span class="sec">§9</span>Практика · проверьте соединение</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Попробуем воспроизвести ошибку соединения прямо в лекции. Здесь можно менять настройки, не затрагивая сохранённый дашборд.</p>
+<p>В примере слева показаны три строки ответа A с нагрузкой, справа — три строки ответа B с ошибками. Время в пределах каждого среза одинаковое. Выберите ключ Time и посмотрите, какие маршруты оказались рядом.</p>
+<div class="scheme" id="lab57">
+<label>Конец периода, UTC <select id="moment57"><option>12:12</option><option>12:30</option></select></label>
+<label>Ключ INNER JOIN <select id="key57"><option>route</option><option>Time</option></select></label>
+<label><input type="checkbox" id="missing57">В ответе B отсутствует /list</label>
+<label><input type="checkbox" id="filter57">Оставить только HTTP 500/с &gt; 5</label>
+<table><caption>Исходные ответы A и B</caption><thead><tr><th>A · путь</th><th>Все/с</th><th>B · путь</th><th>500/с</th></tr></thead><tbody id="source57"></tbody></table>
+<output aria-live="polite"></output>
+<table><caption>Пары после соединения и отбора</caption><thead><tr><th>Путь A</th><th>Все/с</th><th>Путь B</th><th>500/с</th></tr></thead><tbody id="pairs57"></tbody></table>
+<p>Розовым отмечены пары с разными маршрутами.</p></div>
+<script>
+(()=>{
+ const root=document.getElementById('lab57');
+ const get=id=>document.getElementById(id+'57');
+ const paths=['/create','/health','/list'];
+ const fmt=n=>n.toFixed(1).replace('.',',');
+ function row(parent,cells,bad=false){
+   const tr=parent.insertRow();
+   if(bad)tr.className='mismatch';
+   for(const v of cells)tr.insertCell().textContent=v;
+ }
+ function draw(){
+   const early=get('moment').value==='12:12';
+   const a=paths.map((path,i)=>({path,rate:early?(i===0?57.6:49.6):50.1}));
+   const b=paths.slice(0,get('missing').checked?2:3).map((path,i)=>({path,rate:early&&i===0?10.4:2.4}));
+   const src=get('source'), dst=get('pairs');
+   src.replaceChildren(); dst.replaceChildren();
+   a.forEach((v,i)=>row(src,[v.path,fmt(v.rate),b[i]?.path??'—',b[i]?fmt(b[i].rate):'—']));
+   let total=0,shown=0,bad=0;
+   for(const x of a)for(const y of b){
+     if(get('key').value==='route'&&x.path!==y.path)continue;
+     total++;
+     if(get('filter').checked&&y.rate<=5)continue;
+     const mismatch=x.path!==y.path;
+     shown++; if(mismatch)bad++;
+     row(dst,[x.path,fmt(x.rate),y.path,fmt(y.rate)],mismatch);
+   }
+   root.querySelector('output').textContent='Пар до фильтра — '+total+'. Строк после фильтра — '+shown+'. Из них с разными путями — '+bad+'.';
+   if(!shown){const cell=dst.insertRow().insertCell();cell.colSpan=4;cell.textContent='No data · все строки отсеяны';}
+ }
+ root.addEventListener('change',draw);draw();
+})();
+</script>
+<p>Верните <strong>route</strong>. При выключенном фильтре отметьте «В ответе B отсутствует /list». Сколько строк осталось? Можно ли утверждать, что у /list не было ошибок?</p>
+<details class="more"><summary>Проверить ответ</summary><p>Остались /create и /health. Для /list в B нет пары, поэтому INNER исключил его. Чтобы выяснить причину, отдельно выполните запрос B и проверьте его фильтры. Для сохранения всех путей из обеих таблиц можно использовать OUTER (TABULAR) по route. Пустая ячейка означает отсутствие совпадения.</p></details>
+<p>Снимите отметку об отсутствии /list. Включите фильтр и переключите время с 12:12 на 12:30. Сколько строк дошло до фильтра в каждом случае?</p>
+<details class="more"><summary>Сверить расчёт</summary><p>В обоих случаях соединение дало три пары. В 12:12 условие прошло только значение 10,4. В 12:30 ни одно из трёх значений 2,4 не превысило 5. Отключите фильтр, чтобы увидеть исходные три пары.</p></details>
+<p class="practice"><strong>На практике.</strong> Проверяйте таблицу в два приёма. Сначала убедитесь, что у сравниваемых чисел один маршрут. Затем проверьте, по какой причине исчезли строки.</p>
+</section>
+<section class="part" id="s10">
+<h2><span class="sec">§10</span>Глоссарий и документация</h2>
+<dl><div class="gl"><dt>PromQL</dt><dd>Язык запросов Prometheus. В этой лекции запросы A и B вычисляют скорости по маршрутам.</dd></div><div class="gl"><dt>Instant</dt><dd>Вычисление выражения в один момент. Окно [1m] при этом охватывает последнюю минуту.</dd></div><div class="gl"><dt>Поле (field)</dt><dd>Именованный столбец, например route или Value #A.</dd></div><div class="gl"><dt>Ключ соединения</dt><dd>Поле, по совпадению которого составляют пары строк. Здесь это route.</dd></div><div class="gl"><dt>Transformation</dt><dd>Операция панели над результатом запроса или предыдущей операции.</dd></div><div class="gl"><dt>Join by field</dt><dd>Объединение таблиц по выбранному полю. INNER оставляет только совпавшие пары.</dd></div><div class="gl"><dt>Organize fields by name</dt><dd>Настройка видимости, порядка и названий полей одной таблицы.</dd></div><div class="gl"><dt>Filter data by values</dt><dd>Отбор строк по значениям полей. Include оставляет подходящие строки, Exclude исключает их.</dd></div><div class="gl"><dt>No data</dt><dd>В панели нет строк для отображения. Причину ищут в исходных данных, запросах и преобразованиях.</dd></div></dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/panels-visualizations/query-transform-data/transform-data/">Grafana · порядок преобразований, соединение и фильтрация</a></li><li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#rate">Prometheus · функция rate</a></li></ul>
+</section>
+<div class="pager"><a href="5-6-grafana-red.html">← 5.6 Дашборд сервиса по RED</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.8 Вычисления в Grafana →</span></div>
+        <div class="colophon"><span>Лекция 5.7 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="grafana.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
