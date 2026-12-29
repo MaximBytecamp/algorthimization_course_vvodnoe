@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.8 Вычисления в Grafana · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-58 .eyebrow a { color: inherit; }
+    .chapter-58 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-58 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-58 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-58 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-58 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-58 #s6 .more { margin-block: 12px; }
+    .chapter-58 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-58 .gl { display: block; padding: 10px 14px; }
+    .chapter-58 .gl dt { font-weight: 700; }
+    .chapter-58 .gl dd { margin: 3px 0 0; }
+
+.chapter-58 h1,.chapter-58 .part h2,.chapter-58 .part p{overflow-wrap:anywhere}
+.chapter-58 .code pre,.chapter-58 .code pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+#lab58{font:15px/1.5 Inter,sans-serif}
+#lab58 label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#lab58 select{font:inherit;padding:6px;max-width:100%;background:white;color:inherit}
+#lab58 output{display:block;margin:10px 0;font-weight:600}
+#lab58 tr.mismatch{background:#ffede7}
+#lab58 input{width:18px;height:18px}
+</style>
+<link rel="stylesheet" href="grafana.css">
+</head>
+<body class="chapter-58">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.8</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.8</span>
+          <h1>Вычисления в Grafana</h1>
+          <p class="lead">В 12:30 на каждом маршруте сервис orders возвращал по 2,4 ответа HTTP 500 в секунду. Можно ли по этой цифре понять, где запросы чаще всего завершались ошибкой за последние полчаса? Для каждой точки графика вычислим долю ошибок за предыдущую минуту и найдём пик для каждого маршрута.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>Счётчики запросов orders</dd></div>
+          <div><dt>Период</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции"><b>В этой лекции</b><ol>
+<li><a href="#s1"><span class="csec">§1</span>Что считать ошибкой и с чем сравнивать</a></li>
+<li><a href="#s2"><span class="csec">§2</span>Пустой дашборд и время инцидента</a></li>
+<li><a href="#s3"><span class="csec">§3</span>A и B · две скорости для каждого маршрута</a></li>
+<li><a href="#s4"><span class="csec">§4</span>C · доля ошибок на графике</a></li>
+<li><a href="#s5"><span class="csec">§5</span>D · максимум за выбранный период</a></li>
+<li><a href="#s6"><span class="csec">§6</span>Три читаемых значения в Stat</a></li>
+<li><a href="#s7"><span class="csec">§7</span>Контрольный опыт без всплеска</a></li>
+<li><a href="#s8"><span class="csec">§8</span>Сохранение и повторное открытие</a></li>
+<li><a href="#s9"><span class="csec">§9</span>Самопроверка · последнее значение или пик</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Словарь</a></li>
+</ol></nav>
+<section class="part" id="s1">
+<h2><span class="sec">§1</span>Что считать ошибкой и с чем сравнивать</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Разберёмся, почему одинаковое число ошибок может означать разный риск для клиента.</p>
+<p>За минуту на каждой из двух касс не прошли две оплаты. Первая касса обслужила десять покупателей, вторая — сто. На первой с проблемой столкнулся каждый пятый, на второй — один из пятидесяти. Чтобы сравнить кассы, мы разделили число неудачных попыток на число всех попыток.</p>
+<p>В <a href="5-7-grafana-transformations.html">лекции 5.7</a> мы поставили рядом две скорости. В 12:12 на маршруте <code>/create</code> за последнюю минуту приходилось в среднем 57,6 запроса в секунду. Из них 10,4 в секунду заканчивались кодом 500. Делим одну скорость на другую и умножаем на сто. Получаем <strong>10,4 ÷ 57,6 × 100 ≈ 18,06 %</strong>. Здесь считаем только HTTP 500. Другие коды ошибок в числитель не входят.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 12.0 60.541 37.913" data-marks="21.486 22.087 33.243 30.957,33.919 22.087 57.838 30.957" style="max-width:590px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-final.png" alt="К концу занятия у каждого маршрута будет свой максимум. На /create доля HTTP 500 поднималась почти до одной пятой."><figcaption>К концу занятия у каждого маршрута будет свой максимум. На /create доля HTTP 500 поднималась почти до одной пятой.</figcaption></figure>
+<p>В Grafana результаты двух запросов можно подставить в формулу. Такую операцию на сервере Grafana называют <strong>выражением</strong> (Expression). Каждую строку редактора обозначает буква. По ней можно сослаться на результат в следующей строке.</p>
+<figure class="scheme"><table><caption>Как из двух запросов получатся три числа</caption><thead><tr><th>Строка</th><th>Что делает</th><th>Что получаем</th></tr></thead><tbody><tr><td>A и B</td><td>Prometheus считает скорости всех запросов и ответов 500</td><td>Два ряда на маршрут</td></tr><tr><td>C · Math</td><td>100 × B ÷ A в каждый момент</td><td>Одна линия процентов на маршрут</td></tr><tr><td>D · Reduce</td><td>Выбирает высшую точку каждой линии</td><td>По одному числу на маршрут</td></tr></tbody></table></figure>
+<p class="practice"><strong>На практике.</strong> Если нужно узнать, когда случился всплеск, смотрите на линию C. Чтобы быстро сравнить худшие значения за смену, используйте D.</p>
+</section>
+<section class="part" id="s2">
+<h2><span class="sec">§2</span>Пустой дашборд и время инцидента</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Начнём с новой панели. В ней буквы A и B будут свободны, а запросы из предыдущих занятий останутся на своих дашбордах.</p>
+<p>Понадобятся стенд и источник <strong>Prometheus Lab</strong> из <a href="5-1-grafana-prometheus.html#s2">5.1</a>. Готовые панели и второй сервер Orders RED здесь не нужны. Если запускаете стенд впервые, пройдите §§2–7 лекции 5.1 до результата 48. Если останавливали Docker Compose, откройте терминал в папке с <code>compose.yaml</code> и выполните команду.</p>
+<figure class="code"><figcaption>Запуск стенда из 5.1</figcaption><pre><code>docker compose up -d</code></pre></figure>
+<p>Откройте <a href="http://127.0.0.1:3011/" target="_blank" rel="noopener">локальную Grafana</a>. Слева нажмите <strong>Dashboards</strong>. Справа вверху раскройте <strong>New</strong> и выберите <strong>New dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 4.348 100.0 18.609" data-marks="0.405 9.391 10.0 13.043,92.027 5.739 98.243 9.565,90.135 9.739 99.865 13.043" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-new.png" alt="Слева выберите раздел дашбордов, справа — команду создания нового."><figcaption>Слева выберите раздел дашбордов, справа — команду создания нового.</figcaption></figure>
+<p>В центре пустой страницы нажмите <strong>Add visualization</strong>. Откроется окно выбора источника.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="29.595 20.87 90.676 43.478" data-marks="52.297 34.261 67.973 39.13" style="max-width:904px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-blank.png" alt="Добавьте первую панель в пустой дашборд."><figcaption>Добавьте первую панель в пустой дашборд.</figcaption></figure>
+<p>Нажмите <strong>Prometheus Lab</strong>. Если окно не открылось, проверьте поле <strong>Data source</strong> над запросом A. При необходимости раскройте его и выберите источник из 5.1.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="10.0 8.696 50.541 27.304" data-marks="11.622 20.0 48.378 24.87" style="max-width:600px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-source.png" alt="Выберите подключение к серверу с учебными счётчиками."><figcaption>Выберите подключение к серверу с учебными счётчиками.</figcaption></figure>
+<p>Над областью графика нажмите на период рядом с часами. На новом дашборде там обычно указано <strong>Last 6 hours</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="37.703 5.913 76.757 13.217" data-marks="50.27 8.0 63.108 11.652" style="max-width:578px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-pick.png" alt="Календарь открывается по нажатию на текущий период."><figcaption>Календарь открывается по нажатию на текущий период.</figcaption></figure>
+<p>Проверьте часовой пояс <strong>UTC</strong>. Если он другой, смените его по <a href="5-1-grafana-prometheus.html#s6">инструкции из 5.1</a>. В поле <strong>From</strong> введите <code>2026-12-11 12:00:00</code>, в <strong>To</strong> — <code>2026-12-11 12:30:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="30.0 6.783 67.838 49.913" data-marks="30.811 16.0 45.946 19.478,30.811 21.739 45.946 25.391,35.811 26.609 46.351 30.261,30.541 45.217 36.622 48.522" style="max-width:560px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-time.png" alt="Проверьте обе даты. В интервал должны попасть и всплеск, и спокойные минуты после него."><figcaption>Проверьте обе даты. В интервал должны попасть и всплеск, и спокойные минуты после него.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> В стенде хранится запись инцидента за конкретную дату. За последние шесть часов панель может показать No data. Для воспроизведения инцидента указывайте точные дату, время и часовой пояс.</p>
+</section>
+<section class="part" id="s3">
+<h2><span class="sec">§3</span>A и B · две скорости для каждого маршрута</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Для поиска пика нужны значения на всём интервале. Один срез в 12:30 скрыл бы всплеск в 12:12.</p>
+<p>Оставьте тип панели <strong>Time series</strong>. Под пустым графиком найдите вкладку <strong>Queries</strong>. В строке A справа от Builder нажмите <strong>Code</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 56.0 77.027 76.522" data-marks="21.486 56.87 30.811 60.522,27.162 61.217 41.622 65.043,71.892 70.435 75.811 73.391" style="max-width:836px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-builder.png" alt="Проверьте источник Prometheus Lab и переключитесь на ввод запроса текстом."><figcaption>Проверьте источник Prometheus Lab и переключитесь на ввод запроса текстом.</figcaption></figure>
+<p>Вставьте запрос в поле справа от <strong>Metrics browser</strong> и нажмите <strong>Run queries</strong>. Функция <code>rate</code> оценивает скорость за предыдущую минуту. Группировка <code>sum by (route)</code> складывает скорости всех ответов для одного пути, включая ошибки.</p>
+<figure class="code"><figcaption>A · все запросы в секунду</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod"}[1m]))</code></pre></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 66.609 76.351 82.783" data-marks="31.486 73.043 75.676 78.609,60.135 70.261 66.892 73.217,34.595 78.609 55.0 81.739" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-a.png" alt="Под запросом проверьте Format: Time series и Type: Range. Если видите Table или Instant, раскройте Options и верните Time series и Range."><figcaption>Под запросом проверьте Format: Time series и Type: Range. Если видите Table или Instant, раскройте Options и верните Time series и Range.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 14.957 76.486 55.304" data-marks="40.541 17.913 46.757 48.696,21.486 52.0 38.514 54.957" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-a.png" alt="Под графиком три подписи. Линии /health и /list совпадают, а /create поднимается выше 57 запросов в секунду."><figcaption>Под графиком три подписи. Линии /health и /list совпадают, а /create поднимается выше 57 запросов в секунду.</figcaption></figure>
+<p>Под строкой A слева нажмите <strong>+ Add query</strong>. В новой строке B выберите <strong>Code</strong>, если поле ввода ещё не открыто.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 77.043 58.378 88.0" data-marks="21.081 82.609 30.27 86.435" style="max-width:560px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-a.png" alt="Add query добавляет ещё один запрос к источнику."><figcaption>Add query добавляет ещё один запрос к источнику.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 81.565 76.622 95.304" data-marks="23.108 82.783 27.838 86.087,71.892 86.087 75.676 89.217,31.622 88.87 75.676 92.522" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-second.png" alt="Убедитесь, что редактируете нижнюю строку B. Сверху должен остаться запрос A."><figcaption>Убедитесь, что редактируете нижнюю строку B. Сверху должен остаться запрос A.</figcaption></figure>
+<p>Вставьте второй запрос и нажмите <strong>Run queries</strong> в строке B. Мы добавили только фильтр <code>status="500"</code>. Маршруты, окружение и длина окна остались прежними.</p>
+<figure class="code"><figcaption>B · ответы с кодом 500 в секунду</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 80.87 76.351 97.043" data-marks="31.351 88.87 75.811 94.261,60.27 85.913 66.892 89.043" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-b.png" alt="Проверьте фильтр в B. Для обоих запросов используйте Range и Time series."><figcaption>Проверьте фильтр в B. Для обоих запросов используйте Range и Time series.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 12.0 76.892 56.0" data-marks="21.351 52.0 54.865 55.304,40.541 18.783 47.162 49.565" style="max-width:832px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-b.png" alt="В легенде каждый путь встречается дважды. Верхняя группа линий показывает всю нагрузку, нижняя — ошибки."><figcaption>В легенде каждый путь встречается дважды. Верхняя группа линий показывает всю нагрузку, нижняя — ошибки.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Метка route сохраняется в обоих ответах. Благодаря ей Grafana сопоставит ошибки создания заказа с запросами на /create. Если удалить группировку из A, в знаменателе окажется нагрузка всего сервиса.</p>
+</section>
+<section class="part" id="s4">
+<h2><span class="sec">§4</span>C · доля ошибок на графике</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Вычислим процент в каждой точке. Так мы увидим и высоту всплеска, и время, когда он произошёл.</p>
+<p>Прокрутите область запросов до конца. Справа от Add query нажмите <strong>+ Expression</strong>. В открывшемся меню выберите <strong>Math</strong> для арифметических действий.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 79.826 52.162 100.0" data-marks="30.541 96.696 40.405 99.826,31.216 81.913 47.838 85.565" style="max-width:462px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-expr.png" alt="Кнопка Expression находится внизу, а пункт Math — вверху меню."><figcaption>Кнопка Expression находится внизу, а пункт Math — вверху меню.</figcaption></figure>
+<p>Прокрутите список до строки C. В ней под <strong>Operation</strong> найдите поле <strong>Expression</strong>. Введите формулу целиком, включая оба знака доллара.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 83.826 76.351 96.0" data-marks="23.243 84.87 37.703 91.13,29.865 90.957 75.541 94.609" style="max-width:820px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-math.png" alt="В строке C выбрана операция Math. Поле ниже предназначено для формулы."><figcaption>В строке C выбрана операция Math. Поле ниже предназначено для формулы.</figcaption></figure>
+<figure class="code"><figcaption>C · доля HTTP 500 в процентах</figcaption><pre><code>100 * $B / $A</code></pre></figure>
+<p>Здесь <code>$B</code> означает результат запроса B, а <code>$A</code> — результат A. Щёлкните вне поля, затем нажмите <strong>Run queries</strong> над текстом запроса B.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 68.348 76.486 95.652" data-marks="29.865 90.783 75.405 94.435,60.27 72.348 67.027 75.478" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-calc.png" alt="Формулу вводим в C, а запускаем вычисление кнопкой в B."><figcaption>Формулу вводим в C, а запускаем вычисление кнопкой в B.</figcaption></figure>
+<p>Теперь на одной шкале смешались запросы в секунду и проценты. Чтобы оставить только проценты, нажмите значок глаза справа в заголовке B. Это кнопка слева от корзины.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="47.297 67.652 76.081 77.217" data-marks="69.054 69.217 71.351 72.348" style="max-width:426px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-calc.png" alt="Скройте результат B. Корзина удалила бы запрос, от которого зависит формула."><figcaption>Скройте результат B. Корзина удалила бы запрос, от которого зависит формула.</figcaption></figure>
+<p>Прокрутите список вверх и нажмите такой же значок в заголовке A. У обеих строк появится надпись <strong>Hidden</strong>. Оставьте глаз в C открытым.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 65.913 76.486 87.652" data-marks="69.054 67.13 71.351 70.261,35.135 82.957 40.0 86.087" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-hide.png" alt="В строке B уже видно Hidden. Теперь скройте A."><figcaption>В строке B уже видно Hidden. Теперь скройте A.</figcaption></figure>
+<p>Наведите указатель на вершину зелёной линии около 12:12. Проверьте подпись <strong>C /create</strong>. Значение 18,1 совпадает с ручным расчётом с округлением до десятых.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.174 76.757 55.652" data-marks="41.622 19.13 57.838 27.826,21.486 51.826 38.649 55.13" style="max-width:828px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-peak.png" alt="На графике остались три ряда C. Два из них совпадают около отметки 4,8."><figcaption>На графике остались три ряда C. Два из них совпадают около отметки 4,8.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Скрытые запросы продолжают участвовать в вычислении. Если результат выглядит странно, верните A и B значками глаза и проверьте исходные скорости в тот же момент времени.</p>
+</section>
+<section class="part" id="s5">
+<h2><span class="sec">§5</span>D · максимум за выбранный период</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> На графике для каждого маршрута есть целая последовательность точек. Оставим по одному значению для каждого маршрута, чтобы сравнить самые высокие доли ошибок.</p>
+<p>Прокрутите область запросов вниз до формулы C. Под ней нажмите <strong>+ Expression</strong> ещё раз и выберите <strong>Reduce</strong>. Эта операция сводит каждый ряд к одному числу.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 77.565 52.973 100.0" data-marks="30.541 95.13 40.541 98.957,31.081 83.304 48.108 86.609" style="max-width:474px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-menu.png" alt="Добавьте отдельную строку D. Операцию Math в C оставьте без изменений."><figcaption>Добавьте отдельную строку D. Операцию Math в C оставьте без изменений.</figcaption></figure>
+<p>Прокрутите вниз до строки D. Под синей подсказкой в поле <strong>Input</strong> нажмите <strong>Choose</strong> и выберите <strong>C</strong>. Так в расчёт попадут проценты. При выборе B вы получили бы скорость ошибок.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 70.783 65.27 95.304" data-marks="30.811 87.652 38.514 91.478,31.216 84.522 38.108 87.826" style="max-width:656px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-input.png" alt="В списке входных данных выберите букву строки с формулой."><figcaption>В списке входных данных выберите букву строки с формулой.</figcaption></figure>
+<p>Слева внизу в поле <strong>Function</strong> нажмите <strong>Mean</strong> и выберите <strong>Max</strong>. Оставьте <strong>Mode</strong> в положении <strong>Strict</strong>. В этом режиме пропуск в ряду может сделать итог неопределённым. На учебном интервале данные полные.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 63.652 66.216 96.522" data-marks="30.811 90.609 42.703 94.957,31.486 71.652 42.162 78.609,50.405 90.783 64.73 94.783" style="max-width:670px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-func.png" alt="Mean дал бы среднее за период. Max выбирает самое большое значение."><figcaption>Mean дал бы среднее за период. Max выбирает самое большое значение.</figcaption></figure>
+<p>Проверьте в D сочетание <strong>C</strong> и <strong>Max</strong>. Чуть выше, в заголовке C, нажмите на глаз. Строку D оставьте видимой.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 60.0 76.351 96.0" data-marks="30.946 87.652 42.703 94.783,69.054 60.522 71.351 63.652" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-max.png" alt="Скрываем линию C, чтобы на панели остались только три результата D."><figcaption>Скрываем линию C, чтобы на панели остались только три результата D.</figcaption></figure>
+<p>Если видите <strong>Data is missing a time field</strong>, всё идёт по плану. Для линии нужна ось времени, а после Reduce остались только числа. Справа вверху под надписью <strong>Visualization</strong> нажмите кнопку <strong>Time series</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="63.378 6.609 100.0 16.522" data-marks="78.378 10.261 93.514 14.261" style="max-width:542px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-max.png" alt="Откройте список типов панели над разделом Panel options."><figcaption>Откройте список типов панели над разделом Panel options.</figcaption></figure>
+<p>В списке справа нажмите <strong>Stat</strong>. Этот тип панели показывает отдельные значения. Если на экране ещё старая линия, нажмите <strong>Refresh</strong> над графиком.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="37.838 7.13 100.0 37.217" data-marks="40.0 25.913 57.703 30.261,78.108 29.565 99.324 35.304,67.568 7.826 74.054 11.652" style="max-width:920px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-viz.png" alt="Сообщение относится к оси времени. Для результата D выберите Stat."><figcaption>Сообщение относится к оси времени. Для результата D выберите Stat.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Сначала считаем процент в каждой точке, затем ищем максимум. Если взять максимумы A и B отдельно, они могут прийтись на разные минуты. Тогда результат может не совпасть ни с одной реальной минутной долей.</p>
+</section>
+<section class="part" id="s6">
+<h2><span class="sec">§6</span>Три читаемых значения в Stat</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Укажем, что измеряют числа, уберём лишний цвет и подпишем каждый маршрут.</p>
+<p>В правой колонке в разделе <strong>Panel options</strong> замените New panel в поле <strong>Title</strong> на <strong>Максимальная доля HTTP 500 за период</strong>. В разделе Value options оставьте Calculation как есть. Максимум уже вычислен в D.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="76.892 7.304 100.0 28.87" data-marks="78.378 20.348 99.189 24.174" style="max-width:342px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-stat.png" alt="Это заголовок одной панели. Имя дашборда зададим при сохранении."><figcaption>Это заголовок одной панели. Имя дашборда зададим при сохранении.</figcaption></figure>
+<p>Прокрутите правую колонку вниз до <strong>Stat styles</strong>. В строке <strong>Graph mode</strong> выберите <strong>None</strong>, чтобы отключить фоновый график. У D всего по одному числу, поэтому график уже может отсутствовать. Ниже в разделе <strong>Text size</strong> в поле <strong>Value</strong> введите <strong>42</strong>, чтобы цифры не сливались.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.297 20.348 100.0 62.261" data-marks="78.378 27.304 88.649 34.261,78.378 56.0 99.189 61.043" style="max-width:336px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-styles.png" alt="Graph mode управляет мини-графиком, а Value в Text size — размером цифр."><figcaption>Graph mode управляет мини-графиком, а Value в Text size — размером цифр.</figcaption></figure>
+<p>В том же разделе Stat styles раскройте <strong>Color mode</strong> и выберите <strong>None</strong>. Мы пока не задавали допустимую долю ошибок. Зелёный цвет мог бы создать впечатление, что 18 % — нормальный результат.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.297 17.565 100.0 42.087" data-marks="78.378 23.13 99.189 26.783,78.919 26.783 98.784 30.087" style="max-width:336px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-colors.png" alt="Отключите окраску чисел по умолчанию."><figcaption>Отключите окраску чисел по умолчанию.</figcaption></figure>
+<p>Ниже найдите <strong>Standard options</strong>. Нажмите <strong>Unit</strong>, введите <code>percent</code> и выберите <strong>Misc / Percent (0-100)</strong>. Умножение на сто уже есть в C. Вариант 0.0–1.0 повторит его ещё раз.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.568 67.13 100.0 89.739" data-marks="78.378 73.391 99.324 77.565,78.919 77.565 98.919 80.87" style="max-width:332px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-unit.png" alt="Первый вариант добавляет знак процента к готовому значению."><figcaption>Первый вариант добавляет знак процента к готовому значению.</figcaption></figure>
+<p>Прокрутите эту же колонку ниже. В <strong>Decimals</strong> введите <strong>2</strong>. В <strong>Display name</strong> вставьте шаблон ниже и нажмите Tab. Grafana подставит путь из метки route и уберёт из подписи букву D.</p>
+<figure class="code"><figcaption>Display name · только название маршрута</figcaption><pre><code>${__field.labels.route}</code></pre></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.297 43.304 100.0 62.957" data-marks="78.378 48.348 99.189 51.826,78.378 56.0 99.189 59.478" style="max-width:336px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-dec.png" alt="В шаблоне перед field два нижних подчёркивания."><figcaption>В шаблоне перед field два нижних подчёркивания.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 11.826 76.216 42.783" data-marks="21.622 30.609 33.108 39.652,39.73 30.609 68.649 39.652" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-dec.png" alt="Сверьте значения с подписями. У /create максимум 18,06 %, у /health и /list — 4,84 %."><figcaption>Сверьте значения с подписями. У /create максимум 18,06 %, у /health и /list — 4,84 %.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Значение 18,06 % относится к худшему минутному окну. Чтобы оценить долю за все полчаса, нужно разделить число ошибок за полчаса на число всех запросов за те же полчаса.</p>
+</section>
+<section class="part" id="s7">
+<h2><span class="sec">§7</span>Контрольный опыт без всплеска</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Проверим, что панель реагирует на границы периода. Исключим время аварии, сохранив прежние запросы и формулу.</p>
+<p>Нажмите на даты рядом со значком часов над панелью. Измените только <strong>From</strong> на <code>2026-12-11 12:20:00</code>. В <strong>To</strong> оставьте <code>2026-12-11 12:30:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="29.324 6.783 68.514 32.696" data-marks="33.378 8.0 63.378 11.478,30.676 15.826 46.081 19.826,35.676 26.609 46.486 30.435" style="max-width:580px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-late.png" alt="Начало периода сдвинули на двадцать минут. Конец остался прежним."><figcaption>Начало периода сдвинули на двадцать минут. Конец остался прежним.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 7.304 76.486 42.609" data-marks="33.514 7.826 63.378 11.826,21.622 30.783 68.649 40.0" style="max-width:822px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-after.png" alt="В новом интервале максимум у всех трёх маршрутов равен 4,79 %."><figcaption>В новом интервале максимум у всех трёх маршрутов равен 4,79 %.</figcaption></figure>
+<p>Снова откройте календарь. Верните в <strong>From</strong> значение <code>2026-12-11 12:00:00</code> и нажмите <strong>Apply time range</strong>. Проверьте, что у /create снова видно 18,06 %.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="30.0 11.652 67.027 31.826" data-marks="30.946 16.174 45.946 19.478,35.676 26.609 46.622 30.261" style="max-width:548px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-time.png" alt="Перед сохранением верните полчаса целиком."><figcaption>Перед сохранением верните полчаса целиком.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Когда коллега видит другое значение на том же дашборде, сначала сравните даты и часовой пояс. На коротком интервале после сбоя максимум уже не содержит сведений о пике.</p>
+</section>
+<section class="part" id="s8">
+<h2><span class="sec">§8</span>Сохранение и повторное открытие</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Убедимся, что дашборд открывается с нужной историей и расчётами.</p>
+<p>Вверху редактора нажмите <strong>Back to dashboard</strong>. На странице дашборда справа вверху нажмите синюю кнопку <strong>Save dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="55.946 2.261 100.0 13.739" data-marks="72.973 3.652 83.784 7.13" style="max-width:652px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-restore.png" alt="Вернитесь из редактора на страницу дашборда."><figcaption>Вернитесь из редактора на страницу дашборда.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="52.838 2.087 100.0 15.13" data-marks="91.216 3.652 99.595 7.13" style="max-width:698px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-dash.png" alt="Кнопка сохранения находится правее Settings."><figcaption>Кнопка сохранения находится правее Settings.</figcaption></figure>
+<p>В открывшемся окне в поле <strong>Title</strong> введите <strong>Доля ошибок по маршрутам</strong>. Нажмите <strong>Save</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.189 0.0 100.0 37.739" data-marks="50.811 12.696 99.324 16.522,56.486 31.478 61.892 35.478" style="max-width:752px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-save.png" alt="При первом сохранении задайте имя всего дашборда."><figcaption>При первом сохранении задайте имя всего дашборда.</figcaption></figure>
+<p>В левом меню нажмите <strong>Dashboards</strong>. В списке щёлкните по названию <strong>Доля ошибок по маршрутам</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 4.348 52.973 28.0" data-marks="0.27 9.391 11.486 13.217,26.757 22.957 43.243 26.609" style="max-width:784px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-list.png" alt="Откройте сохранённый дашборд из списка."><figcaption>Откройте сохранённый дашборд из списка.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 6.957 88.243 39.826" data-marks="55.405 8.0 85.405 11.478,21.622 21.913 57.027 31.478" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-final.png" alt="После открытия проверьте интервал 12:00–12:30 UTC и три значения."><figcaption>После открытия проверьте интервал 12:00–12:30 UTC и три значения.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Для разбора инцидента важен сохранённый интервал. Если открылся другой период, восстановите даты из §2 и при повторном сохранении отметьте Update default time range, если этот флажок доступен.</p>
+</section>
+<section class="part" id="s9">
+<h2><span class="sec">§9</span>Самопроверка · последнее значение или пик</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> На одном интервале сравним две функции. Предскажите, останется ли 18,06 % у /create, если взять только последнюю точку.</p>
+<p>Наведите указатель на заголовок «Максимальная доля HTTP 500 за период». В правом верхнем углу самой панели появятся три точки. Нажмите их и в меню выберите <strong>Edit</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 11.652 61.757 35.478" data-marks="57.568 12.174 60.405 16.174,46.486 18.957 59.459 22.435" style="max-width:610px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-edit.png" alt="Меню панели расположено рядом с её заголовком."><figcaption>Меню панели расположено рядом с её заголовком.</figcaption></figure>
+<p>Под панелью на вкладке Queries прокрутите до строки D. В поле <strong>Function</strong> щёлкните по Max, наберите <code>Last</code> и нажмите Enter. Справа в Value options ничего не меняйте.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 70.261 64.73 96.0" data-marks="30.946 90.783 42.703 94.957,31.216 85.565 42.297 90.783" style="max-width:652px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-last.png" alt="Функция Last берёт последнюю точку каждого ряда."><figcaption>Функция Last берёт последнюю точку каждого ряда.</figcaption></figure>
+<p>Нажмите <strong>Refresh</strong> рядом с периодом. Сравните результат с §7. Заголовок панели остался прежним, но теперь каждое число относится только к концу периода.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 6.957 76.622 42.087" data-marks="67.568 7.826 74.324 11.652,21.622 30.783 67.838 39.652" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-lastout.png" alt="В 12:30 все три значения равны 4,79 %. По этой точке не видно всплеска."><figcaption>В 12:30 все три значения равны 4,79 %. По этой точке не видно всплеска.</figcaption></figure>
+<p>Верните исходную настройку. В <strong>Function</strong> строки D введите <code>Max</code>, нажмите Enter и снова нажмите <strong>Refresh</strong>. После проверки нажмите <strong>Back to dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 70.609 64.595 95.826" data-marks="30.811 90.609 42.703 94.783,31.216 85.391 42.432 90.783" style="max-width:648px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-return.png" alt="Выберите Max в той же строке D."><figcaption>Выберите Max в той же строке D.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 2.087 78.919 41.391" data-marks="67.568 7.826 74.459 11.652,21.351 30.609 33.784 40.174,67.568 3.478 78.649 6.957" style="max-width:860px;margin:1.2em auto"><img loading="lazy" src="assets/5-8-restored.png" alt="Максимум /create снова равен 18,06 %. Можно вернуться на дашборд."><figcaption>Максимум /create снова равен 18,06 %. Можно вернуться на дашборд.</figcaption></figure>
+<p>Проверьте на примере ниже, почему порядок действий важен. Это отдельные учебные числа. В первую минуту было 8 ошибок из 40 запросов, во вторую — 10 из 100. Выберите способ расчёта и сравните выводы.</p>
+<div id="lab58" class="scheme"><label>Расчёт<select><option>Пик минутной доли</option><option>Последняя минута</option><option>Отношение максимумов</option><option>Доля за две минуты</option></select></label><output aria-live="polite"></output></div>
+<script>(()=>{const el=document.querySelector('#lab58'),sel=el.querySelector('select'),out=el.querySelector('output')
+function update(){out.textContent=['20 % · В первую минуту 8 / 40 = 20 %, во вторую 10 / 100 = 10 %. Выбираем большую долю.','10 % · В последнюю минуту 10 из 100 запросов завершились ошибкой.','10 % · Здесь оба максимума пришлись на вторую минуту. Формула пропустила худшую по доле первую минуту.','12,86 % · За две минуты было 18 ошибок на 140 запросов.'][sel.selectedIndex]}
+sel.addEventListener('change',update)
+update()})()</script>
+<p class="practice"><strong>На практике.</strong> Для вопроса «насколько плохо было в худшую минуту» подходит Max от процентного ряда. Для вопроса «что было в конце» подходит Last. Чтобы узнать момент пика, понадобится график C.</p>
+</section>
+<section class="part" id="s10">
+<h2><span class="sec">§10</span>Словарь</h2>
+<dl class="gl"><dt>Expression</dt><dd>Вычисление в Grafana, которое использует результаты других строк редактора.</dd><dt>Ref ID</dt><dd>Буква или имя строки. Например, $B в формуле обращается к результату B.</dd><dt>Math</dt><dd>Операция для расчёта по формуле. В нашем примере сопоставляет точки одного маршрута с одинаковым временем.</dd><dt>Reduce</dt><dd>Операция, которая возвращает одно число для каждого ряда и сохраняет его метки.</dd><dt>Input и Function</dt><dd>Input задаёт входные данные. Function определяет, какое значение из них получить.</dd><dt>Max и Last</dt><dd>Самое большое и последнее значения ряда за выбранный период.</dd><dt>Hidden</dt><dd>Результат скрыт на панели. Другие выражения могут по-прежнему использовать его.</dd></dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/expression-queries/">Grafana · выражения Math и Reduce</a></li><li><a href="https://prometheus.io/docs/prometheus/latest/querying/functions/#rate">Prometheus · расчёт скорости с rate</a></li></ul>
+</section>
+<div class="pager"><a href="5-7-grafana-transformations.html">← 5.7 Преобразование данных</a><a href="index.html">К оглавлению</a><a href="5-8-grafana-expressions.html">5.9 Связи дашбордов, аннотации и расследование инцидентов →</a></div>
+        <div class="colophon"><span>Лекция 5.8 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="grafana.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
