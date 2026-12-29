@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>5.9 Связи дашбордов, аннотации и расследование инцидентов · Метрики и наблюдаемость</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Literata:opsz,wght@7..72,600;7..72,700&amp;family=Pixelify+Sans:wght@500;600;700&amp;family=Roboto+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .chapter-59 .eyebrow a { color: inherit; }
+    .chapter-59 .scheme { min-width: 0; margin: 22px 0; padding: clamp(8px, 2vw, 18px); background: #fff; border: 1px solid var(--rule); }
+    .chapter-59 .scheme table { min-width: 0; width: 100%; margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
+    .chapter-59 .scheme table caption { margin-bottom: 8px; text-align: left; font-weight: 700; }
+    .chapter-59 .scheme :is(th, td) { padding: 6px 4px; white-space: normal; overflow-wrap: anywhere; }
+    .chapter-59 .part :is(p, dd, li, figcaption, h3) code { overflow-wrap: anywhere; }
+    .chapter-59 #s6 .more { margin-block: 12px; }
+    .chapter-59 .scheme > figcaption { margin-top: 8px; color: var(--ink-soft); font-size: 14px; }
+    .chapter-59 .gl { display: block; padding: 10px 14px; }
+    .chapter-59 .gl dt { font-weight: 700; }
+    .chapter-59 .gl dd { margin: 3px 0 0; }
+
+.chapter-59 h1,.chapter-59 .part h2,.chapter-59 .part p{overflow-wrap:anywhere}
+.chapter-59 .code pre,.chapter-59 .code pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+#lab59{font:15px/1.5 Inter,sans-serif}
+#lab59 label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#lab59 select{font:inherit;padding:6px;max-width:100%;background:white;color:inherit}
+#lab59 output{display:block;margin:10px 0;font-weight:600}
+#lab59 svg{display:block;width:100%;height:auto;background:#fafbfc;margin:14px 0}
+#lab59 .hint{font-size:14px}
+#lab59 input[type=range]{width:100%;accent-color:#176d91}
+#lab59 input[type=checkbox]{accent-color:#176d91}
+#lab59 output{font-variant-numeric:tabular-nums}
+#lab59 select{color:#182534}
+#lab59 .event{padding:10px 12px;border-left:3px solid #ba3a25;background:#fff2e9;color:#482112}
+#lab59 [hidden]{display:none}
+
+#lab59 input{width:18px;height:18px}
+</style>
+<link rel="stylesheet" href="grafana.css">
+</head>
+<body class="chapter-59">
+  <div class="book">
+    <div class="book__body">
+      <div class="spine"><span>Часть 5 · Grafana</span></div>
+      <main class="leaf">
+        <div class="running">
+          <p class="eyebrow"><a href="index.html">Метрики и наблюдаемость</a> · часть 5 · Grafana</p>
+          <p class="running__folio">Лекция 5.9</p>
+        </div>
+        <header class="chapter-head">
+          <span class="chapter-num">5.9</span>
+          <h1>Связи дашбордов, аннотации и расследование инцидентов</h1>
+          <p class="lead">В 12:12 сервис orders возвращал 15,2 ответа HTTP 500 в секунду. Через несколько минут всплеск закончился. Как показать сменщику, какой маршрут дал прирост ошибок и где искать причину? Свяжем два дашборда и оставим заметку прямо на графике.</p>
+        </header>
+        <dl class="passport">
+          <div><dt>Интерфейс</dt><dd>Grafana 12.1.1</dd></div>
+          <div><dt>Источник</dt><dd>Prometheus Lab из 5.1</dd></div>
+          <div><dt>Учебные данные</dt><dd>Счётчики запросов orders</dd></div>
+          <div><dt>Период</dt><dd>11 декабря 2026, 12:00–12:30 UTC</dd></div>
+        </dl>
+        <div class="reader-start">
+          <div><b>Режим чтения</b><p>Разделы открываются по одному. Стрелки переключают раздел, Esc возвращает всю лекцию.</p></div>
+          <div class="reader-start__btns"><button type="button" data-reader-start="continue" hidden></button><button type="button" class="primary" data-reader-start="begin">Читать по шагам</button></div>
+        </div>
+        <nav class="contents" aria-label="Содержание лекции"><b>В этой лекции</b><ol>
+<li><a href="#s1"><span class="csec">§1</span>Что останется после расследования</a></li>
+<li><a href="#s2"><span class="csec">§2</span>Новый дашборд и учебный период</a></li>
+<li><a href="#s3"><span class="csec">§3</span>Обзор · сколько ошибок было у всего сервиса</a></li>
+<li><a href="#s4"><span class="csec">§4</span>Копия · какой маршрут дал прирост</a></li>
+<li><a href="#s5"><span class="csec">§5</span>Тег дашборда · как найти экран с маршрутами</a></li>
+<li><a href="#s6"><span class="csec">§6</span>Ссылка с передачей времени</a></li>
+<li><a href="#s7"><span class="csec">§7</span>Проверка ссылки на шести минутах</a></li>
+<li><a href="#s8"><span class="csec">§8</span>Аннотация на пике</a></li>
+<li><a href="#s9"><span class="csec">§9</span>Одна заметка на двух дашбордах</a></li>
+<li><a href="#s10"><span class="csec">§10</span>Как скрыть отметки и сохранить нужный вид</a></li>
+<li><a href="#s11"><span class="csec">§11</span>Проверка гипотезы и передача смены</a></li>
+<li><a href="#s12"><span class="csec">§12</span>Словарь</a></li>
+</ol></nav>
+<section class="part" id="s1">
+<h2><span class="sec">§1</span>Что останется после расследования</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Разделим две задачи. На одном экране заметим всплеск, на другом найдём маршрут, который его объясняет.</p>
+<p>В <a href="5-8-grafana-expressions.html">лекции 5.8</a> мы нашли максимальную долю ошибок. Теперь выясним, сколько дополнительных ошибок в секунду пришлось на каждый путь. Это разные вопросы. Даже при высокой доле ошибок редко используемый маршрут может дать небольшой вклад в общий сбой.</p>
+<p>Открыв дашборд «Сбой orders · обзор», коллега увидит график всего сервиса и отметку на пике. Из меню «Разбор сбоя» он перейдёт к тем же шести минутам на дашборде «Сбой orders · маршруты».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 6.783 61.486 44.0" data-marks="45.135 7.826 53.649 11.652,28.784 33.043 53.243 42.783" style="max-width:606px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-shared.png" alt="Так будет выглядеть обзор. Пунктир отмечает событие, а карточка под ним подсказывает, что проверить дальше."><figcaption>Так будет выглядеть обзор. Пунктир отмечает событие, а карточка под ним подсказывает, что проверить дальше.</figcaption></figure>
+<p>Заметка, привязанная ко времени, называется <strong>аннотацией</strong>. Чтобы Grafana нашла нужный дашборд и нужную заметку, дадим каждому объекту свой тег — короткое имя для поиска.</p>
+<figure class="scheme"><table><caption>Как связаны два экрана</caption><thead><tr><th>Что ищем</th><th>По какому тегу</th><th>Где увидим</th></tr></thead><tbody><tr><td>Дашборд с маршрутами</td><td><code>orders-routes-59</code></td><td>В меню обзора</td></tr><tr><td>Заметку на 12:12</td><td><code>incident-59</code></td><td>На обоих графиках</td></tr></tbody></table></figure>
+<p class="practice"><strong>На практике.</strong> Ссылка сохранит выбранный интервал, а аннотация объяснит, что именно стоит проверить в этом интервале.</p>
+</section>
+<section class="part" id="s2">
+<h2><span class="sec">§2</span>Новый дашборд и учебный период</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Создадим обзор с нуля. Так настройки старых панелей и переменных не повлияют на результат.</p>
+<p>Понадобятся локальная Grafana и источник <strong>Prometheus Lab</strong> из <a href="5-1-grafana-prometheus.html#s2">5.1</a>. Если запускаете стенд впервые, выполните §§2–7 той лекции до результата 48. Если останавливали контейнеры, откройте терминал в папке с <code>compose.yaml</code> и выполните команду.</p>
+<figure class="code"><figcaption>Запуск стенда из 5.1</figcaption><pre><code>docker compose up -d</code></pre></figure>
+<p>Откройте <a href="http://127.0.0.1:3011/" target="_blank" rel="noopener">Grafana на стенде</a>. Войдите под учебной учётной записью из <a href="5-1-grafana-prometheus.html#s4">§4 лекции 5.1</a>. Нужны права на создание дашбордов и аннотаций. Для этой практики достаточно одного источника Prometheus Lab.</p>
+<p>В меню слева нажмите <strong>Dashboards</strong>. Вверху справа нажмите <strong>New</strong> и выберите <strong>New dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 4.348 100.0 19.13" data-marks="0.27 12.174 11.892 15.652,91.892 5.739 98.243 9.565,90.135 9.565 99.865 13.217" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-new.png" alt="Команда создания доступна и в пустом списке, и рядом с уже сохранёнными дашбордами."><figcaption>Команда создания доступна и в пустом списке, и рядом с уже сохранёнными дашбордами.</figcaption></figure>
+<p>В центре страницы нажмите <strong>Add visualization</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="29.73 20.87 90.541 43.304" data-marks="52.162 34.087 68.243 39.304" style="max-width:900px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-blank.png" alt="Добавьте первую панель на пустой дашборд."><figcaption>Добавьте первую панель на пустой дашборд.</figcaption></figure>
+<p>В окне выбора нажмите <strong>Prometheus Lab</strong>. Если редактор открылся сразу, проверьте <strong>Data source</strong> над запросом A.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="10.0 9.043 50.27 26.609" data-marks="11.486 19.826 48.108 25.043" style="max-width:596px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-choice.png" alt="Для обоих графиков используем один источник измерений."><figcaption>Для обоих графиков используем один источник измерений.</figcaption></figure>
+<p>Над графиком нажмите на текущий период рядом с часами. На новом дашборде там обычно написано <strong>Last 6 hours</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="37.568 6.783 77.297 14.783" data-marks="50.27 8.0 63.378 11.826" style="max-width:588px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-editor.png" alt="Нажмите на надпись между стрелками, чтобы открыть календарь."><figcaption>Нажмите на надпись между стрелками, чтобы открыть календарь.</figcaption></figure>
+<p>Внизу календаря проверьте <strong>UTC</strong>. Если указан другой пояс, смените его по <a href="5-1-grafana-prometheus.html#s6">инструкции из 5.1</a>. В <strong>From</strong> введите <code>2026-12-11 12:00:00</code>, в <strong>To</strong> — <code>2026-12-11 12:30:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="29.595 11.13 68.108 50.087" data-marks="30.811 16.0 46.081 19.826,30.676 21.565 46.081 25.565,35.676 26.609 46.486 30.435,30.541 45.217 36.622 48.522" style="max-width:570px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-time.png" alt="Обе даты относятся к 11 декабря 2026 года. Получасовой интервал включает и рост, и восстановление."><figcaption>Обе даты относятся к 11 декабря 2026 года. Получасовой интервал включает и рост, и восстановление.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Для повторного разбора важны дата и часовой пояс. Если оставить относительный период, завтра те же «последние шесть часов» покажут уже другой отрезок времени.</p>
+</section>
+<section class="part" id="s3">
+<h2><span class="sec">§3</span>Обзор · сколько ошибок было у всего сервиса</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сначала получим общую скорость ошибок. Позже сверим её с суммой трёх маршрутов.</p>
+<p>Справа в <strong>Visualization</strong> оставьте <strong>Time series</strong>. Под <strong>Panel options</strong> замените New panel в поле <strong>Title</strong> на <strong>HTTP 500 в секунду · весь сервис</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.432 7.478 100.0 28.522" data-marks="78.378 10.261 93.378 14.261,78.378 20.348 99.189 24.174" style="max-width:334px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-editor.png" alt="Сверху выбран тип графика, ниже вводится заголовок панели."><figcaption>Сверху выбран тип графика, ниже вводится заголовок панели.</figcaption></figure>
+<p>Под графиком на вкладке <strong>Queries</strong> найдите A. В правой части строки нажмите <strong>Code</strong>. Вставьте запрос в открывшееся поле.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 56.0 76.757 74.957" data-marks="26.892 61.217 41.622 65.217,71.622 70.261 75.811 73.565" style="max-width:832px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-editor.png" alt="Проверьте Prometheus Lab. Кнопка Code находится справа от Builder."><figcaption>Проверьте Prometheus Lab. Кнопка Code находится справа от Builder.</figcaption></figure>
+<figure class="code"><figcaption>A · скорость ответов HTTP 500 на всех маршрутах</figcaption><pre><code>sum(rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
+<p>Проверьте в строке <strong>Options</strong> под запросом <strong>Format: Time series</strong> и <strong>Type: Range</strong>. Если видите Instant или Both, нажмите Options и выберите Range. Нажмите <strong>Run queries</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 66.435 76.486 83.13" data-marks="31.351 73.217 75.811 78.609,34.73 78.609 55.135 81.913,60.135 70.261 67.027 73.391" style="max-width:824px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-sum.png" alt="Range нужен для линии за весь период. Instant дал бы только точку в 12:30."><figcaption>Range нужен для линии за весь период. Instant дал бы только точку в 12:30.</figcaption></figure>
+<p>Наведите указатель на вершину линии над 12:12. Функция <code>rate</code> оценивает среднюю скорость за предыдущую минуту, а <code>sum</code> складывает её по всем репликам и путям. На ровном участке было 7,2 ошибки в секунду, на пике стало 15,2.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 12.0 83.784 55.478" data-marks="41.351 17.565 82.568 25.391,25.811 45.391 37.703 49.565" style="max-width:934px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-sum.png" alt="В подсказке для 12:12 видно 15,2. Это скорость, поэтому значение может быть дробным."><figcaption>В подсказке для 12:12 видно 15,2. Это скорость, поэтому значение может быть дробным.</figcaption></figure>
+<p>Вверху нажмите <strong>Back to dashboard</strong>. Справа вверху на странице дашборда нажмите <strong>Save dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="63.108 2.087 100.0 12.522" data-marks="72.973 3.478 83.649 7.13" style="max-width:546px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-sum.png" alt="Вернитесь из редактора панели на дашборд."><figcaption>Вернитесь из редактора панели на дашборд.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="67.838 1.739 100.0 13.913" data-marks="91.351 3.478 99.595 6.957" style="max-width:476px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-first.png" alt="Сохраните первый дашборд."><figcaption>Сохраните первый дашборд.</figcaption></figure>
+<p>В поле <strong>Title</strong> введите <strong>Сбой orders · обзор</strong>. Нажмите <strong>Save</strong> и дождитесь <strong>Dashboard saved</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.324 0.0 100.0 37.043" data-marks="50.676 12.696 99.324 16.696,56.486 31.478 61.892 35.304" style="max-width:750px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-save.png" alt="Здесь задаём имя дашборда. Заголовок графика остаётся прежним."><figcaption>Здесь задаём имя дашборда. Заголовок графика остаётся прежним.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Прирост составил 15,2 − 7,2 = 8 ошибок в секунду. Пока мы не знаем, распределились эти восемь ошибок между всеми путями или пришлись на один.</p>
+</section>
+<section class="part" id="s4">
+<h2><span class="sec">§4</span>Копия · какой маршрут дал прирост</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сохраним общий график и изменим только способ группировки в копии. Так оба экрана будут считать ошибки за одинаковое окно.</p>
+<p>Вверху справа нажмите <strong>Edit</strong>. Если уже видите <strong>Exit edit</strong>, вы в режиме редактирования.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="74.595 1.739 100.0 14.435" data-marks="84.189 3.478 88.378 7.13" style="max-width:376px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-view.png" alt="Кнопка Edit включает редактирование всего дашборда."><figcaption>Кнопка Edit включает редактирование всего дашборда.</figcaption></figure>
+<p>Справа от <strong>Save dashboard</strong> нажмите узкую кнопку со стрелкой вниз. В меню выберите <strong>Save as copy</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="70.946 2.087 100.0 15.13" data-marks="96.892 3.478 99.595 7.13,89.595 9.739 99.865 13.391" style="max-width:430px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-dropdown.png" alt="Команда Save as copy создаёт второй дашборд с тем же графиком."><figcaption>Команда Save as copy создаёт второй дашборд с тем же графиком.</figcaption></figure>
+<p>Замените предложенное имя в <strong>Title</strong> на <strong>Сбой orders · маршруты</strong>. Нажмите <strong>Save</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.189 0.0 100.0 41.739" data-marks="50.676 12.696 99.189 16.696,56.486 35.652 61.892 39.826" style="max-width:752px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-copy.png" alt="Оставьте Copy tags выключенным. Собственный тег для копии добавим отдельно."><figcaption>Оставьте Copy tags выключенным. Собственный тег для копии добавим отдельно.</figcaption></figure>
+<p>Проверьте название в верхней строке страницы. Там должно быть «Сбой orders · маршруты». Название самого графика пока старое. Наведите мышь на «HTTP 500 в секунду · весь сервис». В правом углу графика нажмите три точки и выберите <strong>Edit</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 0.0 61.351 35.304" data-marks="32.838 0.174 47.162 3.304,57.568 12.174 60.27 16.0,46.486 18.957 59.73 22.609" style="max-width:604px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-menu.png" alt="Верхняя строка подтверждает, что открыта копия. Пункт Edit в меню панели открывает её запрос."><figcaption>Верхняя строка подтверждает, что открыта копия. Пункт Edit в меню панели открывает её запрос.</figcaption></figure>
+<p>В правой колонке введите в <strong>Title</strong> название <strong>HTTP 500 в секунду · по маршрутам</strong>. В разделе <strong>Tooltip</strong> выберите <strong>All</strong>, чтобы видеть значения даже у совпадающих линий.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="77.297 15.304 100.0 55.478" data-marks="78.378 20.348 99.324 24.174,83.514 50.261 87.703 53.913" style="max-width:336px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-route.png" alt="Заголовок и режим подсказки меняем только в копии."><figcaption>Заголовок и режим подсказки меняем только в копии.</figcaption></figure>
+<p>Под графиком в A выделите весь прежний запрос и замените его выражением ниже. Нажмите <strong>Run queries</strong>.</p>
+<figure class="code"><figcaption>A · тот же счётчик с группировкой по route</figcaption><pre><code>sum by (route) (rate(http_requests_total{service="orders",env="prod",status="500"}[1m]))</code></pre></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 66.435 76.486 82.783" data-marks="31.351 73.217 75.811 78.609,60.135 70.261 66.892 73.391" style="max-width:826px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-route.png" alt="Слова by (route) сохраняют отдельный результат для каждого пути."><figcaption>Слова by (route) сохраняют отдельный результат для каждого пути.</figcaption></figure>
+<p>Снова наведите мышь на пик в 12:12. Сверьте три строки. Если видны только две линии, проверьте значения в подсказке. Два пути совпадают по всей длине.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 12.0 76.486 55.478" data-marks="44.324 17.739 57.432 28.522,21.486 52.0 35.946 55.13" style="max-width:830px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-route.png" alt="У /create видим 10,4, у /health и /list — по 2,4. Сумма 15,2 совпала с обзором."><figcaption>У /create видим 10,4, у /health и /list — по 2,4. Сумма 15,2 совпала с обзором.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Совпадение суммы помогает заметить случайно потерянный маршрут или другой фильтр. Чтобы понять, кто дал прирост, сравним каждый путь с его же значением до всплеска.</p>
+</section>
+<section class="part" id="s5">
+<h2><span class="sec">§5</span>Тег дашборда · как найти экран с маршрутами</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> У разных студентов Grafana создаёт разные адреса дашбордов. Тег позволит собрать ссылку в своей Grafana без копирования чужого адреса.</p>
+<p>Вверху редактора нажмите <strong>Back to dashboard</strong>. На дашборде «Сбой orders · маршруты» нажмите <strong>Settings</strong> между Add и Exit edit.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="63.919 2.087 100.0 13.043" data-marks="67.703 3.478 78.649 6.957" style="max-width:534px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-route.png" alt="Закончите редактирование графика в копии."><figcaption>Закончите редактирование графика в копии.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="68.243 1.913 100.0 12.87" data-marks="79.324 3.304 84.73 6.957" style="max-width:470px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-settings.png" alt="Откройте настройки всего дашборда с маршрутами."><figcaption>Откройте настройки всего дашборда с маршрутами.</figcaption></figure>
+<p>На вкладке <strong>General</strong> под Description найдите <strong>Tags</strong>. Введите <code>orders-routes-59</code> и нажмите Enter. Убедитесь, что под полем появилась отдельная цветная метка.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 8.174 64.73 41.391" data-marks="22.162 13.739 28.514 17.739,21.892 33.565 44.595 37.565,22.027 37.565 32.297 40.348" style="max-width:650px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-tag.png" alt="Тег должен появиться под полем. Текст, оставшийся в строке ввода, ещё не добавлен."><figcaption>Тег должен появиться под полем. Текст, оставшийся в строке ввода, ещё не добавлен.</figcaption></figure>
+<p>Нажмите <strong>Back to dashboard</strong>, затем <strong>Save dashboard</strong>. В окне сохранения оставьте необязательное сообщение пустым и нажмите <strong>Save</strong>. Дождитесь сообщения об успешном сохранении.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="69.054 2.087 100.0 11.652" data-marks="78.514 3.304 89.459 7.13" style="max-width:458px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-tag.png" alt="Из General вернитесь к графику."><figcaption>Из General вернитесь к графику.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="69.054 2.087 100.0 12.348" data-marks="89.73 3.304 97.703 7.13" style="max-width:458px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-tagsave.png" alt="Сохраните изменения запроса и тег копии."><figcaption>Сохраните изменения запроса и тег копии.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.189 0.0 100.0 33.043" data-marks="50.405 3.304 71.351 6.957,56.486 26.957 61.757 30.957" style="max-width:752px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-confirm.png" alt="Вверху окна написано «Сбой orders · маршруты»."><figcaption>Вверху окна написано «Сбой orders · маршруты».</figcaption></figure>
+<p>Слева нажмите <strong>Dashboards</strong>. Найдите обе строки. В колонке <strong>Tags</strong> метка должна стоять только у «Сбой orders · маршруты». Теперь нажмите на название <strong>Сбой orders · обзор</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 10.957 80.135 31.478" data-marks="0.405 12.174 13.108 15.826,68.919 23.13 78.108 26.435,26.757 26.261 40.405 29.565" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-listing.png" alt="Тег поставили на дашборде, куда хотим попасть. Настраивать переход будем на обзоре."><figcaption>Тег поставили на дашборде, куда хотим попасть. Настраивать переход будем на обзоре.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если в меню появилось несколько дашбордов, посмотрите колонку Tags. Grafana найдёт все доступные дашборды с указанным тегом.</p>
+</section>
+<section class="part" id="s6">
+<h2><span class="sec">§6</span>Ссылка с передачей времени</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Перейдём от общей линии к маршрутам без повторного ввода дат. Если потерять время при переходе, можно принять спокойный участок за момент сбоя.</p>
+<p>Проверьте, что вверху написано «Сбой orders · обзор». Справа нажмите <strong>Edit</strong>, если видите эту кнопку, затем <strong>Settings</strong>. Откройте вкладку <strong>Links</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 0.0 100.0 12.522" data-marks="32.838 0.174 44.459 3.304,79.189 3.304 85.0 7.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-overview.png" alt="У обзора одна линия. Проверьте имя дашборда перед открытием Settings."><figcaption>У обзора одна линия. Проверьте имя дашборда перед открытием Settings.</figcaption></figure>
+<p>В центре страницы нажмите <strong>Add dashboard link</strong>. Если уже есть другие ссылки, кнопка под списком называется <strong>New link</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 7.826 73.378 54.783" data-marks="41.757 13.391 47.162 17.913,52.297 47.478 67.973 52.696" style="max-width:780px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-links.png" alt="Вкладка Links управляет переходами из верхней части дашборда."><figcaption>Вкладка Links управляет переходами из верхней части дашборда.</figcaption></figure>
+<p>В поле <strong>Title</strong> введите <strong>Разбор сбоя</strong>. В <strong>Type</strong> оставьте <strong>Dashboards</strong>. В <strong>With tags</strong> введите <code>orders-routes-59</code> и нажмите Enter. Сравните метку с той, которую добавили в копию.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 8.174 65.27 34.261" data-marks="21.892 15.13 63.514 18.957,21.892 21.043 63.514 24.696,21.892 26.783 63.514 33.217" style="max-width:656px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-expanded.png" alt="Поле With tags задаёт поиск. Адрес дашборда вручную вводить не нужно."><figcaption>Поле With tags задаёт поиск. Адрес дашборда вручную вводить не нужно.</figcaption></figure>
+<p>Раскройте <strong>Options</strong>, если под заголовком нет флажков. Включите <strong>Show as dropdown</strong>, чтобы появилось меню «Разбор сбоя». Отметьте <strong>Include current time range</strong>, чтобы передавать начало и конец периода. Остальные два флажка оставьте пустыми. Нажмите <strong>Back to list</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 33.391 63.919 58.087" data-marks="21.892 38.087 33.243 41.217,21.892 41.391 36.892 44.522,22.027 52.87 30.135 56.696" style="max-width:636px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-filled.png" alt="Должны быть отмечены только первые два пункта. Back to list возвращает к списку ссылок."><figcaption>Должны быть отмечены только первые два пункта. Back to list возвращает к списку ссылок.</figcaption></figure>
+<p>Проверьте, что в строке ссылки рядом с названием стоит тег. Вверху нажмите <strong>Back to dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 2.261 99.865 33.043" data-marks="22.162 22.261 45.0 26.261,81.351 22.261 90.811 25.913,78.378 3.13 89.595 7.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-linklist.png" alt="В списке одна строка типа dashboards. Вернитесь к обзору."><figcaption>В списке одна строка типа dashboards. Вернитесь к обзору.</figcaption></figure>
+<p>Нажмите <strong>Save dashboard</strong>, затем <strong>Save</strong>. Дождитесь <strong>Dashboard saved</strong>. Если справа осталась кнопка <strong>Exit edit</strong>, нажмите её. Обновите страницу браузера.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="40.676 2.087 100.0 14.435" data-marks="89.595 3.478 97.838 7.13,45.135 7.826 53.649 11.652" style="max-width:878px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-beforesave.png" alt="Слева от календаря появится меню. Сохраните ссылку до перехода на другой экран."><figcaption>Слева от календаря появится меню. Сохраните ссылку до перехода на другой экран.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.324 0.0 100.0 32.522" data-marks="50.541 3.652 67.973 6.957,56.486 26.957 61.757 30.957" style="max-width:750px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-save1.png" alt="Подтвердите сохранение обзора."><figcaption>Подтвердите сохранение обзора.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="71.622 2.087 100.0 14.783" data-marks="72.838 7.304 99.595 12.696,84.324 3.478 89.865 7.13" style="max-width:420px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-outcome.png" alt="После сообщения об успешном сохранении выйдите из режима редактирования."><figcaption>После сообщения об успешном сохранении выйдите из режима редактирования.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Если перейти на другой дашборд до сохранения, Grafana может показать предупреждение. Если увидите Unsaved changes, выберите Cancel, проверьте настройки и сохраните их перед повторным переходом.</p>
+</section>
+<section class="part" id="s7">
+<h2><span class="sec">§7</span>Проверка ссылки на шести минутах</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Оба дашборда сохранены с одинаковым периодом. По двум одинаковым получасовым графикам нельзя понять, сработала ли передача времени. Изменим период только на обзоре.</p>
+<p>На обзоре нажмите на даты справа от меню <strong>Разбор сбоя</strong>. В поле <strong>From</strong> укажите <code>2026-12-11 12:09:00</code>, в <strong>To</strong> — <code>2026-12-11 12:15:00</code>. Нажмите <strong>Apply time range</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="44.324 6.783 90.541 31.826" data-marks="55.946 8.0 85.541 11.652,53.108 16.174 68.243 19.826,53.108 21.565 68.243 25.565,57.838 26.609 68.649 30.435" style="max-width:684px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-short.png" alt="В шесть минут попадут и исходный уровень ошибок, и пик, и спад."><figcaption>В шесть минут попадут и исходный уровень ошибок, и пик, и спад.</figcaption></figure>
+<p>Над панелью нажмите <strong>Разбор сбоя</strong>. В списке выберите <strong>Сбой orders · маршруты</strong>. Если список пуст, проверьте тег в колонке Tags из §5 и в поле With tags из §6. В обоих местах нажмите Enter после ввода и сохраните изменения на соответствующем дашборде.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.27 6.609 87.973 22.261" data-marks="45.0 7.826 53.514 11.652,41.892 11.478 56.892 15.826,55.811 7.826 85.541 11.652" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-target.png" alt="До перехода проверьте 12:09–12:15. Откройте найденный дашборд из списка."><figcaption>До перехода проверьте 12:09–12:15. Откройте найденный дашборд из списка.</figcaption></figure>
+<p>Сверьте название вверху и обе границы периода. Наведите мышь на точку ровно над 12:12. В подсказке должны быть три пути. Если открылись прежние полчаса, вернитесь кнопкой «Назад» браузера и проверьте <strong>Include current time range</strong> в настройках ссылки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 0.0 87.703 39.478" data-marks="32.703 0.174 46.622 3.478,55.811 7.826 85.541 11.652,41.216 18.609 54.324 29.565" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-jump.png" alt="После перехода изменились название и число линий. Даты и время остались прежними."><figcaption>После перехода изменились название и число линий. Даты и время остались прежними.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Список «Разбор сбоя» мы добавили только на обзор. На экране с маршрутами он исчезает. Назад можно вернуться кнопкой браузера. Пока останьтесь на графике с маршрутами.</p>
+</section>
+<section class="part" id="s8">
+<h2><span class="sec">§8</span>Аннотация на пике</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Зафиксируем наблюдение там, где другой человек сможет его проверить. Время в карточке относится к выбранной точке графика.</p>
+<p>На графике <strong>HTTP 500 в секунду · по маршрутам</strong> наведите мышь на зелёную точку над <strong>12:12</strong>. Дождитесь времени <strong>2026-12-11 12:12:00</strong> в подсказке. Один раз нажмите на точку, не перетаскивая мышь. Внизу закреплённой подсказки нажмите <strong>Add annotation</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 12.0 60.405 39.304" data-marks="40.0 16.696 42.432 19.652,41.622 18.957 53.784 22.087,41.892 28.87 51.486 32.0" style="max-width:586px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-context.png" alt="Щелчок по точке закрепляет подсказку и открывает команду добавления заметки."><figcaption>Щелчок по точке закрепляет подсказку и открывает команду добавления заметки.</figcaption></figure>
+<p>Сверьте время в правом верхнем углу формы. Если промахнулись, нажмите <strong>Cancel</strong> и выберите нужную точку ещё раз. В поле <strong>Description</strong> вставьте текст ниже.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="24.459 31.652 57.973 55.304" data-marks="44.865 33.217 56.622 36.348,25.676 37.913 56.486 42.783,48.243 50.609 52.838 53.739" style="max-width:496px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-form.png" alt="Время относится к точке, которую вы выбрали. Cancel закроет форму без записи."><figcaption>Время относится к точке, которую вы выбрали. Cancel закроет форму без записи.</figcaption></figure>
+<figure class="code"><figcaption>Наблюдение и следующая проверка</figcaption><pre><code>/create · 10,4 HTTP 500/с. Проверить журналы orders.</code></pre></figure>
+<p>Ниже щёлкните в <strong>Tags</strong> по <strong>Add tags</strong>. Введите <code>incident-59</code> и нажмите Enter. Это тег события. Если Grafana уже предлагает такой тег, выберите его из списка.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="24.595 32.0 57.568 54.783" data-marks="25.811 38.261 56.351 42.783,25.811 44.87 56.486 51.826" style="max-width:488px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-tagmenu.png" alt="Подтвердите текст тега. Он понадобится для поиска этой записи на обзоре."><figcaption>Подтвердите текст тега. Он понадобится для поиска этой записи на обзоре.</figcaption></figure>
+<p>После появления отдельной метки <strong>incident-59</strong> нажмите синюю кнопку <strong>Save</strong> внизу карточки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="24.459 32.0 57.703 55.478" data-marks="27.973 45.391 35.811 48.696,52.568 50.609 56.486 53.913" style="max-width:492px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-note.png" alt="Перед сохранением проверьте текст, время и тег события."><figcaption>Перед сохранением проверьте текст, время и тег события.</figcaption></figure>
+<p>Отведите мышь в сторону. На графике останется пунктир. Наведите указатель на маленький треугольник у нижнего конца линии, прямо над подписью времени. Если открылись числа рядов, сдвиньте указатель чуть ниже.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 12.0 60.405 39.304" data-marks="39.73 16.696 42.568 33.913,38.108 31.826 43.919 35.478" style="max-width:590px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-pin.png" alt="Голубой пунктир отмечает 12:12. Наводите на основание линии у оси времени."><figcaption>Голубой пунктир отмечает 12:12. Наводите на основание линии у оси времени.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 12.522 60.405 44.174" data-marks="28.919 33.043 53.378 42.783" style="max-width:590px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-read.png" alt="В карточке видны текст и тег. Заметка сохранена отдельно от настроек графика."><figcaption>В карточке видны текст и тег. Заметка сохранена отдельно от настроек графика.</figcaption></figure>
+<details class="more"><summary>Как исправить заметку или отменить правку</summary>
+<p>Наведите мышь на основание отметки. Переведите указатель на карандаш в правом верхнем углу карточки и нажмите его. Значок корзины рядом удаляет запись. На обзоре отметку можно временно скрыть переключателем «События orders» после настройки запроса.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="27.703 31.304 54.595 43.652" data-marks="49.054 33.565 51.081 36.348" style="max-width:398px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-read.png" alt="Карандаш расположен слева от корзины."><figcaption>Карандаш расположен слева от корзины.</figcaption></figure>
+<p>Исправьте текст или тег и нажмите <strong>Save</strong>. Чтобы выйти без изменений, нажмите <strong>Cancel</strong>. Для упражнения сохраните исходный тег <code>incident-59</code>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="24.459 31.652 57.838 55.304" data-marks="25.811 38.261 56.216 42.783,48.108 50.609 56.486 53.913" style="max-width:494px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-editnote.png" alt="В заголовке Edit annotation. Здесь вы меняете существующую запись."><figcaption>В заголовке Edit annotation. Здесь вы меняете существующую запись.</figcaption></figure>
+</details>
+<p class="practice"><strong>На практике.</strong> Мы записали время наблюдения и значение. По одной точке нельзя определить точное начало сбоя или его причину. Если команды добавления нет, проверьте вход под учебной учётной записью, права на аннотации и тип панели Time series.</p>
+</section>
+<section class="part" id="s9">
+<h2><span class="sec">§9</span>Одна заметка на двух дашбордах</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Увидим на общем графике комментарий, оставленный на другом экране. Для этого найдём в Grafana события с тегом incident-59.</p>
+<p>Нажмите кнопку «Назад» в браузере. Вверху должно появиться «Сбой orders · обзор». Проверьте, что период включает 12:12. Сейчас на обзоре нет отметки, так как заметку создали на панели с маршрутами.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 0.0 88.919 38.957" data-marks="32.838 0.174 44.459 3.478,84.459 3.478 88.243 7.304,38.919 16.696 43.378 33.913" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-returned.png" alt="На обзоре видна только линия сервиса. Вверху справа нажмите Edit."><figcaption>На обзоре видна только линия сервиса. Вверху справа нажмите Edit.</figcaption></figure>
+<p>Нажмите <strong>Edit</strong>, затем <strong>Settings</strong>. Вверху откройте <strong>Annotations</strong>. Встроенную строку Annotations &amp; Alerts оставьте как есть. Нажмите <strong>Add annotation query</strong>. Если уже есть пользовательские запросы, нажмите <strong>New query</strong> под списком.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="70.676 2.087 100.0 7.478" data-marks="79.324 3.304 84.73 7.13" style="max-width:434px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-overview.png" alt="В режиме редактирования Settings находится справа от Add."><figcaption>В режиме редактирования Settings находится справа от Add.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 9.217 73.919 70.957" data-marks="27.973 13.739 36.216 17.739,50.676 63.826 69.595 69.391" style="max-width:786px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-ann.png" alt="Откройте вкладку Annotations и добавьте собственный запрос событий."><figcaption>Откройте вкладку Annotations и добавьте собственный запрос событий.</figcaption></figure>
+<p>В поле <strong>Name</strong> введите <strong>События orders</strong>. Раскройте <strong>Data source</strong> и выберите <strong>-- Grafana --</strong>. Измерения хранятся в Prometheus, а введённая вручную заметка — в Grafana.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 7.826 56.757 35.304" data-marks="22.027 15.13 55.27 18.957,21.892 20.87 55.541 24.87,22.297 28.87 44.054 33.391" style="max-width:534px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-sources.png" alt="Выберите встроенный источник Grafana. Поле для PromQL исчезнет."><figcaption>Выберите встроенный источник Grafana. Поле для PromQL исчезнет.</figcaption></figure>
+<p>Оставьте <strong>Enabled</strong> включённым, а <strong>Hidden</strong> выключенным. Так Grafana будет искать события и покажет на дашборде переключатель для них. В <strong>Show in</strong> оставьте <strong>All panels</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 19.478 56.622 53.565" data-marks="21.757 25.043 30.676 31.304,21.757 31.652 30.541 38.609,21.892 48.174 55.405 52.0" style="max-width:530px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-graf.png" alt="Первый флажок включает запрос. Второй скрывает его переключатель."><figcaption>Первый флажок включает запрос. Второй скрывает его переключатель.</figcaption></figure>
+<p>В разделе <strong>Query</strong> оставьте <strong>Query type</strong> равным <strong>Annotations &amp; Alerts</strong>. Раскройте список <strong>Filter by</strong> и выберите <strong>Tags</strong>. При выборе Dashboard поиск ограничился бы событиями обзора.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 53.043 56.892 81.565" data-marks="22.027 58.435 55.27 62.261,21.892 64.174 55.405 68.174,22.297 74.261 54.865 79.826" style="max-width:536px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-by.png" alt="В списке Filter by выберите нижний пункт Tags."><figcaption>В списке Filter by выберите нижний пункт Tags.</figcaption></figure>
+<p>В появившемся поле <strong>Tags</strong> нажмите <strong>Filter by tag</strong>, наберите <code>incident-59</code> и выберите тег из подсказки. Оставьте <strong>Match any</strong> выключенным. Для одного тега оба режима равнозначны.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 73.391 56.757 95.304" data-marks="22.027 84.522 55.27 88.522,22.297 88.174 54.595 91.652" style="max-width:536px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-match.png" alt="Число рядом с тегом показывает количество записей. Если тега нет, проверьте сохранённую аннотацию."><figcaption>Число рядом с тегом показывает количество записей. Если тега нет, проверьте сохранённую аннотацию.</figcaption></figure>
+<p>Когда тег появится внутри поля, нажмите <strong>Back to list</strong>. Найдите строку «События orders», затем вверху нажмите <strong>Back to dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 79.652 56.486 97.043" data-marks="24.189 85.043 32.162 88.174,27.703 91.826 35.811 95.478" style="max-width:532px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-filter.png" alt="В поле Tags должна остаться отдельная метка incident-59."><figcaption>В поле Tags должна остаться отдельная метка incident-59.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 2.087 99.189 36.522" data-marks="22.027 25.739 36.081 29.739,78.649 3.304 89.459 7.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-queries.png" alt="В списке две строки. Встроенный запрос остался на месте."><figcaption>В списке две строки. Встроенный запрос остался на месте.</figcaption></figure>
+<p>Над графиком появился переключатель <strong>События orders</strong>. Наведите мышь на основание пунктирной линии в 12:12. Сверьте текст с заметкой на графике маршрутов.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 6.957 61.892 43.826" data-marks="21.081 7.826 32.838 11.652,28.919 33.043 53.378 42.783" style="max-width:612px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-shared.png" alt="На обзоре пунктир красный из-за настройки Color у запроса. Время, текст и тег совпадают с исходной записью."><figcaption>На обзоре пунктир красный из-за настройки Color у запроса. Время, текст и тег совпадают с исходной записью.</figcaption></figure>
+<p class="practice"><strong>На практике.</strong> Одна запись теперь видна в двух местах. При исправлении описания достаточно обновить аннотацию один раз и обновить графики. Не создавайте вторую заметку с тем же текстом.</p>
+</section>
+<section class="part" id="s10">
+<h2><span class="sec">§10</span>Как скрыть отметки и сохранить нужный вид</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Проверим, что выключение событий не меняет измерения. Затем сохраним обзор так, чтобы при следующем открытии сразу был виден нужный интервал.</p>
+<p>Нажмите на синий переключатель <strong>События orders</strong> слева над панелью. Отведите мышь от графика. Пунктир исчезнет, а пик останется на той же высоте.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 6.957 61.892 39.304" data-marks="28.784 7.826 32.568 11.478,40.0 16.522 42.297 33.913" style="max-width:614px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-visible.png" alt="При включённом запросе событий на графике есть вертикальная линия."><figcaption>При включённом запросе событий на графике есть вертикальная линия.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 6.957 61.892 39.304" data-marks="28.784 7.826 32.568 11.478,34.73 16.87 43.514 20.348" style="max-width:614px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-hidden.png" alt="При выключенном переключателе осталась исходная линия ошибок. Чтобы показать заметку, нажмите серый переключатель."><figcaption>При выключенном переключателе осталась исходная линия ошибок. Чтобы показать заметку, нажмите серый переключатель.</figcaption></figure>
+<p>Включите <strong>События orders</strong> снова. Убедитесь, что пунктир вернулся. Оставьте выбранными <strong>12:09–12:15 UTC</strong>. Нажмите <strong>Save dashboard</strong> справа вверху.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 2.087 100.0 14.783" data-marks="21.081 7.826 32.973 11.652,55.811 7.826 85.541 11.652,89.73 3.304 97.568 7.13" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-visible.png" alt="Перед сохранением проверьте синий переключатель и обе границы периода."><figcaption>Перед сохранением проверьте синий переключатель и обе границы периода.</figcaption></figure>
+<p>В окне сохранения отметьте <strong>Update default time range</strong>, если видите этот пункт. Он сделает шесть минут исходным периодом обзора. Нажмите <strong>Save</strong>. После сообщения Dashboard saved нажмите <strong>Exit edit</strong>, если кнопка ещё видна.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="49.324 0.0 100.0 35.826" data-marks="50.676 10.609 71.892 15.13,56.486 30.087 61.892 34.087" style="max-width:750px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-checked.png" alt="Без флажка при открытии из списка может вернуться старый получасовой период."><figcaption>Без флажка при открытии из списка может вернуться старый получасовой период.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="71.757 2.087 100.0 14.957" data-marks="84.324 3.304 90.0 7.13" style="max-width:418px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-outcome.png" alt="Выйдите из режима редактирования после успешного сохранения."><figcaption>Выйдите из режима редактирования после успешного сохранения.</figcaption></figure>
+<p>Откройте <strong>Dashboards</strong> слева и снова выберите <strong>Сбой orders · обзор</strong>. Проверьте период, переключатель событий, пунктир и меню. Если открылись полчаса, повторно задайте интервал из §7 и сохраните его с флажком периода.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="0.0 11.478 49.595 31.478" data-marks="0.405 12.174 13.243 15.826,26.622 26.261 40.405 29.739" style="max-width:734px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-listing.png" alt="Проверяйте сохранённый период через список дашбордов. В адресе уже открытой вкладки могли остаться даты."><figcaption>Проверяйте сохранённый период через список дашбордов. В адресе уже открытой вкладки могли остаться даты.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.541 6.783 87.838 39.13" data-marks="21.081 7.826 32.838 11.652,45.135 7.826 53.514 11.652,55.676 7.826 85.405 11.652,39.865 16.348 42.297 34.087" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-final.png" alt="После повторного открытия видны шесть минут, меню перехода и событие в 12:12."><figcaption>После повторного открытия видны шесть минут, меню перехода и событие в 12:12.</figcaption></figure>
+<details class="more" id="controls-9"><summary>Как убрать меню, открыть ссылку в новой вкладке или вернуть пропавший переключатель</summary>
+<p>На обзоре нажмите <strong>Edit</strong>, затем <strong>Settings</strong>. Чтобы изменить переход, откройте <strong>Links</strong>. В существующей строке нажмите <strong>dashboards</strong> слева от названия «Разбор сбоя».</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 12.348 92.838 30.957" data-marks="41.892 13.739 47.027 17.565,22.162 22.435 31.622 26.261" style="max-width:970px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-linklist.png" alt="Откройте существующую ссылку. New link создаст ещё одну."><figcaption>Откройте существующую ссылку. New link создаст ещё одну.</figcaption></figure>
+<p>Чтобы показать прямую ссылку вместо меню, снимите <strong>Show as dropdown</strong>. Оставьте <strong>Include current time range</strong> включённым. Если хотите сохранить обзор в отдельной вкладке, отметьте <strong>Open link in new tab</strong>. Для перехода в той же вкладке снимите этот флажок.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 33.391 63.919 57.739" data-marks="21.892 38.087 34.595 41.391,21.892 41.391 37.432 44.87,21.892 48.0 34.189 51.478,22.027 52.87 30.0 56.522" style="max-width:638px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-directoption.png" alt="Первый флажок меняет вид ссылки, второй передаёт время, последний отвечает за новую вкладку. Переменных в этой паре дашбордов нет."><figcaption>Первый флажок меняет вид ссылки, второй передаёт время, последний отвечает за новую вкладку. Переменных в этой паре дашбордов нет.</figcaption></figure>
+<p>Нажмите <strong>Back to list</strong> и <strong>Back to dashboard</strong>. Вместо меню появится имя дашборда с маршрутами.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 6.435 69.73 15.826" data-marks="39.865 7.826 53.649 11.652" style="max-width:726px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-directbutton.png" alt="Такая кнопка удобна, когда есть только один переход."><figcaption>Такая кнопка удобна, когда есть только один переход.</figcaption></figure>
+<p>Чтобы вернуть меню, снова откройте эту строку в Links. Включите первые два флажка и снимите остальные. Вернитесь через <strong>Back to list</strong> и <strong>Back to dashboard</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="21.081 33.391 63.784 57.217" data-marks="21.892 37.739 38.784 44.696,21.892 44.696 43.919 51.652,22.027 52.87 30.135 56.696" style="max-width:632px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-filled.png" alt="Для продолжения оставьте меню и передачу времени включёнными."><figcaption>Для продолжения оставьте меню и передачу времени включёнными.</figcaption></figure>
+<p>Если на обзоре нет переключателя <strong>События orders</strong>, откройте <strong>Settings</strong>, затем <strong>Annotations</strong>. Щёлкните по строке <strong>События orders</strong>.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.811 11.304 66.351 31.652" data-marks="27.838 13.565 36.216 17.739,22.162 25.913 34.865 29.565" style="max-width:674px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-queries.png" alt="Откройте свой запрос во второй строке."><figcaption>Откройте свой запрос во второй строке.</figcaption></figure>
+<p>Проверьте флажок <strong>Hidden</strong>. Когда он установлен, график может показывать события, хотя переключателя сверху нет.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.946 19.652 57.432 40.0" data-marks="21.892 24.87 32.703 31.478,21.892 31.478 30.946 38.957" style="max-width:540px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-hidecheck.png" alt="Оба флажка включены. Запрос работает, но переключатель скрыт."><figcaption>Оба флажка включены. Запрос работает, но переключатель скрыт.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 6.783 61.351 38.957" data-marks="21.081 7.652 32.838 11.826,39.865 16.348 42.297 33.913" style="max-width:606px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-notoggle.png" alt="Место слева над графиком пустое, а отметка события осталась."><figcaption>Место слева над графиком пустое, а отметка события осталась.</figcaption></figure>
+<p>Снимите <strong>Hidden</strong> и включите <strong>Enabled</strong>. Нажмите <strong>Back to list</strong> и <strong>Back to dashboard</strong>. После проверки сохраните дашборд через <strong>Save dashboard</strong> и <strong>Save</strong>, если меняли настройки.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.676 24.348 56.757 40.0" data-marks="21.757 25.043 30.135 31.304,21.757 31.652 30.135 38.783" style="max-width:534px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-editquery.png" alt="Для привычного вида оставьте Enabled включённым, а Hidden выключенным."><figcaption>Для привычного вида оставьте Enabled включённым, а Hidden выключенным.</figcaption></figure>
+</details>
+<p class="practice"><strong>На практике.</strong> Если пропала отметка, проверьте по порядку период, переключатель, источник Grafana и тег события. Если пропала только кнопка, начните с Hidden.</p>
+</section>
+<section class="part" id="s11">
+<h2><span class="sec">§11</span>Проверка гипотезы и передача смены</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Выясним, какой маршрут дал дополнительные восемь ошибок в секунду. Для этого нужны измерения до пика, на пике и после него.</p>
+<p>На обзоре раскройте <strong>Разбор сбоя</strong> и нажмите <strong>Сбой orders · маршруты</strong>. Оставьте интервал 12:09–12:15 UTC. Наведите мышь на нижнюю линию над 12:10.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="37.568 6.957 87.297 18.435" data-marks="45.0 7.826 53.514 11.652,41.892 11.478 56.892 15.826" style="max-width:736px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-target.png" alt="Перейдите по сохранённой ссылке к деталям за те же шесть минут."><figcaption>Перейдите по сохранённой ссылке к деталям за те же шесть минут.</figcaption></figure>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 12.0 60.405 44.174" data-marks="28.108 30.087 30.541 33.391,29.595 32.174 42.703 42.957" style="max-width:592px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-before.png" alt="В 12:10 каждый путь даёт 2,4 ошибки в секунду. Суммарно 7,2."><figcaption>В 12:10 каждый путь даёт 2,4 ошибки в секунду. Суммарно 7,2.</figcaption></figure>
+<p>Сдвиньте указатель на верхнюю точку в 12:12. У вершины линии появятся значения трёх маршрутов.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 12.0 60.405 39.13" data-marks="39.73 16.522 42.432 20.0,41.351 18.609 54.189 29.217" style="max-width:592px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-jump.png" alt="В 12:12 изменился только /create. Вычитаем 2,4 из 10,4 и получаем 8 дополнительных ошибок в секунду."><figcaption>В 12:12 изменился только /create. Вычитаем 2,4 из 10,4 и получаем 8 дополнительных ошибок в секунду.</figcaption></figure>
+<p>Переведите указатель на нижнюю линию в 12:14. Проверьте, остался ли прирост.</p>
+<figure class="shot-fig" data-size="1480 1150" data-crop="20.405 12.0 67.432 44.0" data-marks="51.622 30.087 54.189 33.391,53.108 32.348 66.081 42.957" style="max-width:696px;margin:1.2em auto"><img loading="lazy" src="assets/5-9-after.png" alt="В 12:14 все три значения снова равны 2,4. Общая скорость вернулась к 7,2."><figcaption>В 12:14 все три значения снова равны 2,4. Общая скорость вернулась к 7,2.</figcaption></figure>
+<p>Весь наблюдаемый прирост относится к созданию заказа. При этом /health и /list тоже возвращали ошибки. Их скорость не менялась. По метрикам нельзя узнать, почему запросы завершались кодом 500.</p>
+<h3>Тренажёр · сравните два экрана</h3>
+<p>Переместите ползунок с 12:10 на 12:12. В списке «Экран» переключитесь с обзора на маршруты. Проверьте, сохранилось ли время. Снимите флажок события и посмотрите, изменились ли значения. Затем перейдите к 12:14.</p>
+<div class="scheme" id="lab59">
+<label>Экран <select><option>Обзор</option><option>Маршруты</option></select></label>
+<label><input type="checkbox" checked> Событие в 12:12</label>
+<svg viewBox="0 0 460 204" role="img" aria-label="Скорость ошибок HTTP 500 за шесть минут"></svg>
+<label for="time59">Время UTC · шаг 15 секунд</label><input id="time59" type="range" min="0" max="24" step="1" value="4">
+<output aria-live="polite"></output><div class="event">12:12 · /create · 10,4 HTTP 500/с. Проверить журналы orders.</div>
+<p class="hint">Серая линия следует за ползунком. Пунктир отмечает событие. В режиме «Маршруты» зелёная линия показывает /create, синяя — совпадающие /health и /list.</p></div>
+<script>(()=>{const data=[2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 5.06667, 7.73333, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 7.73333, 5.06667, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4]
+const root=document.querySelector('#lab59'),mode=root.querySelector('select'),mark=root.querySelector('[type=checkbox]'),input=root.querySelector('[type=range]'),svg=root.querySelector('svg'),out=root.querySelector('output')
+const x=i=>36+i*16.5,y=v=>172-v*9,fmt=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:2}),pad=v=>String(v).padStart(2,'0')
+function update(){
+const i=+input.value,split=mode.selectedIndex===1,clock='12:'+pad(9+Math.floor(i/4))+':'+pad(i%4*15)
+let g=''
+for(let t of [0,4,8,12,16])g+='<path stroke="#d4dee8" d="M36 '+y(t)+'H432"/><text x="28" y="'+(y(t)+5)+'" text-anchor="end">'+t+'</text>'
+for(let j of [0,12,24])g+='<text x="'+x(j)+'" y="195" text-anchor="middle">12:'+pad(9+j/4)+'</text>'
+function line(arr,c){g+='<polyline fill="none" stroke="'+c+'" stroke-width="3" points="'+arr.map((v,k)=>x(k)+','+y(v)).join(' ')+'"/><circle cx="'+x(i)+'" cy="'+y(arr[i])+'" r="5" fill="'+c+'"/>'}
+g+='<path stroke="#526072" stroke-width="2" d="M'+x(i)+' 12V172"/>'
+if(split)line(data.map(()=>2.4),'#2468bd')
+line(data.map(v=>split?v:v+4.8),'#178255')
+if(mark.checked)g+='<path stroke="#bd3826" stroke-dasharray="5 4" stroke-width="2.5" d="M234 10V172"/>'
+svg.innerHTML='<g font-family="sans-serif" font-size="15" fill="#273447">'+g+'</g>'
+root.querySelector('.event').hidden=!mark.checked
+out.textContent=clock+' UTC · HTTP 500/с · '+(split?'/create '+fmt(data[i])+' · /health 2,4 · /list 2,4':'Всего '+fmt(data[i]+4.8))
+input.setAttribute('aria-valuetext',clock+' UTC')
+}
+root.addEventListener('input',update);update()})()</script>
+<p>Для передачи смены составьте три предложения. Укажите время и величину отклонения, назовите затронутый маршрут и предложите следующую проверку. Не приписывайте сбой базе данных или новой версии без подтверждения.</p>
+<details class="more"><summary>Сверить запись об инциденте</summary><p>11 декабря 2026 года между 12:10 и 12:12 UTC скорость HTTP 500 у orders выросла с 7,2 до 15,2 в секунду. Весь прирост пришёлся на /create, к 12:14 показатель вернулся к исходному уровню. Проверить журналы orders и трассировки неудачных запросов /create за 12:09–12:15 UTC.</p></details>
+<p class="practice"><strong>На практике.</strong> По графику мы выбрали маршрут и временное окно для поиска. Для проверки причины в рабочей системе понадобятся журналы или трассировки. Учебный стенд содержит только метрики.</p>
+</section>
+<section class="part" id="s12">
+<h2><span class="sec">§12</span>Словарь</h2>
+<dl class="gl"><dt>Dashboard link</dt><dd>Ссылка в верхней части дашборда. В нашем примере Grafana строит список переходов по тегу.</dd><dt>With tags</dt><dd>Условие поиска дашбордов по тегам, которые назначили в General.</dd><dt>Include current time range</dt><dd>Передача выбранного периода при переходе по ссылке.</dd><dt>Аннотация</dt><dd>Запись о событии с временем, описанием и необязательными тегами.</dd><dt>Annotation query</dt><dd>Запрос событий для отображения на графиках. Здесь он ищет записи с тегом incident-59.</dd><dt>Enabled и Hidden</dt><dd>Первый флажок включает запрос событий, второй скрывает его переключатель на дашборде.</dd><dt>Инцидент</dt><dd>Событие, которое нарушает или ухудшает работу сервиса. В примере выросла скорость ответов HTTP 500 при создании заказа.</dd></dl>
+<ul class="sources"><li><a href="https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/manage-dashboard-links/">Grafana · ссылки между дашбордами</a></li><li><a href="https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/annotate-visualizations/">Grafana · аннотации, теги и поиск событий</a></li></ul>
+</section>
+<div class="pager"><a href="5-8-grafana-expressions.html">← 5.8 Вычисления в Grafana</a><a href="index.html">К оглавлению</a><span class="pager__soon">5.10 Дашборды как код →</span></div>
+        <div class="colophon"><span>Лекция 5.9 · Grafana</span><span class="author-line">Автор: Макаров Максим Николаевич</span></div>
+      </main>
+    </div>
+  </div>
+  <script src="grafana.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
