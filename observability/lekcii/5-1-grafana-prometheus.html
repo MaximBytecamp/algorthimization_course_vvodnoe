@@ -83,6 +83,7 @@
         </nav>
         <section class="part" id="s1">
           <h2><span class="sec">§1</span>Кто хранит данные и кто строит график</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Когда график пуст, нужно понять, где искать данные. Проследим путь от счётчика в приложении до линии на экране.</p>
 
 <p>В <a href="4-9-medlennye-zaprosy.html">предыдущей лекции</a> мы работали со счётчиком <code>http_requests_total</code>. Он показывает, сколько запросов обработал сервис. Загрузим одну и ту же историю в Prometheus на каждом компьютере. Тогда мы сможем сравнить графики вплоть до минуты.</p>
           <p>Данные уже собраны. Осталось показать Grafana, где их искать. Для этого мы сохраним адрес Prometheus и дадим подключению имя <strong>Prometheus Lab</strong>. Такое подключение в Grafana называется источником данных.</p>
@@ -95,9 +96,11 @@
           <p>На схеме показаны два процесса. При сборе данных Prometheus обращается к приложению и сохраняет значения счётчиков. При просмотре истории Grafana отправляет в Prometheus запрос и указывает период. Prometheus выполняет запрос, а Grafana строит график по полученным значениям.</p>
           
 <p>Когда вы снова откроете сохранённую панель, Grafana прочитает её настройки и повторит запрос. Сами измерения хранятся в Prometheus. Если там больше нет данных за выбранный период, панель откроется с пустым графиком.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> Если старый график опустел, проверьте, остались ли измерения за этот период в Prometheus. В сохранённой панели хранится запрос, а не его прошлый результат.</p>
+</section>
         <section class="part" id="s2">
           <h2><span class="sec">§2</span>Файлы для практики</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Подготовим одинаковую историю и конфигурацию стенда, чтобы результаты запросов можно было сверять с примерами лекции.</p>
 <p>Для занятия понадобится Docker с командой <code>docker compose</code>. Если Docker ещё не установлен, выберите свою систему на <a href="https://docs.docker.com/desktop/setup/install/" target="_blank" rel="noopener">странице установки Docker Desktop</a>. После установки запустите приложение и дождитесь запуска движка. В Linux подойдёт и Docker Engine с плагином Compose.</p>
 <p>Откройте терминал или PowerShell и выполните обе команды. Первая должна вывести версию сервера, вторая — версию Compose. Если первая возвращает ошибку подключения, проверьте, запущен ли Docker.</p><figure class="code"><figcaption><span>Терминал</span><span>Проверка Docker</span></figcaption><pre><code>docker version --format '{{.Server.Version}}'
 docker compose version</code></pre></figure>
@@ -121,9 +124,11 @@ promtool tsdb create-blocks-from openmetrics requests.om store-51</code></pre></
   --web.listen-address=127.0.0.1:9099</code></pre></figure>
             <p>Подключите этот адрес в локальной Grafana. Даты в Explore задайте в UTC. Если интерфейс показывает московское время, период 12:00–12:30 UTC соответствует 15:00–15:30 по Москве.</p>
           </details>
-        </section>
+<p class="practice"><strong>На практике.</strong> Перед запуском проверьте наличие четырёх файлов в одной папке. Так Compose найдёт и настройки, и архив с историей.</p>
+</section>
         <section class="part" id="s3">
           <h2><span class="sec">§3</span>Первый запуск и проверка импорта</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Запустим сервисы и проверим импорт. Работающий интерфейс Grafana ещё не означает, что Prometheus загрузил историю.</p>
 <p>Дальше все команды выполняйте из папки с <code>compose.yaml</code>. Сначала проверим, что Compose прочитал файл. Если первая команда завершилась без сообщения об ошибке, выполните вторую.</p><figure class="code"><figcaption><span>Терминал</span><span>Проверка и запуск</span></figcaption><pre><code>docker compose config --quiet
 docker compose up -d</code></pre></figure>
 <p>При первом запуске Docker скачает образы. Сервис <code>unpack</code> распакует историю. Затем <code>import</code> вызовет <code>promtool</code> и подготовит данные. После этого запустятся Prometheus и Grafana. Проверим, чем закончился каждый этап.</p><figure class="code"><figcaption><span>Терминал</span><span>Состояние четырёх сервисов</span></figcaption><pre><code>docker compose ps -a
@@ -134,9 +139,11 @@ docker compose logs import</code></pre></figure>
 <p>В обоих блоках хранятся те же 480 рядов за разные интервалы. Во втором блоке у каждого ряда 121 отсчёт. Умножим 480 на 121 и получим 58 080.</p>
 <p>Откройте <a href="http://127.0.0.1:9099/-/ready" target="_blank" rel="noopener">проверку готовности Prometheus</a>. Дождитесь сообщения <code>Prometheus Server is Ready.</code> Затем проверьте <a href="http://127.0.0.1:3011/api/health" target="_blank" rel="noopener">состояние Grafana</a>. В ответе найдите <code>"database": "ok"</code>. Это проверка служебной базы Grafana. Доступ к рядам проверим отдельным запросом.</p>
 <details class="more"><summary>Если запуск остановился</summary><p>При ошибке unpack проверьте имя архива и выполните <code>docker compose logs unpack</code>. Если Docker сообщает <code>port is already allocated</code>, посмотрите в <code>docker ps</code>, какой контейнер занял 3011 или 9099. Если это уже запущенный учебный стенд, проверьте обе ссылки выше. При ошибке запуска Grafana выполните <code>docker compose logs grafana</code>.</p></details>
-        </section>
+<p class="practice"><strong>На практике.</strong> Состояния контейнеров, журнал импорта и проверки готовности помогают отделить сбой запуска от ошибки самого запроса.</p>
+</section>
         <section class="part" id="s4">
           <h2><span class="sec">§4</span>Вход и настройки Grafana</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> У браузера и Grafana разные адреса для доступа к Prometheus. Разберёмся, какой адрес проверять в браузере и какой вписать в настройки подключения.</p>
 <p class="gf-key">Малиновые рамки показывают, куда нажать или какое значение проверить. Цифры у рамок задают порядок действий. Чтобы увидеть весь экран, нажмите «Увеличить снимок».</p>
 <p>Откройте <a href="http://127.0.0.1:3011/login" target="_blank" rel="noopener">Grafana на своём компьютере</a>. При первом входе на свежем стенде введите <code>admin</code> в поля <strong>Email or username</strong> и <strong>Password</strong>. Нажмите <strong>Log in</strong>. Когда появится запрос на смену пароля, задайте свой пароль и сохраните его. При повторном запуске используйте уже изменённый пароль.</p>
 <figure data-size="2100 1500" data-marks="36 48 64 52.3,36 55 64 59,36 60 64 63.5" data-crop="32 36 68 69" data-order style="max-width:627px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-guide-login.png" loading="lazy" alt="Введите имя пользователя и пароль, затем нажмите Log in. При повторном входе используйте пароль, который вы задали на стенде."><figcaption>Введите имя пользователя и пароль, затем нажмите Log in. При повторном входе используйте пароль, который вы задали на стенде.</figcaption></figure>
@@ -154,9 +161,11 @@ default_theme = light
 allow_sign_up = false</code></pre></figure>
 <p>Раздел <code>[server]</code> задаёт порт веб-сервера. В <code>[date_formats]</code> выбран часовой пояс UTC, чтобы у группы совпадало время на оси графика. В разделе <code>[users]</code> указаны светлая тема и запрет самостоятельной регистрации. Если вы меняли тему в профиле, интерфейс может выглядеть иначе.</p>
 <p>Теперь откройте <code>prometheus.yml</code>. В нём задан интервал 15 секунд и пустой список <code>scrape_configs: []</code>. Приложение orders сейчас не запущено. В хранилище уже есть его история, поэтому в списке целей опроса может быть пусто, а запрос за выбранную дату вернёт данные.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> Различайте адрес в браузере и адрес источника внутри Grafana. При диагностике соединения важно проверять адрес со стороны того, кто отправляет запрос.</p>
+</section>
         <section class="part" id="s5">
           <h2><span class="sec">§5</span>Подключение источника Prometheus</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Сохраним адрес Prometheus один раз. Тогда в каждой новой панели достаточно будет выбрать источник по имени.</p>
 <p>Введите адрес, по которому к Prometheus может обратиться <strong>сервер Grafana</strong>. Если оба процесса запущены на одном компьютере, подходит адрес из первой строки таблицы. В нашем <code>compose.yaml</code> строка <code>network_mode: service:prometheus</code> даёт Grafana и Prometheus общий сетевой адрес. Поэтому внутри Grafana работает тот же адрес <code>http://127.0.0.1:9099</code>, который мы только что открывали в браузере. В обычной сети Compose у контейнеров разные адреса. Тогда нужен адрес из второй строки.</p>
           <div class="scheme">
             <table>
@@ -193,9 +202,11 @@ allow_sign_up = false</code></pre></figure>
 
 
 <figure data-size="1050 215" data-marks="11 82 23 99,5 18 42 32,64 34 75 50" style="max-width:1050px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-success.png" alt="Зелёное сообщение о запросе к API Prometheus и кнопка Save and test" loading="lazy" /><figcaption>После <strong>Save &amp; test</strong> Grafana подтвердила доступ к API.</figcaption></figure>
-        </section>
+<p class="practice"><strong>На практике.</strong> Если <strong>Save &amp; test</strong> прошёл успешно, Grafana связалась с Prometheus. Дальше проверим в Explore, есть ли данные за нужное время.</p>
+</section>
         <section class="part" id="s6">
           <h2><span class="sec">§6</span>Explore и часовой пояс</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Выберем источник и абсолютный период. Учебная история относится к конкретному дню, поэтому относительный диапазон может не содержать данных.</p>
 <p>В зелёном сообщении нажмите <strong>Explore view</strong> или откройте <strong>Explore</strong> слева. Здесь можно проверить запрос до создания дашборда. Вверху рядом с <strong>Outline</strong> раскройте список источников со значком факела и выберите <strong>Prometheus Lab</strong>. Сверьте название в строке A.</p>
 <figure data-size="660 159" data-marks="25 52 96 94" style="max-width:548px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-guide-lab.png" loading="lazy" alt="В списке рядом с Outline нажмите Prometheus Lab. Если источников несколько, сверяйте полное имя."><figcaption>В списке рядом с Outline нажмите Prometheus Lab. Если источников несколько, сверяйте полное имя.</figcaption></figure>
 
@@ -204,9 +215,11 @@ allow_sign_up = false</code></pre></figure>
 <p>В поле <strong>From</strong> введите <code>2026-12-11 12:00:00</code>, в <strong>To</strong> — <code>2026-12-11 12:30:00</code>. Нажмите <strong>Apply time range</strong>. Если вы оставили московский часовой пояс, этому же интервалу соответствуют 15:00–15:30 по Москве.</p>
 <figure data-size="1220 690" data-marks="47 24 67 41,54 43 67 51,68 74 80 81" data-crop="45 18 95 85" data-order style="max-width:610px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-time.png" alt="Календарь Explore с границами периода от 12:00 до 12:30 UTC" loading="lazy" /><figcaption>Поля <strong>From</strong> и <strong>To</strong> задают абсолютный период графика. Для данных этой главы используется UTC.</figcaption></figure>
 <p>Проверьте период в верхней строке Explore. Мы задали период поиска. Теперь проверим, сколько рядов есть в конце этого периода.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> При пустом графике сверяйте источник, обе границы периода и часовой пояс до изменения запроса.</p>
+</section>
         <section class="part" id="s7">
           <h2><span class="sec">§7</span>Первый запрос и проверка 48 рядов</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Посчитаем исходные ряды в конце периода, чтобы убедиться, что фильтры находят ожидаемые данные перед построением графика.</p>
 <p>У строки A есть два режима. <strong>Builder</strong> предлагает выбрать метрику и метки из списков. Для ввода готового выражения нажмите <strong>Code</strong> справа.</p><figure data-size="970 199" data-marks="93 4 99 17" style="max-width:970px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-step-builder.jpg" alt="Переключатель Code находится рядом с Builder над полями Metric и Label filters." loading="lazy"><figcaption>Переключатель Code находится рядом с Builder над полями Metric и Label filters.</figcaption></figure>
 <p>Вместо конструктора появится поле <strong>Enter a PromQL query</strong>. Под ним найдите стрелку слева от <strong>Options</strong>. Здесь мы укажем, за какие моменты времени вычислить выражение и в каком виде получить результат.</p><figure data-size="970 115" data-marks="1 68 11 88" style="max-width:970px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-step-editor.jpg" alt="Стрелка раскрывает параметры запроса. В режиме Both Grafana делает два запроса. Один возвращает историю, второй — значения на конец периода." loading="lazy"><figcaption>Стрелка раскрывает параметры запроса. В режиме Both Grafana делает два запроса. Один возвращает историю, второй — значения на конец периода.</figcaption></figure>
 <p>Вставьте выражение. Внутри скобок оставляем только сервис <code>orders</code> в окружении <code>prod</code>. Функция <code>count</code> посчитает, сколько временных рядов подошло под эти условия.</p><figure class="code"><figcaption><span>PromQL</span><span>Число рядов orders</span></figcaption><pre><code>count(http_requests_total{service="orders",env="prod"})</code></pre></figure>
@@ -219,9 +232,11 @@ allow_sign_up = false</code></pre></figure>
 <p>В области результата откройте <strong>Raw</strong>. Этот режим показывает строки ответа без графика. В единственной строке должно быть число 48.</p><figure data-size="1220 680" data-marks="93 54 99 60,90 65 96 71" data-crop="38 49 100 79" data-order style="max-width:756px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-instant.png" alt="Explore с запросом count, источником Prometheus Lab и значением 48" loading="lazy" /><figcaption>В Raw видна одна строка со значением 48.</figcaption></figure>
 <p>У каждой из восьми реплик есть три маршрута. Для каждого маршрута записаны два кода ответа, 200 и 500. Получаем 8 × 3 × 2 = 48 рядов. Функция <code>count</code> свернула их в один результат. Поэтому над числом 48 написано <strong>Result series: 1</strong>.</p>
 <p>Если вместо 48 вы видите <strong>No data</strong>, снова нажмите часы между стрелками и откройте календарь. Сверьте дату, время и часовой пояс с календарём в §6. После исправления нажмите <strong>Apply time range</strong> и повторите запрос.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> Для данных стенда ожидаем 48 рядов. Если число отличается, проверьте источник, метки и время запроса.</p>
+</section>
         <section class="part" id="s8">
           <h2><span class="sec">§8</span>Что отправил браузер и что вернул сервер</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Посмотрим параметры и ответ запроса, чтобы связать число в интерфейсе с моментом вычисления и отличать вызов Grafana от API Prometheus.</p>
 <p>Проверим, за какой момент Grafana получила число 48. Под запросом A нажмите <strong>Query inspector</strong>. В инспекторе видны параметры запроса и ответ сервера.</p><figure data-size="641 45" data-marks="74 14 99 88" style="max-width:641px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-step-inspect.jpg" alt="Кнопка Query inspector расположена справа от Query history." loading="lazy"><figcaption>Кнопка Query inspector расположена справа от Query history.</figcaption></figure>
 <p>На вкладке <strong>Query</strong> нажмите <strong>Refresh</strong>. В раскрытом объекте <code>request</code> найдите поля <code>url</code> и <code>method</code>. Браузер отправил POST на сервер Grafana. Поэтому в адресе виден путь <code>api/ds/query</code>.</p><figure data-size="1220 1150" data-marks="25 85 36 90,27 94 71 99.9" data-crop="24 82 76 100" data-order style="max-width:634px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-inspector.png" alt="Инспектор запроса Explore показывает его параметры и ответ" loading="lazy" /><figcaption>В поле <code>url</code> показан вызов Grafana, а в поле <code>method</code> указан POST.</figcaption></figure>
 <p>Нажмите <strong>Expand all</strong> и прокрутите содержимое инспектора до полей <code>from</code> и <code>to</code> в запросе. Это миллисекунды с начала эпохи Unix. Значение <code>1796992200000</code> соответствует 12:30 UTC. Ниже раскройте <strong>response → results → A</strong>.</p><figure data-size="1220 1150" data-marks="29 81 46 86,28 89 40 95" data-crop="24 69 57 100" data-order style="max-width:403px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-inspector-time.png" alt="В раскрытых данных запроса видны from, to и статус результата 200" loading="lazy" /><figcaption>После раскрытия запроса видны границы <code>from</code> и <code>to</code>. Ниже у результата A указан статус 200.</figcaption></figure>
@@ -237,9 +252,11 @@ allow_sign_up = false</code></pre></figure>
 }</code></pre></figure>
 <p><code>A</code> связывает ответ со строкой редактора. В <code>values</code> лежат два столбца. В первом — время вычисления, во втором — число рядов. Статус 200 относится к выполнению запроса. Он ничего не говорит о кодах ответов приложения orders.</p>
 <p>Теперь запросим то же число напрямую. Откройте <a target="_blank" rel="noopener" href="http://127.0.0.1:9099/api/v1/query?query=count%28http_requests_total%7Bservice%3D%22orders%22%2Cenv%3D%22prod%22%7D%29&amp;time=1796992200">запрос count в API Prometheus</a>. Найдите <code>data → result → 0 → value</code>. В паре <code>[1796992200, "48"]</code> время указано в секундах, значение передано строкой. Оба запроса относятся к одному моменту.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> Если коллега получил другое число по тому же запросу, сравните в инспекторе время вычисления и фильтры. Даже при одинаковом тексте запроса время может отличаться.</p>
+</section>
         <section class="part" id="s9">
           <h2><span class="sec">§9</span>Как найти всплеск на графике</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Найдём момент и маршрут всплеска. Число найденных рядов не показывает, когда и где участились ошибки.</p>
 <p>Число 48 говорит, сколько рядов мы нашли. Сколько раз сервис вернул ошибку, мы пока не знаем. Оставим только ответы с кодом 500 и посмотрим, как часто они появлялись на каждом маршруте.</p>
 
 <ol class="steps">
@@ -271,9 +288,11 @@ allow_sign_up = false</code></pre></figure>
           </div>
           <p>Браузер в обоих режимах обращается к <code>/api/ds/query</code> на сервере Grafana. В журнале Prometheus видны разные вызовы. Для <strong>Instant</strong> Grafana отправила <code>POST /api/v1/query</code>. Для графика <strong>Range</strong> она отправила <code>POST /api/v1/query_range</code> с границами периода и шагом. Для расследования полезно сначала заметить интервал всплеска на графике, а затем проверить значения близко к пику мгновенным запросом.</p>
         <p>В легенде нажмите <code>/create</code>, чтобы оставить одну линию. Наведите курсор сначала на 12:12, затем на 12:30. Сравните значения 10,4 и 2,4. Повторно нажмите <code>/create</code>, чтобы вернуть все маршруты.</p>
+<p class="practice"><strong>На практике.</strong> Если у вас есть доступ к журналам сервиса, начните с запросов к <code>/create</code> за минуту перед 12:12 UTC. Именно за эту минуту рассчитана скорость ошибок в точке 12:12.</p>
 </section>
         <section class="part" id="s10">
           <h2><span class="sec">§10</span>Ошибка соединения или пустой результат</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Различим отказ соединения и пустую выборку. Внешне оба случая мешают увидеть график, но проверять нужно разные причины.</p>
 <p>Разберём две причины, по которым вместо числа 48 можно получить пустой экран. В примере ниже пройдите путь запроса от Explore до результата. Переключите сценарий и посмотрите, на каком шаге результат изменился.</p>
           <div class="scheme path-scheme">
             <div id="grafana-source-path">
@@ -374,9 +393,11 @@ allow_sign_up = false</code></pre></figure>
 <figure data-size="1220 760" data-marks="47 22 68 38,65 73 74 79" data-crop="45 15 95 83" style="max-width:610px;margin:1.2em auto" class="shot-fig"><img src="assets/5-1-empty.png" alt="Explore показывает No data для конца периода в 13:30 UTC" loading="lazy" /><figcaption>В календаре выбран период 13:00–13:30 UTC. Под запросом видна надпись No data.</figcaption></figure>
 <p>Последний отсчёт в архиве записан в 12:30. В 13:30 он уже слишком стар для мгновенного запроса. Верните период <strong>12:00–12:30 UTC</strong> за тот же день и повторите запрос. Если в Raw снова появилось 48, подключение исправно.</p>
           <p>При ошибке подключения начинают с URL, сети и состояния сервера. При пустом ответе проверяют период, имя метрики и метки. У этих двух случаев разные места возникновения.</p>
-        </section>
+<p class="practice"><strong>На практике.</strong> При connection refused проверяйте адрес и доступность сервера. При No data — время, метрику и фильтры.</p>
+</section>
         <section class="part" id="s11">
           <h2><span class="sec">§11</span>Две проверки без подсказки</h2>
+<p class="purpose"><strong>Зачем этот шаг.</strong> Повторим подсчёт и поиск всплеска самостоятельно, чтобы проверить, умеем ли выбирать нужные ряды и режим запроса.</p>
 <p>Сначала определите, сколько рядов останется в 12:30, если учитывать только HTTP 500. Измените один фильтр в запросе из §7, выполните его в режиме Instant и раскройте ответ.</p>
 <details class="more"><summary>Сверить запрос и результат</summary><figure class="code"><figcaption><span>PromQL</span><span>Один код ответа</span></figcaption><pre><code>count(http_requests_total{service="orders",env="prod",status="500"})</code></pre></figure>
 <p>Сверьте свой запрос с редактором на снимке. Для подсчёта рядов в 12:30 нужен <strong>Instant</strong>.</p>
@@ -389,6 +410,7 @@ allow_sign_up = false</code></pre></figure>
 <p>В 12:12 получаем 10,4 ответа HTTP 500 в секунду, к 12:30 — 2,4. Последняя точка учитывает только предыдущую минуту. Всплеск произошёл раньше.</p></details>
 <p>Если переходите к следующей лекции, оставьте оба сервера включёнными. Чтобы сделать перерыв, выполните <code>docker compose stop</code> в папке стенда. Для продолжения запустите <code>docker compose up -d</code>. История и настройки сохраняются в томах Docker. При повторном запуске служебный файл <code>/data/imported</code> позволяет пропустить повторный импорт.</p>
         <p>Мы нашли всплеск в Explore. Коллеге пришлось бы повторить наш запрос и заново выставить время. В <a href="5-2-grafana-time-series.html">5.2</a> сохраним оба параметра на дашборде и добавим долю ошибок.</p>
+<p class="practice"><strong>На практике.</strong> Используйте Instant для проверки значения в выбранный момент, а Range — когда важно увидеть изменение и не пропустить всплеск.</p>
 </section>
         <section class="part" id="s12">
           <h2><span class="sec">§12</span>Глоссарий и документация</h2>
