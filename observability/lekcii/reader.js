@@ -41,7 +41,15 @@
         opener = button;
         const url = img.currentSrc || img.src;
         original.href = url;
-        photo.src = url;
+        const marked = img.closest('.gf-screen');
+        if (marked) {
+          const copy = marked.cloneNode(true);
+          copy.querySelector('img').loading = 'eager';
+          frame.replaceChildren(copy);
+        } else {
+          frame.replaceChildren(photo);
+          photo.src = url;
+        }
         photo.alt = img.alt;
         viewer.classList.remove('shot-viewer--full');
         zoom.setAttribute('aria-pressed', 'false');
